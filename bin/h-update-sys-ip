@@ -30,8 +30,9 @@ for nic in $nics; do
 	fi
 	nic_ipv4s="$(ip -4 -d -j addr show "$nic" | jq -r '.[] | select(length > 0) | .addr_info[] | if .scope == "global" then .local else empty end')"
 	[ -n "$nic_ipv4s" ] && ips="${ips:+$ips }$nic_ipv4s"
-	# v6: global scope, no temporary or deprecated address: those rotate and would register endlessly.
-	nic_ipv6s="$(ip -6 -d -j addr show "$nic" | jq -r '.[] | select(length > 0) | .addr_info[] | if .scope == "global" and .temporary != true and .deprecated != true then .local else empty end')"
+	# v6: global scope, no temporary or deprecated address: those rotate and would register endlessly. No ULA (fc00::/7):
+	# global in scope but unreachable from the net, so new domains got an AAAA nobody reaches; h-add-sys-ip takes one.
+	nic_ipv6s="$(ip -6 -d -j addr show "$nic" | jq -r '.[] | select(length > 0) | .addr_info[] | if .scope == "global" and .temporary != true and .deprecated != true and (.local | test("^f[cd]") | not) then .local else empty end')"
 	[ -n "$nic_ipv6s" ] && ip6s="${ip6s:+$ip6s }$nic_ipv6s"
 done
 

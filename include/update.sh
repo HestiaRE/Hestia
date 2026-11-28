@@ -1130,11 +1130,14 @@ web_isolation_apply() {
 			echo "[ ! ] $f is the operator's and keeps /tmp in open_basedir: remove it there by hand"
 		fi
 	done
-	for f in "$TPL_OWN"/apache/*.tpl; do
+	# The vhost is always the shipped one: operator apache config lives in a domain's includes and in conf.d.
+	for f in "$HOMEDIR"/*/conf/web/*/apache2.conf_* "$HOMEDIR"/*/conf/web/*/apache2.ssl.conf_* \
+		/etc/apache2/conf.d/*.conf /etc/apache2/conf.d/*.inc; do
 		[ -e "$f" ] || continue
+		case ${f##*/} in apache2.conf_htaccess | apache2.ssl.conf_htaccess | apache2.conf_letsencrypt | apache2.ssl.conf_letsencrypt) continue ;; esac
 		grep -q '^[[:space:]]*ScriptAlias' "$f" \
 			&& echo "[ ! ] $f is the operator's and maps a ScriptAlias, which apache now serves as plain text: remove it there"
-		grep -q '^[[:space:]]*Require all granted' "$f" \
+		[[ $f == "$HOMEDIR"/* ]] && grep -q '^[[:space:]]*Require all granted' "$f" \
 			&& echo "[ i ] $f is the operator's and grants again in Require all granted, which overrides a customer's .htaccess Require"
 	done
 	[ -n "$web" ] || return 0

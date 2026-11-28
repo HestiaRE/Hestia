@@ -63,24 +63,15 @@ else
 	fi
 fi
 
-if [ -n "$interface" ]; then
-	ip addr del "$ip/$cidr" dev "$interface" 2> /dev/null
-	if [ "$?" -ne "0" ]; then
-		echo "Error: can't delete system IP address"
-		log_event "$E_FORBIDEN" "$ARGUMENTS"
-		exit "$E_FORBIDEN"
-	fi
-fi
-
-# Escaped: the address becomes a sed pattern.
+# Only an address h-add-sys-ip configured leaves the interface: one the provider or the OS set stays, only the record
+# goes. Escaped: the address becomes a sed pattern.
 ip_esc=$(printf '%s' "$ip" | sed 's/[].[\*^$]/\\&/g')
+ip_str=''
+ours=''
 if [ -f "/etc/netplan/60-hestia.yaml" ]; then
-	sed -i "/- $ip_esc\//d" /etc/netplan/60-hestia.yaml
-	if ! grep -q '-' /etc/netplan/60-hestia.yaml; then
-		rm /etc/netplan/60-hestia.yaml
-	fi
+	grep -q -- "- $ip_esc/" /etc/netplan/60-hestia.yaml && ours=yes
 elif [ -e "/etc/network/interfaces" ]; then
-	# v4 stanza ends "address IP"+"netmask X" (-3..+1); v6 ends "address IP/prefix" (-3..+0)
+	# v4 stanza ends "address IP"+"netmask X" (-3..+1); v6 ends "address IP/prefix" (-3..+0); ours under our comment.
 	if [ "$family" = 6 ]; then
 		ip_str="$(grep -n "^address $ip_esc/$cidr$" /etc/network/interfaces | head -n1 | cut -f1 -d:)"
 		window_end=0
@@ -88,11 +79,34 @@ elif [ -e "/etc/network/interfaces" ]; then
 		ip_str="$(grep -n "^address $ip_esc$" /etc/network/interfaces | head -n1 | cut -f1 -d:)"
 		window_end=1
 	fi
-	if [ -n "$ip_str" ]; then
-		first_str="$((ip_str - 3))"
-		last_str="$((ip_str + window_end))"
-		sed -i "$first_str,$last_str d" /etc/network/interfaces
+	if [ -n "$ip_str" ] && [ "$ip_str" -gt 3 ] \
+		&& [ "$(sed -n "$((ip_str - 3))p" /etc/network/interfaces)" = "# Added by Hestia Control Panel" ]; then
+		ours=yes
+	else
+		ip_str=''
 	fi
+fi
+
+if [ -n "$interface" ] && [ -n "$ours" ]; then
+	ip addr del "$ip/$cidr" dev "$interface" 2> /dev/null
+	if [ "$?" -ne "0" ]; then
+		echo "Error: can't delete system IP address"
+		log_event "$E_FORBIDEN" "$ARGUMENTS"
+		exit "$E_FORBIDEN"
+	fi
+elif [ -n "$interface" ]; then
+	echo "Note: $ip was not configured by HestiaRE and stays on $interface, only its record goes"
+fi
+
+if [ -n "$ours" ] && [ -f "/etc/netplan/60-hestia.yaml" ]; then
+	sed -i "/- $ip_esc\//d" /etc/netplan/60-hestia.yaml
+	if ! grep -q '-' /etc/netplan/60-hestia.yaml; then
+		rm /etc/netplan/60-hestia.yaml
+	fi
+elif [ -n "$ip_str" ]; then
+	first_str="$((ip_str - 3))"
+	last_str="$((ip_str + window_end))"
+	sed -i "$first_str,$last_str d" /etc/network/interfaces
 fi
 
 rm -f $CONF_DIR/ips/$ip

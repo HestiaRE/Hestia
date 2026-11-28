@@ -3,8 +3,9 @@
   "entries": [
     {
       "id": "apache-deny-cgi",
-      "description": "apache denies .cgi and .fcgi server-wide: since 0.41 nothing runs them, so a script made to be executed went out as source. A customer's .htaccess can still grant one in a <Files> section; apache reloads after its config test",
+      "description": "apache denies .cgi and .fcgi server-wide: since 0.41 nothing runs them, so a script made to be executed went out as source. A customer's .htaccess can still grant one in a <Files> section; apache reloads after its config test, and the entry stays open until it has. nginx-only gets it with the switch back to apache",
       "conditions": [
+        { "type": "key_is", "name": "WEB_SYSTEM", "value": "apache2" },
         { "type": "command_exists", "name": "apache2ctl" },
         { "type": "file_differs", "source": "share/apache2/hestia-nocgi.conf", "target": "/etc/apache2/conf.d/hestia-nocgi.conf" }
       ],

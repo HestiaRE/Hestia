@@ -13,8 +13,24 @@ the releases of the command audit, into another.
 
 ## Unreleased
 
+### Changed
+
+- **A v6 ban takes the attacker's /64** (#1500). One address out of an own /64 stopped next to nothing.
+  A single v6 address is banned as its /64 unless the box or a whitelisted address lives in it; ULA, link-local,
+  NAT64 and Teredo keep the address. `FIREWALL_IPV6_BAN_PREFIX=128` bans the address alone, `ADDRESS/128` does so
+  once. Unbanning the address lifts the /64.
+
 ### Fixed
 
+- **A host that leases its v6 by DHCPv6 could not renew it** (#1500). The reply comes from the server's link-local
+  address and is not `established` for conntrack, so the drop policy took it (AWS, Azure, OCI, GCP).
+- **ULA was registered as a system IP** (#1500), and new domains got an AAAA nobody can reach. `h-add-sys-ip` still
+  takes one by hand.
+- **`h-delete-sys-ip` took the provider's addresses off the interface** (#1500). Only what `h-add-sys-ip`
+  configured leaves it now; any other address stays, and a hand-written stanza in `/etc/network/interfaces` is no
+  longer deleted.
+- **A ban on `fe80::`, multicast, mapped or `::` went through** (#1500), and one on an own address in another
+  spelling too.
 - **A `.fcgi` or `.cgi` in a docroot went out as source** (#1511). Since v0.41 apache runs no CGI, so a script made
   to be executed was served as text, credentials and all. apache now denies both server-wide
   (`/etc/apache2/conf.d/hestia-nocgi.conf`); a customer who wants one served grants it in a `<Files>` section of

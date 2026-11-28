@@ -6,6 +6,7 @@
 #
 # Removes the ban from banlist.conf and the live set, and unbans it in the fail2ban jails acting on that chain.
 # CHAIN ALL does so for every chain. The fail2ban actions set HESTIA_F2B_CALLER, which leaves fail2ban out.
+# A single v6 address without a ban of its own lifts the ban on its /64.
 
 ip_cidr=$1
 chain=$(echo "$2" | tr '[:lower:]' '[:upper:]')
@@ -21,7 +22,15 @@ f2b_unban() {
 	for f2bjail in $("$f2bcli" status | grep -i 'Jail list:' | cut -d':' -f2- | sed -E 's/\s*//g' | tr ',' ' '); do
 		# A jail lists all its actions on one line, comma-separated.
 		if "$f2bcli" get "$f2bjail" actions | grep -Eq "(^|, )$action(,|\$)" 2> /dev/null; then
-			"$f2bcli" set "$f2bjail" unbanip "$2" &> /dev/null
+			if [[ $2 == *:*/64 ]]; then
+				# A /64 ban stands for the addresses fail2ban banned in it.
+				for a in $("$f2bcli" get "$f2bjail" banip 2> /dev/null); do
+					[[ $a == *:* ]] || continue
+					[ "$(fw_ban6_net "$a")" = "$2" ] && "$f2bcli" set "$f2bjail" unbanip "$a" &> /dev/null
+				done
+			else
+				"$f2bcli" set "$f2bjail" unbanip "$2" &> /dev/null
+			fi
 		fi
 	done
 }
@@ -32,6 +41,8 @@ source /etc/hestia/hestia.env
 source $HESTIA/include/main.sh
 # shellcheck source=/usr/local/hestia/include/firewall.sh
 source $HESTIA/include/firewall.sh
+# shellcheck source=/usr/local/hestia/include/ip.sh
+source $HESTIA/include/ip.sh
 source_conf "$HESTIA/conf/hestia.conf"
 
 check_args '2' "$#" 'IP_CIDR CHAIN'
@@ -39,6 +50,15 @@ is_format_valid 'ip_cidr' 'chain'
 is_system_enabled "$FIREWALL_SYSTEM" 'FIREWALL_SYSTEM'
 
 conf="$CONF_DIR/firewall/banlist.conf"
+if [ "$(fw_addr_family "$ip_cidr")" = 6 ] && [[ $ip_cidr != */* ]]; then
+	ip_cidr=$(ip6_canonical "$ip_cidr") || check_result "$E_INVALID" "cannot canonicalise the v6 address - the panel php backend did not answer"
+	# The ban may stand for the /64 (fw_ban6_scope). By the net alone: a later exception or prefix must not strand it.
+	pat="IP='$ip_cidr' CHAIN='"
+	[ "$chain" = ALL ] || pat="$pat$chain'"
+	if ! grep -qF "$pat" "$conf" 2> /dev/null && net=$(fw_ban6_net "$ip_cidr"); then
+		ip_cidr="$net"
+	fi
+fi
 # CHAIN ALL means every chain, so the pattern stops after the opening quote.
 if [ "$chain" == "ALL" ]; then
 	check_ip=$(grep "IP='$ip_cidr' CHAIN='" $conf)

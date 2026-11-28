@@ -122,6 +122,12 @@
    "default": "",
    "values": ["fail2ban", ""]
   },
+  "FIREWALL_IPV6_BAN_PREFIX": {
+   "class": "betreiber",
+   "default": "64",
+   "values": ["64", "128"],
+   "note": "a ban on one v6 address takes its /64 unless an own or whitelisted address lives in it; 128 bans the address alone (#1500)"
+  },
   "FIREWALL_SYSTEM": {
    "class": "system",
    "default": "",

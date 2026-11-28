@@ -702,6 +702,41 @@ fw_set_chain_destroy() {
 	return 0
 }
 
+# The /64 of a global v6 address in RFC 5952 form; rc 1 where the address stands for itself (ULA, link-local, NAT64,
+# Teredo, mapped). The rule of the mail grace and the session pin, so a network means the same everywhere. Needs ip.sh.
+fw_ban6_net() {
+	local net
+	net=$("$HESTIA/sbin/hestia-mail-grace" net "$1") || return 1
+	[[ $net == */64 ]] || return 1
+	net=$(ip6_canonical "${net%/64}") || return 1
+	echo "$net/64"
+}
+
+# What a ban on one v6 address takes: its /64, which one owner holds, unless FIREWALL_IPV6_BAN_PREFIX is 128 or an own
+# address or a whitelisted single address lives in it. A whitelisted CIDR is not compared: the excludes match first.
+fw_ban6_scope() {
+	local net a
+	if [ "${FIREWALL_IPV6_BAN_PREFIX:-64}" = 128 ] || ! net=$(fw_ban6_net "$1"); then
+		echo "$1"
+		return 0
+	fi
+	for a in "$CONF_DIR"/ips/*:*; do
+		[ -e "$a" ] || continue
+		if [ "$(fw_ban6_net "${a##*/}")" = "$net" ]; then
+			echo "$1"
+			return 0
+		fi
+	done
+	while IFS= read -r a; do
+		[[ $a == *:* && $a != */* ]] || continue
+		if [ "$(fw_ban6_net "$a")" = "$net" ]; then
+			echo "$1"
+			return 0
+		fi
+	done < <(cat "$CONF_DIR/firewall/excludes.conf" 2> /dev/null)
+	echo "$net"
+}
+
 fw_ban_add() {
 	local set
 	set="$(fw_jail_set_for "$1" "$2")"

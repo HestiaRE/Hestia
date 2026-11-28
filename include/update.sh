@@ -509,7 +509,7 @@ UPDATE_CALLABLE=(proc_hardening_apply customer_php_limit_apply panel_session_cle
 	exim_authresults_apply mysql_grants_escape_apply
 	nginx_early_data_off_apply exim_null_sender_domain_apply dovecot_mail_compress_apply
 	php_meta_off_apply backup_export_protect_apply opcache_isolation_apply web_isolation_apply fpm_per_customer_apply
-	apache_cgi_off_apply)
+	apache_cgi_off_apply apache_nocgi_apply)
 
 upd_act_key_set() {
 	[ "$(upd_key_value "$1")" = "$2" ] && return 0
@@ -1130,11 +1130,14 @@ web_isolation_apply() {
 			echo "[ ! ] $f is the operator's and keeps /tmp in open_basedir: remove it there by hand"
 		fi
 	done
-	for f in "$TPL_OWN"/apache/*.tpl; do
+	# The vhost is always the shipped one: operator apache config lives in a domain's includes and in conf.d.
+	for f in "$HOMEDIR"/*/conf/web/*/apache2.conf_* "$HOMEDIR"/*/conf/web/*/apache2.ssl.conf_* \
+		/etc/apache2/conf.d/*.conf /etc/apache2/conf.d/*.inc; do
 		[ -e "$f" ] || continue
+		case ${f##*/} in apache2.conf_htaccess | apache2.ssl.conf_htaccess | apache2.conf_letsencrypt | apache2.ssl.conf_letsencrypt) continue ;; esac
 		grep -q '^[[:space:]]*ScriptAlias' "$f" \
 			&& echo "[ ! ] $f is the operator's and maps a ScriptAlias, which apache now serves as plain text: remove it there"
-		grep -q '^[[:space:]]*Require all granted' "$f" \
+		[[ $f == "$HOMEDIR"/* ]] && grep -q '^[[:space:]]*Require all granted' "$f" \
 			&& echo "[ i ] $f is the operator's and grants again in Require all granted, which overrides a customer's .htaccess Require"
 	done
 	[ -n "$web" ] || return 0
@@ -1188,6 +1191,26 @@ apache_cgi_off_apply() {
 	done
 	systemctl reload apache2 > /dev/null 2>&1 || echo "Warning: apache2 did not reload: journalctl -u apache2" >&2
 	[ -z "$failed" ] || echo "Warning: still in place:$failed; the next update tries again" >&2
+	return 0
+}
+
+# A reload, not a restart, and only after the config test. Without a loaded deny the file goes again, so the entry stays
+# open: on a config the deny breaks, and on a reload that fails.
+apache_nocgi_apply() {
+	local t=/etc/apache2/conf.d/hestia-nocgi.conf
+	cp -f "$HESTIA/share/apache2/hestia-nocgi.conf" "$t" || {
+		echo "Warning: $t could not be written" >&2
+		return 0
+	}
+	if ! apache2ctl -t > /dev/null 2>&1; then
+		rm -f "$t"
+		echo "[ ! ] apache2 rejects its config with $t, which stays out: apache2ctl -t" >&2
+		return 0
+	fi
+	if ! systemctl reload apache2 > /dev/null 2>&1; then
+		rm -f "$t"
+		echo "Warning: apache2 did not reload, $t stays out until the next update: journalctl -u apache2" >&2
+	fi
 	return 0
 }
 

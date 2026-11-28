@@ -105,6 +105,8 @@ if [ -n "$ours" ] && [ -f "/etc/netplan/60-hestia.yaml" ]; then
 	fi
 elif [ -n "$ip_str" ]; then
 	first_str="$((ip_str - 3))"
+	# h-add-sys-ip opens the stanza with a blank line; it goes too, or each add and delete leaves one behind.
+	[ "$first_str" -gt 1 ] && [ -z "$(sed -n "$((first_str - 1))p" /etc/network/interfaces)" ] && first_str=$((first_str - 1))
 	last_str="$((ip_str + window_end))"
 	sed -i "$first_str,$last_str d" /etc/network/interfaces
 fi

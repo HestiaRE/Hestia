@@ -1194,8 +1194,8 @@ apache_cgi_off_apply() {
 	return 0
 }
 
-# A reload, not a restart, and only after the config test: one the deny breaks keeps the old config loaded and loses the
-# file again, so the entry stays open.
+# A reload, not a restart, and only after the config test. Without a loaded deny the file goes again, so the entry stays
+# open: on a config the deny breaks, and on a reload that fails.
 apache_nocgi_apply() {
 	local t=/etc/apache2/conf.d/hestia-nocgi.conf
 	cp -f "$HESTIA/share/apache2/hestia-nocgi.conf" "$t" || {
@@ -1207,7 +1207,10 @@ apache_nocgi_apply() {
 		echo "[ ! ] apache2 rejects its config with $t, which stays out: apache2ctl -t" >&2
 		return 0
 	fi
-	systemctl reload apache2 > /dev/null 2>&1 || echo "Warning: apache2 did not reload: journalctl -u apache2" >&2
+	if ! systemctl reload apache2 > /dev/null 2>&1; then
+		rm -f "$t"
+		echo "Warning: apache2 did not reload, $t stays out until the next update: journalctl -u apache2" >&2
+	fi
 	return 0
 }
 

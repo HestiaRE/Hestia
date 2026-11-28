@@ -101,7 +101,7 @@ configure_apache2() {
 	for m in mpm_event proxy_fcgi setenvif proxy_http; do
 		a2enmod -q "$m" > /dev/null 2>&1 || failed="$failed $m"
 	done
-	cp -f "$HESTIA/share/apache2/hestia-event.conf" /etc/apache2/conf.d/
+	cp -f "$HESTIA/share/apache2/hestia-event.conf" "$HESTIA/share/apache2/hestia-nocgi.conf" /etc/apache2/conf.d/
 
 	a2dissite -q 000-default > /dev/null 2>&1 || true
 	echo "# Powered by hestia" > /etc/apache2/ports.conf

@@ -1,0 +1,16 @@
+{
+  "version": "0.42",
+  "entries": [
+    {
+      "id": "apache-deny-cgi",
+      "description": "apache denies .cgi and .fcgi server-wide: since 0.41 nothing runs them, so a script made to be executed went out as source. A customer's .htaccess can still grant one in a <Files> section; apache reloads after its config test",
+      "conditions": [
+        { "type": "command_exists", "name": "apache2ctl" },
+        { "type": "file_differs", "source": "share/apache2/hestia-nocgi.conf", "target": "/etc/apache2/conf.d/hestia-nocgi.conf" }
+      ],
+      "action": { "type": "function_call", "function": "apache_nocgi_apply" },
+      "paths": ["/etc/apache2/conf.d/hestia-nocgi.conf"],
+      "reversible": false
+    }
+  ]
+}

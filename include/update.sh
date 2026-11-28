@@ -509,7 +509,7 @@ UPDATE_CALLABLE=(proc_hardening_apply customer_php_limit_apply panel_session_cle
 	exim_authresults_apply mysql_grants_escape_apply
 	nginx_early_data_off_apply exim_null_sender_domain_apply dovecot_mail_compress_apply
 	php_meta_off_apply backup_export_protect_apply opcache_isolation_apply web_isolation_apply fpm_per_customer_apply
-	apache_cgi_off_apply)
+	apache_cgi_off_apply apache_nocgi_apply)
 
 upd_act_key_set() {
 	[ "$(upd_key_value "$1")" = "$2" ] && return 0
@@ -1191,6 +1191,23 @@ apache_cgi_off_apply() {
 	done
 	systemctl reload apache2 > /dev/null 2>&1 || echo "Warning: apache2 did not reload: journalctl -u apache2" >&2
 	[ -z "$failed" ] || echo "Warning: still in place:$failed; the next update tries again" >&2
+	return 0
+}
+
+# A reload, not a restart, and only after the config test: one the deny breaks keeps the old config loaded and loses the
+# file again, so the entry stays open.
+apache_nocgi_apply() {
+	local t=/etc/apache2/conf.d/hestia-nocgi.conf
+	cp -f "$HESTIA/share/apache2/hestia-nocgi.conf" "$t" || {
+		echo "Warning: $t could not be written" >&2
+		return 0
+	}
+	if ! apache2ctl -t > /dev/null 2>&1; then
+		rm -f "$t"
+		echo "[ ! ] apache2 rejects its config with $t, which stays out: apache2ctl -t" >&2
+		return 0
+	fi
+	systemctl reload apache2 > /dev/null 2>&1 || echo "Warning: apache2 did not reload: journalctl -u apache2" >&2
 	return 0
 }
 

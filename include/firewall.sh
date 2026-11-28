@@ -196,6 +196,12 @@ fw_accept_icmpv6() {
 	fw_sec base "		meta l4proto ipv6-icmp accept"
 }
 
+# The DHCPv6 reply comes from the server's link-local address to 546, the request went to ff02::1:2: conntrack never
+# sees it as established, and a host that leases its v6 (AWS, Azure, OCI, GCP) could not renew it.
+fw_accept_dhcpv6() {
+	fw_sec base "		ip6 saddr fe80::/10 udp sport 547 udp dport 546 accept"
+}
+
 # Ahead of the ban matches, so it releases an existing lockout too; one file feeds both family sets.
 fw_accept_excludes() {
 	[ -s "$CONF_DIR/firewall/excludes.conf" ] || return 0

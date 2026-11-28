@@ -13,7 +13,16 @@ the releases of the command audit, into another.
 
 ## Unreleased
 
-_Nothing yet._
+### Fixed
+
+- **A `.fcgi` or `.cgi` in a docroot went out as source** (#1511). Since v0.41 apache runs no CGI, so a script made
+  to be executed was served as text, credentials and all. apache now denies both server-wide
+  (`/etc/apache2/conf.d/hestia-nocgi.conf`); a customer who wants one served grants it in a `<Files>` section of
+  their `.htaccess`.
+- **both -> apache-only refused for every protected or Let's Encrypt domain** (#1511). The switch counted our own
+  nginx auth and ACME fragments as custom nginx includes, although apache carries its own of both.
+- **The v0.41 update named no operator ScriptAlias** (#1511). Its hint looked at `/etc/hestia/templates/apache`,
+  which nothing renders; it reads a domain's `apache2.conf_*` includes and `/etc/apache2/conf.d` now.
 
 ## v0.41 (2026-11-28)
 

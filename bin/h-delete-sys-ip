@@ -46,7 +46,7 @@ default_nic=$(sys_main_route 4 dev)
 # v6 has no positional primary: the lockout case is the last global v6 while no v4 route exists.
 interface="$(ip -d -j addr show | jq --arg IP "$ip" -r '.[] | if .addr_info[].local == $IP then .ifname else empty end')"
 if [ "$family" = 6 ]; then
-	other_v6="$(ip -6 -d -j addr show "$default_nic" | jq --arg IP "$ip" -r '.[].addr_info[] | if .scope == "global" and .local != $IP then .local else empty end' | head -n1)"
+	other_v6="$(ip -6 -d -j addr show "$default_nic" | jq --arg IP "$ip" -r '.[].addr_info[] | if .scope == "global" and .local != $IP and (.local | test("^f[cd][0-9a-f]{2}:") | not) then .local else empty end' | head -n1)"
 	# A v4 route, not an address: a v6-only box may carry a routeless CGN v4.
 	any_v4_route="$(ip -4 -d -j route show default 2> /dev/null | jq -r '.[0].dev // empty')"
 	if [ -n "$interface" ] && [ -z "$other_v6" ] && [ -z "$any_v4_route" ]; then
@@ -63,24 +63,15 @@ else
 	fi
 fi
 
-if [ -n "$interface" ]; then
-	ip addr del "$ip/$cidr" dev "$interface" 2> /dev/null
-	if [ "$?" -ne "0" ]; then
-		echo "Error: can't delete system IP address"
-		log_event "$E_FORBIDEN" "$ARGUMENTS"
-		exit "$E_FORBIDEN"
-	fi
-fi
-
-# Escaped: the address becomes a sed pattern.
+# Only an address h-add-sys-ip configured leaves the interface: one the provider or the OS set stays, only the record
+# goes. Escaped: the address becomes a sed pattern.
 ip_esc=$(printf '%s' "$ip" | sed 's/[].[\*^$]/\\&/g')
+ip_str=''
+ours=''
 if [ -f "/etc/netplan/60-hestia.yaml" ]; then
-	sed -i "/- $ip_esc\//d" /etc/netplan/60-hestia.yaml
-	if ! grep -q '-' /etc/netplan/60-hestia.yaml; then
-		rm /etc/netplan/60-hestia.yaml
-	fi
+	grep -q -- "- $ip_esc/" /etc/netplan/60-hestia.yaml && ours=yes
 elif [ -e "/etc/network/interfaces" ]; then
-	# v4 stanza ends "address IP"+"netmask X" (-3..+1); v6 ends "address IP/prefix" (-3..+0)
+	# v4 stanza ends "address IP"+"netmask X" (-3..+1); v6 ends "address IP/prefix" (-3..+0); ours under our comment.
 	if [ "$family" = 6 ]; then
 		ip_str="$(grep -n "^address $ip_esc/$cidr$" /etc/network/interfaces | head -n1 | cut -f1 -d:)"
 		window_end=0
@@ -88,11 +79,36 @@ elif [ -e "/etc/network/interfaces" ]; then
 		ip_str="$(grep -n "^address $ip_esc$" /etc/network/interfaces | head -n1 | cut -f1 -d:)"
 		window_end=1
 	fi
-	if [ -n "$ip_str" ]; then
-		first_str="$((ip_str - 3))"
-		last_str="$((ip_str + window_end))"
-		sed -i "$first_str,$last_str d" /etc/network/interfaces
+	if [ -n "$ip_str" ] && [ "$ip_str" -gt 3 ] \
+		&& [ "$(sed -n "$((ip_str - 3))p" /etc/network/interfaces)" = "# Added by Hestia Control Panel" ]; then
+		ours=yes
+	else
+		ip_str=''
 	fi
+fi
+
+if [ -n "$interface" ] && [ -n "$ours" ]; then
+	ip addr del "$ip/$cidr" dev "$interface" 2> /dev/null
+	if [ "$?" -ne "0" ]; then
+		echo "Error: can't delete system IP address"
+		log_event "$E_FORBIDEN" "$ARGUMENTS"
+		exit "$E_FORBIDEN"
+	fi
+elif [ -n "$interface" ]; then
+	echo "Note: $ip was not configured by HestiaRE and stays on $interface, only its record goes"
+fi
+
+if [ -n "$ours" ] && [ -f "/etc/netplan/60-hestia.yaml" ]; then
+	sed -i "/- $ip_esc\//d" /etc/netplan/60-hestia.yaml
+	if ! grep -q '-' /etc/netplan/60-hestia.yaml; then
+		rm /etc/netplan/60-hestia.yaml
+	fi
+elif [ -n "$ip_str" ]; then
+	first_str="$((ip_str - 3))"
+	# h-add-sys-ip opens the stanza with a blank line; it goes too, or each add and delete leaves one behind.
+	[ "$first_str" -gt 1 ] && [ -z "$(sed -n "$((first_str - 1))p" /etc/network/interfaces)" ] && first_str=$((first_str - 1))
+	last_str="$((ip_str + window_end))"
+	sed -i "$first_str,$last_str d" /etc/network/interfaces
 fi
 
 rm -f $CONF_DIR/ips/$ip

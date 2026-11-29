@@ -196,6 +196,12 @@ fw_accept_icmpv6() {
 	fw_sec base "		meta l4proto ipv6-icmp accept"
 }
 
+# The DHCPv6 reply comes from the server's link-local address to 546, the request went to ff02::1:2: conntrack never
+# sees it as established, and a host that leases its v6 (AWS, Azure, OCI, GCP) could not renew it.
+fw_accept_dhcpv6() {
+	fw_sec base "		ip6 saddr fe80::/10 udp sport 547 udp dport 546 accept"
+}
+
 # Ahead of the ban matches, so it releases an existing lockout too; one file feeds both family sets.
 fw_accept_excludes() {
 	[ -s "$CONF_DIR/firewall/excludes.conf" ] || return 0
@@ -696,6 +702,70 @@ fw_set_chain_destroy() {
 	return 0
 }
 
+# The /64 of a global v6 address as hestia-mail-grace prints it, which is one spelling per network but not RFC 5952;
+# rc 1 where the address stands for itself (ULA, link-local, NAT64, Teredo, mapped). The rule of the mail grace and the
+# session pin, so a network means the same everywhere. For comparing; a record takes fw_ban6_net.
+fw_ban6_key() {
+	local net
+	net=$("$HESTIA/sbin/hestia-mail-grace" net "$1") || return 1
+	[[ $net == */64 ]] || return 1
+	echo "$net"
+}
+
+# fw_ban6_key in RFC 5952 form, as banlist.conf stores it. Needs ip.sh.
+fw_ban6_net() {
+	local key net
+	key=$(fw_ban6_key "$1") || return 1
+	net=$(ip6_canonical "${key%/64}") || return 1
+	echo "$net/64"
+}
+
+# What a ban on one v6 address takes: its /64, which one owner holds, unless FIREWALL_IPV6_BAN_PREFIX is 128 or an own
+# address or a whitelisted single address lives in it. A whitelisted CIDR is not compared: the excludes match first.
+fw_ban6_scope() {
+	local key net a
+	if [ "${FIREWALL_IPV6_BAN_PREFIX:-64}" = 128 ] || ! key=$(fw_ban6_key "$1"); then
+		echo "$1"
+		return 0
+	fi
+	for a in "$CONF_DIR"/ips/*:*; do
+		[ -e "$a" ] || continue
+		if [ "$(fw_ban6_key "${a##*/}")" = "$key" ]; then
+			echo "$1"
+			return 0
+		fi
+	done
+	while IFS= read -r a; do
+		[[ $a == *:* && $a != */* ]] || continue
+		if [ "$(fw_ban6_key "$a")" = "$key" ]; then
+			echo "$1"
+			return 0
+		fi
+	done < <(cat "$CONF_DIR/firewall/excludes.conf" 2> /dev/null)
+	net=$(ip6_canonical "${key%/64}") || {
+		echo "$1"
+		return 0
+	}
+	echo "$net/64"
+}
+
+# nft merges an address into the /64 around it in the live set, so deleting either cuts a hole in the other or fails:
+# put back the remaining rows of the chain that share the /64 of the one just deleted. Wider v6 CIDRs are not compared.
+fw_ban6_heal() {
+	local key line IP CHAIN
+	[[ $2 == *:* ]] || return 0
+	[[ $2 != */* || $2 == */64 || $2 == */128 ]] || return 0
+	key=$(fw_ban6_key "${2%/*}") || return 0
+	# Stored RFC 5952, so the first group of the key opens every address in its /64.
+	while IFS= read -r line; do
+		[ -n "$line" ] || continue
+		parse_object_kv_list "$line"
+		[[ $IP != */* || $IP == */64 || $IP == */128 ]] || continue
+		[ "$(fw_ban6_key "${IP%/*}")" = "$key" ] && fw_ban_add "$1" "$IP"
+	done < <(grep -F "IP='${key%%:*}:" "$3" 2> /dev/null | grep -F "CHAIN='$1'")
+	return 0
+}
+
 fw_ban_add() {
 	local set
 	set="$(fw_jail_set_for "$1" "$2")"
@@ -722,8 +792,32 @@ fw_ban_delete() {
 	local set
 	set="$(fw_jail_set_for "$1" "$2")"
 	[ -n "$set" ] || return 1
-	"$FW_NFT" delete element "$FW_FAMILY" "$FW_TABLE" "$set" "{ $2 }" 2> /dev/null
+	"$FW_NFT" delete element "$FW_FAMILY" "$FW_TABLE" "$set" "{ $2 }" 2> /dev/null && return 0
+	fw_ban_set_reload "$1" "$set"
 	return 0
+}
+
+# nft 1.0.6 folds neighbouring elements into one range that no single delete matches, so the set is loaded again from
+# banlist.conf, which the caller already left without the row. One transaction: a row nft refuses leaves the set as is.
+fw_ban_set_reload() {
+	local line ip v6='' elems=''
+	[ "$2" = "$(fw_jail_set6 "$1")" ] && v6=1
+	# Read by pattern like h-update-firewall-bans: field order free, and only address literals reach nft grammar.
+	while IFS= read -r line || [ -n "$line" ]; do
+		[[ $line =~ (^|[[:space:]])CHAIN=\'([^\']*)\' && ${BASH_REMATCH[2]} == "$1" ]] || continue
+		[[ $line =~ (^|[[:space:]])IP=\'([^\']*)\' ]] || continue
+		ip=${BASH_REMATCH[2]}
+		if [ -n "$v6" ]; then
+			fw_is_addr6_strict "$ip" || continue
+		else
+			fw_is_addr "$ip" || continue
+		fi
+		elems="${elems:+$elems, }$ip"
+	done < <(cat "$CONF_DIR/firewall/banlist.conf" 2> /dev/null)
+	{
+		echo "flush set $FW_FAMILY $FW_TABLE $2"
+		[ -z "$elems" ] || echo "add element $FW_FAMILY $FW_TABLE $2 { $elems }"
+	} | "$FW_NFT" -f - 2> /dev/null
 }
 
 # fw_batch_apply already wrote the ruleset file, so persisting is only the boot unit.

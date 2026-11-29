@@ -67,6 +67,7 @@ for ip in $ips; do
 done
 fw_accept_loopback
 fw_accept_icmpv6
+fw_accept_dhcpv6
 
 # Webmail loopback listeners, ungated on WEBMAIL_SYSTEM: gating leaves them open from install to the next rebuild.
 for wm_port in 8090 8091; do

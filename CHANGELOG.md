@@ -29,6 +29,9 @@ the releases of the command audit, into another.
 - **`h-delete-sys-ip` took the provider's addresses off the interface** (#1500). Only what `h-add-sys-ip`
   configured leaves it now; any other address stays, and a hand-written stanza in `/etc/network/interfaces` is no
   longer deleted. Its record comes back with the next `h-update-sys-ip` while the address is on the interface.
+- **On Debian 12 an unban next to another ban stayed live** (#1514). nft 1.0.6 folds neighbouring elements into one
+  range that no single delete matches, so two adjacent addresses or /64s blocked on until the next render. A failed
+  delete now loads that set again from `banlist.conf`.
 - **A ban on `fe80::`, multicast, mapped or `::` went through** (#1500), and one on an own address in another
   spelling too.
 - **A `.fcgi` or `.cgi` in a docroot went out as source** (#1511). Since v0.41 apache runs no CGI, so a script made

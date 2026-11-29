@@ -792,8 +792,32 @@ fw_ban_delete() {
 	local set
 	set="$(fw_jail_set_for "$1" "$2")"
 	[ -n "$set" ] || return 1
-	"$FW_NFT" delete element "$FW_FAMILY" "$FW_TABLE" "$set" "{ $2 }" 2> /dev/null
+	"$FW_NFT" delete element "$FW_FAMILY" "$FW_TABLE" "$set" "{ $2 }" 2> /dev/null && return 0
+	fw_ban_set_reload "$1" "$set"
 	return 0
+}
+
+# nft 1.0.6 folds neighbouring elements into one range that no single delete matches, so the set is loaded again from
+# banlist.conf, which the caller already left without the row. One transaction: a row nft refuses leaves the set as is.
+fw_ban_set_reload() {
+	local line ip v6='' elems=''
+	[ "$2" = "$(fw_jail_set6 "$1")" ] && v6=1
+	# Read by pattern like h-update-firewall-bans: field order free, and only address literals reach nft grammar.
+	while IFS= read -r line || [ -n "$line" ]; do
+		[[ $line =~ (^|[[:space:]])CHAIN=\'([^\']*)\' && ${BASH_REMATCH[2]} == "$1" ]] || continue
+		[[ $line =~ (^|[[:space:]])IP=\'([^\']*)\' ]] || continue
+		ip=${BASH_REMATCH[2]}
+		if [ -n "$v6" ]; then
+			fw_is_addr6_strict "$ip" || continue
+		else
+			fw_is_addr "$ip" || continue
+		fi
+		elems="${elems:+$elems, }$ip"
+	done < <(cat "$CONF_DIR/firewall/banlist.conf" 2> /dev/null)
+	{
+		echo "flush set $FW_FAMILY $FW_TABLE $2"
+		[ -z "$elems" ] || echo "add element $FW_FAMILY $FW_TABLE $2 { $elems }"
+	} | "$FW_NFT" -f - 2> /dev/null
 }
 
 # fw_batch_apply already wrote the ruleset file, so persisting is only the boot unit.

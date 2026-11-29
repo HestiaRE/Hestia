@@ -22,11 +22,11 @@ f2b_unban() {
 	for f2bjail in $("$f2bcli" status | grep -i 'Jail list:' | cut -d':' -f2- | sed -E 's/\s*//g' | tr ',' ' '); do
 		# A jail lists all its actions on one line, comma-separated.
 		if "$f2bcli" get "$f2bjail" actions | grep -Eq "(^|, )$action(,|\$)" 2> /dev/null; then
-			if [[ $2 == *:*/64 ]]; then
+			if [[ $2 == *:*/64 ]] && key=$(fw_ban6_key "${2%/64}"); then
 				# A /64 ban stands for the addresses fail2ban banned in it.
 				for a in $("$f2bcli" get "$f2bjail" banip 2> /dev/null); do
 					[[ $a == *:* ]] || continue
-					[ "$(fw_ban6_net "$a")" = "$2" ] && "$f2bcli" set "$f2bjail" unbanip "$a" &> /dev/null
+					[ "$(fw_ban6_key "$a")" = "$key" ] && "$f2bcli" set "$f2bjail" unbanip "$a" &> /dev/null
 				done
 			else
 				"$f2bcli" set "$f2bjail" unbanip "$2" &> /dev/null

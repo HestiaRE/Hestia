@@ -60,3 +60,5 @@ ea5fe92b5043c4a1bdecb97c33826772015a6eed
 # [#1503] limits.sh names the customer masters inside the slice
 c4b52be412eac1daada3c671efaa66ef066460b5
 de9ae53f5ba88c7f72595c0dad460bcfe8565f0e
+# [#1500] h-add-firewall-exclude comment names the /64 ban
+b0f16e242018a1ac7e3a90b6652ef636ecd012e0

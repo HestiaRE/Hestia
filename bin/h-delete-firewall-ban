@@ -73,6 +73,7 @@ if [ "$chain" == "ALL" ]; then
 		sed -i "/IP='$sip' CHAIN='$CHAIN'/d" $conf
 		fw_ban_delete "$CHAIN" "$ip_cidr"
 		f2b_unban "$CHAIN" "$IP"
+		fw_ban6_heal "$CHAIN" "$ip_cidr" "$conf"
 	done
 else
 	check_ip=$(grep "IP='$ip_cidr' CHAIN='$chain'" $conf 2> /dev/null)
@@ -85,6 +86,7 @@ else
 	sed -i "/IP='$sip' CHAIN='$chain'/d" $conf
 	fw_ban_delete "$chain" "$ip_cidr"
 	f2b_unban "$chain" "$ip_cidr"
+	fw_ban6_heal "$chain" "$ip_cidr" "$conf"
 
 fi
 

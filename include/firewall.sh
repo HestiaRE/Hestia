@@ -749,6 +749,23 @@ fw_ban6_scope() {
 	echo "$net/64"
 }
 
+# nft merges an address into the /64 around it in the live set, so deleting either cuts a hole in the other or fails:
+# put back the remaining rows of the chain that share the /64 of the one just deleted. Wider v6 CIDRs are not compared.
+fw_ban6_heal() {
+	local key line IP CHAIN
+	[[ $2 == *:* ]] || return 0
+	[[ $2 != */* || $2 == */64 || $2 == */128 ]] || return 0
+	key=$(fw_ban6_key "${2%/*}") || return 0
+	# Stored RFC 5952, so the first group of the key opens every address in its /64.
+	while IFS= read -r line; do
+		[ -n "$line" ] || continue
+		parse_object_kv_list "$line"
+		[[ $IP != */* || $IP == */64 || $IP == */128 ]] || continue
+		[ "$(fw_ban6_key "${IP%/*}")" = "$key" ] && fw_ban_add "$1" "$IP"
+	done < <(grep -F "IP='${key%%:*}:" "$3" 2> /dev/null | grep -F "CHAIN='$1'")
+	return 0
+}
+
 fw_ban_add() {
 	local set
 	set="$(fw_jail_set_for "$1" "$2")"

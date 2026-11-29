@@ -50,13 +50,18 @@ is_format_valid 'ip_cidr' 'chain'
 is_system_enabled "$FIREWALL_SYSTEM" 'FIREWALL_SYSTEM'
 
 conf="$CONF_DIR/firewall/banlist.conf"
-if [ "$(fw_addr_family "$ip_cidr")" = 6 ] && [[ $ip_cidr != */* ]]; then
-	ip_cidr=$(ip6_canonical "$ip_cidr") || check_result "$E_INVALID" "cannot canonicalise the v6 address - the panel php backend did not answer"
-	# The ban may stand for the /64 (fw_ban6_scope). By the net alone: a later exception or prefix must not strand it.
-	pat="IP='$ip_cidr' CHAIN='"
-	[ "$chain" = ALL ] || pat="$pat$chain'"
-	if ! grep -qF "$pat" "$conf" 2> /dev/null && net=$(fw_ban6_net "$ip_cidr"); then
-		ip_cidr="$net"
+if [ "$(fw_addr_family "$ip_cidr")" = 6 ]; then
+	addr=$(ip6_canonical "${ip_cidr%/*}") || check_result "$E_INVALID" "cannot canonicalise the v6 address - the panel php backend did not answer"
+	if [[ $ip_cidr == */* ]]; then
+		ip_cidr="$addr/${ip_cidr##*/}"
+	else
+		ip_cidr="$addr"
+		# The ban may stand for the /64 (fw_ban6_scope). By the net alone: a later exception or prefix must not strand it.
+		pat="IP='$ip_cidr' CHAIN='"
+		[ "$chain" = ALL ] || pat="$pat$chain'"
+		if ! grep -qF "$pat" "$conf" 2> /dev/null && net=$(fw_ban6_net "$ip_cidr"); then
+			ip_cidr="$net"
+		fi
 	fi
 fi
 # CHAIN ALL means every chain, so the pattern stops after the opening quote.

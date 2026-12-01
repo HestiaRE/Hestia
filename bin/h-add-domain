@@ -54,4 +54,10 @@ check_result $? "can't restart web" > /dev/null
 $BIN/h-restart-proxy "$restart"
 check_result $? "can't restart proxy" > /dev/null
 
+# h-add-web-domain got 'no' above, so the customer's PHP master has not taken the new pool yet.
+if [ -n "$web" ]; then
+	$BIN/h-restart-web-backend "$restart" '' "$user"
+	check_result $? "can't restart web backend" > /dev/null
+fi
+
 exit

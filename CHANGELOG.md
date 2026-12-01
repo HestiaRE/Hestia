@@ -22,6 +22,12 @@ the releases of the command audit, into another.
 
 ### Fixed
 
+- **FTP backups never left an Ubuntu 26.04 box** (#1515, upstream #6085). Its AppArmor profile for the ftp client
+  denies root the archive and any path outside the home. The client now runs as `hestia`, the owner of the
+  archives, and the backup folder is allowed in `/etc/apparmor.d/local/tnftp` before the first transfer.
+- **`h-add-domain` left a new domain on 503** (#1515, upstream #6071). The customer's PHP master took the new pool
+  only at the next PHP restart; `h-delete-domain` likewise kept the deleted domain's pool loaded.
+- **The snapshot list printed the file type unescaped and had no way to the backup exclusions** (#1515).
 - **A host that leases its v6 by DHCPv6 could not renew it** (#1500). The reply comes from the server's link-local
   address and is not `established` for conntrack, so the drop policy took it (AWS, Azure, OCI, GCP).
 - **ULA was registered as a system IP** (#1500), and new domains got an AAAA nobody can reach. `h-add-sys-ip` still

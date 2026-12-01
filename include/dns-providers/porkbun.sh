@@ -99,8 +99,9 @@ dnsp_porkbun_records() {
 
 # dnsp_porkbun_change ZONE REF FILE: the "add|rem REL TYPE PRIORITY TTL VALUE" lines of FILE, one request each, as
 # there is no batch that removes. A rem names the RAW value; its record id comes from a fresh read, and a rem that
-# finds no record stops the run before the first write. Order: rems that make room for a CNAME or ALIAS (or remove
-# one), then the adds, then the other rems, so a name keeps answering in between. The first failure stops the run,
+# finds no record stops the run before the first write. Order: rems that make room (a CNAME or ALIAS, anything at a
+# name a CNAME or ALIAS comes to, an SPF where another SPF comes: the API refuses a second one), then the adds, then
+# the other rems, so a name keeps answering in between. The first failure stops the run,
 # and DNSP_ERROR says how many changes went out before it.
 dnsp_porkbun_change() {
 	local ops line op id body n=0 total rc
@@ -109,10 +110,13 @@ dnsp_porkbun_change() {
 		[inputs | select(length > 0) | split("\t")
 			| {op: .[0], rel: .[1], type: .[2], prio: .[3], ttl: .[4], value: .[5]}] as $l
 		| [$l[] | select(.op == "add" and (.type | IN("CNAME", "ALIAS"))) | .rel] as $alone
+		| def spf: .type == "TXT" and (.value | test("^v=spf1( |$)"; "i"));
+		[$l[] | select(.op == "add" and spf) | .rel] as $spf
 		| def rec($r): ($cur.records // []) | map(select((.name | ascii_downcase) as $n
 				| ($n == $z and $r.rel == "@") or $n == "\($r.rel).\($z)") | select(.type == $r.type and .content == $r.value
 				and ($r.prio == "" or (.type | IN("MX", "SRV") | not) or ((.prio // "") | tostring) == $r.prio))) | first;
-		def rank: if .op == "rem" and ((.type | IN("CNAME", "ALIAS")) or (.rel | IN($alone[]))) then 0
+		def rank: if .op == "rem" and ((.type | IN("CNAME", "ALIAS")) or (.rel | IN($alone[])) or (spf and (.rel | IN($spf[]))))
+			then 0
 			elif .op == "add" then 1 else 2 end;
 		$l | sort_by(rank)[]
 		| if .op == "rem" then (rec(.) | .id // "" | tostring) as $id | if $id == "" then "missing\t\t\(.rel) \(.type) \(.value)"

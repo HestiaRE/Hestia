@@ -6,6 +6,9 @@
 			<a href="/schedule/backup/incremental/?<?= tohtml(http_build_query(["token" => $_SESSION["token"]])) ?>" class="button button-secondary js-button-create">
 				<i class="fas fa-circle-plus icon-green"></i><?= tohtml(_("Create Snapshot")) ?>
 			</a>
+			<a href="/list/backup/exclusions/" class="button button-secondary">
+				<i class="fas fa-folder-minus icon-orange"></i><?= tohtml(_("Backup Exclusions")) ?>
+			</a>
 		<?php } ?>
 		<?php /* archives=1 skips the mode redirect: the archives from before the switch and the
 		exports are ordinary archives and live in the other list. */ ?>

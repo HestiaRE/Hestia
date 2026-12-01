@@ -24,6 +24,7 @@ if [ -n "$WEB_SYSTEM" ]; then
 	str=$(grep -F "DOMAIN='$domain'" $USER_DATA/web.conf)
 	if [ -n "$str" ]; then
 		domain_found='yes'
+		web_found='yes'
 		$BIN/h-delete-web-domain "$user" "$domain" 'no'
 		check_result $? "can't delete web" > /dev/null
 	fi
@@ -45,5 +46,9 @@ fi
 restart_after_delete h-restart-web "$restart"
 
 restart_after_delete h-restart-proxy "$restart"
+
+if [ -n "$web_found" ]; then
+	restart_after_delete h-restart-web-backend "$restart" '' "$user"
+fi
 
 exit

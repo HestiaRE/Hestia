@@ -1,12 +1,13 @@
 #!/bin/bash
 # DNS provider driver: Porkbun, JSON API v3. Sourced by include/dns-provider.sh, which sets DNSP_KEY (API key, pk1_)
-# and DNSP_SECRET (secret API key, sk1_). Key rights: read and dns. A domain answers only once API access is on for
-# it at Porkbun; the zone list marks the others noapi, and their records are refused by name.
+# and DNSP_SECRET (secret API key, sk1_). Key rights: read and dns. A domain answers only with API access on at
+# Porkbun (per domain, or Opt In All Domains); listAll's apiAccess does not show the latter, so only the records
+# call tells, and its refusal names the switch.
 
 # Fixed, never from the environment: whoever sets the URL is sent the key.
 DNSP_PORKBUN_URL=https://api.porkbun.com/api/json/v3
-# The zones' name servers: the API leaves them out of every record list. Not covered: a zone Porkbun serves from
-# other names. A renamed set makes every zone "different" and blocks the writes, it never passes one by mistake.
+# The name servers Porkbun serves from; the record list has none of them (older zones carry apex NS under other
+# names, which stay foreign records). A renamed set makes every zone "different" and blocks the writes, never the reverse.
 DNSP_PORKBUN_NS='curitiba.ns.porkbun.com fortaleza.ns.porkbun.com maceio.ns.porkbun.com salvador.ns.porkbun.com'
 
 # dnsp_porkbun_req PATH [BODY]: a POST, the answer's JSON into DNSP_BODY. rc 1 when the key is refused, 2 for any
@@ -62,14 +63,14 @@ dnsp_porkbun_hello() {
 	return 1
 }
 
-# Zones of the account, "ZONE<TAB>REF"; REF api, or noapi while API access is off for the domain.
+# Zones of the account, "ZONE<TAB>REF"; the API names a zone by its domain alone, so REF is a mere "-".
 dnsp_porkbun_zones() {
 	local start=0 page n
 	while :; do
 		dnsp_porkbun_req /domain/listAll "{\"start\":$start}" || return
 		page=$DNSP_BODY
 		# A name that is no host name would end up in file names, arguments and the table columns.
-		jq -r '.domains[]? | [(.domain | ascii_downcase), (if (.apiAccess | tostring) == "1" then "api" else "noapi" end)]
+		jq -r '.domains[]? | [(.domain | ascii_downcase), "-"]
 			| select(.[0] | test("^[a-z0-9_]([a-z0-9_.-]*[a-z0-9])?$")) | join("\t")' <<< "$page"
 		n=$(jq '.domains | length' <<< "$page")
 		[ "$n" -ge 1000 ] || return 0
@@ -78,7 +79,8 @@ dnsp_porkbun_zones() {
 }
 
 # dnsp_porkbun_records ZONE REF: "REL TYPE PRIORITY TTL VALUE FLAG RAW" as autodns.sh prints them. The API names
-# records by their full name and targets without the final dot; the name servers come as apex NS (FLAG ns).
+# records by their full name and stores a value as sent, a target with or without its final dot, a TXT unquoted (a
+# quote is part of the text); the name servers come as apex NS (FLAG ns).
 dnsp_porkbun_records() {
 	dnsp_porkbun_req "/dns/retrieve/$1" || return
 	jq -r --arg z "$1" --arg ns "$DNSP_PORKBUN_NS" '

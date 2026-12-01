@@ -1152,18 +1152,33 @@ backup_download_norm() {
 }
 
 # Ubuntu 26.04 confines /usr/bin/tnftp: no dac_override for root and no path outside the home. ftpc runs it as hestia,
-# the owner of the archives and of $BACKUP/<user>, and this lets the profile reach $BACKUP. Real path: AppArmor
-# resolves links. Lazy and idempotent, so a moved BACKUP and a profile that arrives later are covered alike.
+# the owner of the archives and of $BACKUP/<user>, and this lets the profile reach $BACKUP: all of it, which hestia may
+# write anyway. Real path: AppArmor resolves links. Lazy and idempotent, so a moved BACKUP and a profile that arrives
+# later are covered alike; a profile the operator disabled stays disabled. rc 2: the path cannot go into a rule.
 ftp_apparmor_allow() {
-	local profile=/etc/apparmor.d/tnftp rules=/etc/apparmor.d/local/tnftp dir
+	local profile=/etc/apparmor.d/tnftp rules=/etc/apparmor.d/local/tnftp dir size=0
 	[ -f "$profile" ] || return 0
+	[ -e /etc/apparmor.d/disable/tnftp ] && return 0
 	dir=$(readlink -f -- "$BACKUP")
 	# Quoted into the rule, so nothing AppArmor would read as a glob or a quote.
-	[[ $dir =~ ^/[A-Za-z0-9/._-]+$ && $dir != / ]] || return 1
+	[[ $dir =~ ^/[A-Za-z0-9/._-]+$ && $dir != / ]] || return 2
 	grep -qxF "\"$dir/**\" rw," "$rules" 2> /dev/null && return 0
+	[ -f "$rules" ] && size=$(stat -c %s "$rules")
 	printf '# HestiaRE: ftp backups\n"%s/" r,\n"%s/**" rw,\n' "$dir" "$dir" >> "$rules" || return 1
 	[ "$(cat /sys/module/apparmor/parameters/enabled 2> /dev/null)" = Y ] || return 0
-	apparmor_parser -r "$profile" > /dev/null 2>&1
+	# A rule that never reached the kernel must not pass the grep above next time.
+	apparmor_parser -r "$profile" > /dev/null 2>&1 && return 0
+	truncate -s "$size" "$rules"
+	return 1
+}
+
+# The error for a failed ftp_apparmor_allow, by its rc.
+ftp_apparmor_error() {
+	if [ "$1" = 2 ]; then
+		echo "backup folder $BACKUP cannot go into an AppArmor rule (only letters, digits, / . _ -), ftp is confined by tnftp"
+	else
+		echo "AppArmor profile tnftp could not be opened for $BACKUP (/etc/apparmor.d/local/tnftp, apparmor_parser -r)"
+	fi
 }
 
 # /usr/bin/ftp exits 0 even when it cannot connect, so failure is read from the output.
@@ -1209,8 +1224,10 @@ ftp_backup() {
 
 	echo -e "$(date "+%F %T") Remote: ftp://$HOST$BPATH/$user.$backup_new_date.tar"
 
-	if ! ftp_apparmor_allow; then
-		error="AppArmor profile tnftp could not be opened for $BACKUP (/etc/apparmor.d/local/tnftp)"
+	ftp_apparmor_allow
+	aa_rc=$?
+	if [ "$aa_rc" != 0 ]; then
+		error="Error: $(ftp_apparmor_error "$aa_rc")"
 		echo "$error" | $SENDMAIL -s "$subj" $email $notify
 		queue_drop_job "$CONF_DIR/queue/backup.pipe"
 		echo "$error"
@@ -1328,7 +1345,7 @@ ftp_download() {
 		PORT='21'
 	fi
 	backup_user_dir "$user"
-	ftp_apparmor_allow || echo "Error: AppArmor profile tnftp could not be opened for $BACKUP (/etc/apparmor.d/local/tnftp)"
+	ftp_apparmor_allow || echo "Error: $(ftp_apparmor_error $?)"
 	cd $BACKUP/$user
 	if [ -z $BPATH ]; then
 		ftpc "get $1"

@@ -1151,11 +1151,27 @@ backup_download_norm() {
 	return 0
 }
 
+# Ubuntu 26.04 confines /usr/bin/tnftp: no dac_override for root and no path outside the home. ftpc runs it as hestia,
+# the owner of the archives and of $BACKUP/<user>, and this lets the profile reach $BACKUP. Real path: AppArmor
+# resolves links. Lazy and idempotent, so a moved BACKUP and a profile that arrives later are covered alike.
+ftp_apparmor_allow() {
+	local profile=/etc/apparmor.d/tnftp rules=/etc/apparmor.d/local/tnftp dir
+	[ -f "$profile" ] || return 0
+	dir=$(readlink -f -- "$BACKUP")
+	# Quoted into the rule, so nothing AppArmor would read as a glob or a quote.
+	[[ $dir =~ ^/[A-Za-z0-9/._-]+$ && $dir != / ]] || return 1
+	grep -qxF "\"$dir/**\" rw," "$rules" 2> /dev/null && return 0
+	printf '# HestiaRE: ftp backups\n"%s/" r,\n"%s/**" rw,\n' "$dir" "$dir" >> "$rules" || return 1
+	[ "$(cat /sys/module/apparmor/parameters/enabled 2> /dev/null)" = Y ] || return 0
+	apparmor_parser -r "$profile" > /dev/null 2>&1
+}
+
 # /usr/bin/ftp exits 0 even when it cannot connect, so failure is read from the output.
 # Host and port are separate arguments, so a v6 goes in BARE: with brackets the client looks up "[:".
 # restic composes nothing from $HOST: its repository string is configured whole.
+# As hestia, not root: the client parses what a remote server sends.
 ftpc() {
-	/usr/bin/ftp -np $HOST $PORT << EOF
+	runuser -u hestia -- /usr/bin/ftp -np $HOST $PORT << EOF
     quote USER $USERNAME
     quote PASS $PASSWORD
     binary
@@ -1192,6 +1208,15 @@ ftp_backup() {
 	fi
 
 	echo -e "$(date "+%F %T") Remote: ftp://$HOST$BPATH/$user.$backup_new_date.tar"
+
+	if ! ftp_apparmor_allow; then
+		error="AppArmor profile tnftp could not be opened for $BACKUP (/etc/apparmor.d/local/tnftp)"
+		echo "$error" | $SENDMAIL -s "$subj" $email $notify
+		queue_drop_job "$CONF_DIR/queue/backup.pipe"
+		echo "$error"
+		errorcode="$E_FTP"
+		return "$E_FTP"
+	fi
 
 	fconn=$(ftpc)
 	ferror=$(echo $fconn | grep -i -e failed -e error -e "Can't" -e "not conn")
@@ -1303,6 +1328,7 @@ ftp_download() {
 		PORT='21'
 	fi
 	backup_user_dir "$user"
+	ftp_apparmor_allow || echo "Error: AppArmor profile tnftp could not be opened for $BACKUP (/etc/apparmor.d/local/tnftp)"
 	cd $BACKUP/$user
 	if [ -z $BPATH ]; then
 		ftpc "get $1"

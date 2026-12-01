@@ -66,6 +66,14 @@ if ($argc === 12) {
 		$move[inet_ntop($o)] = inet_ntop($n);
 	}
 }
+// What the provider has beyond records (main, include), from the driver; unset fails rather than plan for a guess,
+// since either guess writes the wrong thing at one of them.
+$features = getenv("DNSP_FEATURES");
+if ($planFor !== null && $features === false) {
+	fwrite(STDERR, "DNSP_FEATURES is not set\n");
+	exit(1);
+}
+$features = array_values(array_filter(explode(" ", (string) $features)));
 $zone = strtolower(rtrim($zone, "."));
 const SPF_NORMAL = "v=spf1 a mx ~all";
 
@@ -759,7 +767,7 @@ function wildcard_from(string $rel, string $type, array $move, array $results): 
  */
 function kept_ops(array $x, bool $include, bool $mainV6): array
 {
-	global $actual;
+	global $actual, $features;
 	[, , , , , $rel, $type, , $ttl, $value] = $x["d"];
 	$want = $x["kept"] ?? [];
 	$skip = fn ($why) => [["skip", $rel, $type, "", $ttl, $value, $why]];
@@ -788,7 +796,8 @@ function kept_ops(array $x, bool $include, bool $mainV6): array
 			return $skip("the main IP holds an IPv6 address");
 		}
 		$have = [];
-		if ($rel === "@" && $type === "A" && ($main !== null || (!$own && !$mainV6))) {
+		if ($rel === "@" && $type === "A" && in_array("main", $features, true)
+			&& ($main !== null || (!$own && !$mainV6))) {
 			if (count($wantC) !== 1) {
 				return $skip("the main IP holds exactly one address: put the exception back at the provider, or lift it");
 			}
@@ -979,7 +988,7 @@ function added_ops(array $x, array $confirm): array
  */
 function plan(array $results, string $section, string $object, string $delegation, array $confirm, ?array $move): void
 {
-	global $actual, $zone;
+	global $actual, $zone, $features;
 	$finish = in_array("finish", $confirm, true);
 	$skip = [
 		"delegated" => "a delegated name, the zone does not answer for it",
@@ -1024,7 +1033,9 @@ function plan(array $results, string $section, string $object, string $delegatio
 					$apexDone[$type] = !in_array("skip", array_column($ops[$k] ?? [], 0), true);
 				}
 			}
-			if (in_array("follow", $confirm, true) && !$include && $move === null) {
+			if (in_array("follow", $confirm, true) && !in_array("include", $features, true)) {
+				$ops[-1] = [["skip", "www", "", "", "", "", "the provider has no www include, www keeps records of its own"]];
+			} elseif (in_array("follow", $confirm, true) && !$include && $move === null) {
 				$why = follow_refused($results, $section, $object, $delegation, $apexWant, $apexDone,
 					in_array("cname", $confirm, true));
 				$follow = $why === "";
@@ -1215,7 +1226,8 @@ function plan(array $results, string $section, string $object, string $delegatio
 						$ops[$k][] = ["rem", $rel, $type, "", $actual[$i][3], $actual[$i][6], ""];
 					}
 				}
-				$useMain = $rel === "@" && $type === "A" && ($main !== null || (!$ownAll && !$mainV6));
+				$useMain = $rel === "@" && $type === "A" && in_array("main", $features, true)
+					&& ($main !== null || (!$ownAll && !$mainV6));
 				if ($useMain) {
 					$mainMoves = $move === null || $main === null || isset($move[addr($actual[$main][4])]);
 					if ($mainMoves && ($main === null || addr($actual[$main][4]) !== $want)) {

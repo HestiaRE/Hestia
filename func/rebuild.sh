@@ -332,17 +332,27 @@ rebuild_web_domain_conf() {
 		fi
 	fi
 
-	# Refresh HTTPS redirection if previously enabled
-	if [ "$SSL_FORCE" = 'yes' ]; then
+	# Refresh HTTPS redirection, HSTS and FastCGI cache if previously enabled.
+	# Skip it while the domain or the user is suspended: the v-add-* scripts
+	# refuse to run then, so the delete would turn the setting off for good, and
+	# it would stay off after the domain is unsuspended. The existing config
+	# files are kept.
+	if [ "$SUSPENDED" = 'yes' ] || [ "$(get_user_value '$SUSPENDED')" = 'yes' ]; then
+		ssl_refresh='no'
+	else
+		ssl_refresh='yes'
+	fi
+
+	if [ "$SSL_FORCE" = 'yes' ] && [ "$ssl_refresh" = 'yes' ]; then
 		$BIN/v-delete-web-domain-ssl-force $user $domain no yes
 		$BIN/v-add-web-domain-ssl-force $user $domain no yes
 	fi
 
-	if [ "$SSL_HSTS" = 'yes' ]; then
+	if [ "$SSL_HSTS" = 'yes' ] && [ "$ssl_refresh" = 'yes' ]; then
 		$BIN/v-delete-web-domain-ssl-hsts $user $domain no yes
 		$BIN/v-add-web-domain-ssl-hsts $user $domain no yes
 	fi
-	if [ "$FASTCGI_CACHE" = 'yes' ]; then
+	if [ "$FASTCGI_CACHE" = 'yes' ] && [ "$ssl_refresh" = 'yes' ]; then
 		$BIN/v-delete-fastcgi-cache $user $domain
 		$BIN/v-add-fastcgi-cache $user $domain "$FASTCGI_DURATION"
 	fi
@@ -831,7 +841,10 @@ rebuild_mail_domain_conf() {
 
 # Rebuild MySQL
 rebuild_mysql_database() {
+	local db_grant
 	mysql_connect $HOST
+	db_grant=$(mysql_grant_db_name "$DB")
+	check_result $? "Unable to determine grant syntax for database $DB"
 	mysql_query "CREATE DATABASE \`$DB\` CHARACTER SET $CHARSET" > /dev/null
 	if [ "$mysql_fork" = "mysql" ]; then
 		# mysql
@@ -875,8 +888,9 @@ rebuild_mysql_database() {
 			fi
 		fi
 	fi
-	mysql_query "GRANT ALL ON \`$DB\`.* TO \`$DBUSER\`@\`%\`" > /dev/null
-	mysql_query "GRANT ALL ON \`$DB\`.* TO \`$DBUSER\`@localhost" > /dev/null
+	mysql_revoke_obsolete_db_grants "$DB" "$DBUSER" "$db_grant"
+	mysql_query "GRANT ALL ON \`$db_grant\`.* TO \`$DBUSER\`@\`%\`" > /dev/null
+	mysql_query "GRANT ALL ON \`$db_grant\`.* TO \`$DBUSER\`@localhost" > /dev/null
 	mysql_query "$query" > /dev/null
 	if [ ! -z "$query2" ]; then
 		mysql_query "$query2" > /dev/null

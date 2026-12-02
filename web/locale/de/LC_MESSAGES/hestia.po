@@ -3256,6 +3256,7 @@ msgstr "Sind Sie sicher, dass Sie das Backup %s löschen möchten?"
 
 #: web/templates/pages/list_backup.php
 #: web/templates/pages/list_backup_exclusions.php
+#: web/templates/pages/list_backup_incremental.php
 msgid "Backup Exclusions"
 msgstr "Backup Ausnahmen"
 
@@ -3787,6 +3788,14 @@ msgstr "Kleinbuchstaben, Ziffern, - und _, bis zu 32 Zeichen."
 #: web/templates/pages/list_dns_providers.php
 msgid "No provider account yet. Without one every zone lists its records to enter by hand."
 msgstr "Noch kein Provider-Konto. Ohne Konto listet jede Zone ihre Einträge zum Abtippen."
+
+#: web/templates/pages/list_dns_providers.php
+msgid "Porkbun: a key from Account > API Access with the permissions read and dns. API access has to be on for the domains, per domain or with Opt In All Domains."
+msgstr "Porkbun: ein Key aus Account > API Access mit den Rechten „read“ und „dns“. Der API-Zugang muss für die Domains an sein, pro Domain oder mit „Opt In All Domains“."
+
+#: web/templates/pages/list_dns_providers.php
+msgid "Secret API Key"
+msgstr "Secret-API-Key"
 
 #: web/templates/pages/list_dns_providers.php
 #: web/templates/pages/login/login_1.php web/templates/pages/login/login_a.php

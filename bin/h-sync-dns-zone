@@ -105,6 +105,28 @@ check_failed() {
 	esac
 }
 
+# note_written: the records the adds of the writes went out with, noted as written. A merged or moved SPF record
+# carries terms HestiaRE did not write, so it is never noted as an orphan to be; an added record is noted as such
+# already, and forgetting it leaves it foreign.
+note_written() {
+	local rel type value
+	while IFS=$'\t' read -r rel type value; do
+		[ -n "$value" ] && dns_written_add "$user" "$zone" "$section" "$object" "$rel" "$type" "$value"
+	done <<< "$(awk -F '\t' 'BEGIN { OFS = FS } $1 == "add" && $7 != "merged into the existing record" &&
+		$7 != "the new address beside the old one" && $7 != "the old address kept beside a and mx" &&
+		index($7, "the old address dropped, the move is done") != 1 &&
+		$7 !~ /^an added record/ {
+		print $2, $3, ($4 != "" ? $4 " " : "") $6 }' <<< "$writes")"
+}
+
+# drop_gone: what DNSP_ACTUAL no longer holds is forgotten, whoever's record it was: removed here, or by hand there.
+drop_gone() {
+	local owner rel type value
+	while IFS=$'\t' read -r owner rel type value; do
+		[ -n "$owner" ] && dns_written_drop "$owner" "$zone" "$rel" "$type" "$value"
+	done <<< "$(dnsp_written_gone "$zone")"
+}
+
 check_args '4' "$#" 'USER ZONE SECTION OBJECT [PLAN] [FORMAT] [CONFIRM] [MOVE] [RECORD] [TYPE]'
 is_format_valid 'user'
 is_domain_format_valid "$zone"
@@ -216,6 +238,11 @@ if [ -n "$writes" ]; then
 		rm -f "$tmp"
 		err=$DNSP_ERROR
 		dnsp_state_set "$DNSP_ACCOUNT" "$(dnsp_state_of "$rc")" "$err"
+		# A provider that writes record by record may have taken some before it failed: those it holds are noted.
+		if DNSP_ACTUAL=$(dnsp_call records "$zone" "$DNSP_REF") && [ -n "$DNSP_ACTUAL" ]; then
+			note_written
+			drop_gone
+		fi
 		note=''
 		cname=$(awk -F '\t' '$1 == "rem" && $2 == "www" && ($3 == "CNAME" || $3 == "ALIAS")' <<< "$writes")
 		# A CNAME at www outranks the include, so a second run would find nothing left to do while it stands.
@@ -235,15 +262,7 @@ if [ -n "$writes" ]; then
 		[ "$rc" = 1 ] && check_result "$E_FORBIDEN" "the provider refused the key of account $DNSP_ACCOUNT$note: $err"
 		check_result "$E_CONNECT" "the provider did not take the records of zone $zone$note: $err"
 	fi
-	# A merged or moved SPF record carries terms HestiaRE did not write, so it is never noted as an orphan to be; an
-	# added record is noted as such already, and forgetting it leaves it foreign.
-	while IFS=$'\t' read -r rel type value; do
-		[ -n "$value" ] && dns_written_add "$user" "$zone" "$section" "$object" "$rel" "$type" "$value"
-	done <<< "$(awk -F '\t' 'BEGIN { OFS = FS } $1 == "add" && $7 != "merged into the existing record" &&
-		$7 != "the new address beside the old one" && $7 != "the old address kept beside a and mx" &&
-		index($7, "the old address dropped, the move is done") != 1 &&
-		$7 !~ /^an added record/ {
-		print $2, $3, ($4 != "" ? $4 " " : "") $6 }' <<< "$writes")"
+	note_written
 fi
 rm -f "$tmp"
 if [ -n "$main" ]; then
@@ -264,10 +283,7 @@ dnsp_check_zone "$zone" "$section" "$object" "$user" "$confirm" "$move" || {
 	check_failed "$rc"
 }
 row_only
-# What the provider no longer holds is forgotten, whoever's record it was: removed here, or by hand there.
-while IFS=$'\t' read -r owner rel type value; do
-	[ -n "$owner" ] && dns_written_drop "$owner" "$zone" "$rel" "$type" "$value"
-done <<< "$(dnsp_written_gone "$zone")"
+drop_gone
 # A skip is no proof of a write: a lookup that did not answer turns rows into skips. So the delegation has to be
 # ok again, and only the rows that were skips before the write may be skips now.
 dstate=$(awk -F '\t' '$1 == "delegation" { print $9 }' <<< "$DNSP_CHECK")

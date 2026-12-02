@@ -104,7 +104,8 @@ $dns_state_labels = [
 		</div>
 	<?php } ?>
 
-	<form method="post" action="/list/dns/?providers=1" class="form-container">
+	<?php $provider_names = ["autodns" => "InterNetX AutoDNS", "porkbun" => "Porkbun"]; ?>
+	<form method="post" action="/list/dns/?providers=1" class="form-container" x-data="{ provider: <?= tohtml(json_encode((string) (reset($drivers) ?: ""), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_THROW_ON_ERROR)) ?> }">
 		<input type="hidden" name="token" value="<?= tohtml($_SESSION["token"]) ?>">
 		<h2 class="u-mb10"><?= tohtml(_("Add Account")) ?></h2>
 		<p class="hint u-mb20"><?= tohtml(_("The key is checked with the provider before the account is saved. It is stored for root only and is not part of any backup.")) ?></p>
@@ -115,9 +116,9 @@ $dns_state_labels = [
 		</div>
 		<div class="u-mb10">
 			<label for="v_provider" class="form-label"><?= tohtml(_("Provider")) ?></label>
-			<select class="form-select" name="v_provider" id="v_provider">
+			<select class="form-select" name="v_provider" id="v_provider" x-model="provider">
 				<?php foreach ($drivers as $d) { ?>
-					<option value="<?= tohtml($d) ?>"><?= tohtml($d === "autodns" ? "InterNetX AutoDNS" : $d) ?></option>
+					<option value="<?= tohtml($d) ?>"><?= tohtml($provider_names[$d] ?? $d) ?></option>
 				<?php } ?>
 			</select>
 		</div>
@@ -129,9 +130,19 @@ $dns_state_labels = [
 					<i class="fas fa-eye"></i>
 				</button>
 			</div>
-			<small class="hint"><?= tohtml(_("InterNetX: a key from User management > API with the rights DNS zone query, 0202002 (zone stream) and DNS zone update (bulk). Leave DNS zone update itself off.")) ?></small>
+			<small class="hint" x-show="provider === 'autodns'"><?= tohtml(_("InterNetX: a key from User management > API with the rights DNS zone query, 0202002 (zone stream) and DNS zone update (bulk). Leave DNS zone update itself off.")) ?></small>
+			<small class="hint" x-cloak x-show="provider === 'porkbun'"><?= tohtml(_("Porkbun: a key from Account > API Access with the permissions read and dns. API access has to be on for the domains, per domain or with Opt In All Domains.")) ?></small>
 		</div>
-		<div class="u-mb20">
+		<div class="u-mb10" x-cloak x-show="provider === 'porkbun'">
+			<label for="v_secret" class="form-label"><?= tohtml(_("Secret API Key")) ?></label>
+			<div class="u-pos-relative">
+				<input type="password" class="form-control password-reveal-input" name="v_secret" id="v_secret" autocomplete="off" x-bind:required="provider === 'porkbun'">
+				<button type="button" class="password-reveal js-password-reveal" title="<?= tohtml(_("Show password")) ?>" aria-label="<?= tohtml(_("Show password")) ?>" aria-pressed="false">
+					<i class="fas fa-eye"></i>
+				</button>
+			</div>
+		</div>
+		<div class="u-mb20" x-show="provider === 'autodns'">
 			<label for="v_context" class="form-label"><?= tohtml(_("Context")) ?></label>
 			<input type="text" class="form-control" name="v_context" id="v_context" value="4" inputmode="numeric" pattern="[0-9]{1,9}">
 		</div>

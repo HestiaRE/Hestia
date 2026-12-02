@@ -3256,6 +3256,7 @@ msgstr "¿Estás seguro de borrar el respaldo %s?"
 
 #: web/templates/pages/list_backup.php
 #: web/templates/pages/list_backup_exclusions.php
+#: web/templates/pages/list_backup_incremental.php
 msgid "Backup Exclusions"
 msgstr "Exclusiones del Respaldo"
 
@@ -3786,6 +3787,14 @@ msgstr ""
 
 #: web/templates/pages/list_dns_providers.php
 msgid "No provider account yet. Without one every zone lists its records to enter by hand."
+msgstr ""
+
+#: web/templates/pages/list_dns_providers.php
+msgid "Porkbun: a key from Account > API Access with the permissions read and dns. API access has to be on for the domains, per domain or with Opt In All Domains."
+msgstr ""
+
+#: web/templates/pages/list_dns_providers.php
+msgid "Secret API Key"
 msgstr ""
 
 #: web/templates/pages/list_dns_providers.php

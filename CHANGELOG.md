@@ -13,6 +13,14 @@ the releases of the command audit, into another.
 
 ## Unreleased
 
+### Added
+
+- **Porkbun as a DNS provider** (#1447). An account takes the API key and its secret (panel field, or the second line
+  of the key file); the key needs the permissions read and dns, and API access has to be on for the domains at
+  Porkbun. Everything the AutoDNS account does works the same, except what Porkbun has no concept of: there is no
+  main IP and no www include, so www gets records of its own and "www follows the apex" is not offered. Porkbun writes
+  record by record, so a sync that fails half way stops and says how many changes went out; the read-back shows the rest.
+
 ### Changed
 
 - **A v6 ban takes the attacker's /64** (#1500). One address out of an own /64 stopped next to nothing.

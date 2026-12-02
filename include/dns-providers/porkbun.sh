@@ -45,8 +45,10 @@ dnsp_porkbun_req() {
 		API_ACCESS_DISABLED)
 			DNSP_ERROR="API access is off for this domain at Porkbun (domain details, API Access)"
 			;;
-		-)
-			DNSP_ERROR="HTTP ${code:-none}: ${json:0:200}"
+		- | '')
+			text=${json//[$'\r\n']/ }
+			text=${text%"${text##*[! ]}"}
+			DNSP_ERROR="HTTP ${code:-none}: ${text:0:200}"
 			;;
 		*)
 			DNSP_ERROR="${text:-$err} ($err)"

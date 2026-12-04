@@ -1,0 +1,43 @@
+#!/bin/bash
+# info: list the secondary user of a user
+# options: USER [FORMAT]
+#
+# example: h-list-user-alias alice json
+#
+# NAME, DATE and TIME of the secondary user, nothing (json: {}) when there is none. ACCOUNT says whether its account
+# is on the user's uid; "missing" is repaired by h-rebuild-user.
+
+user=$1
+format=${2-shell}
+
+# shellcheck source=/etc/hestia/hestia.env
+source /etc/hestia/hestia.env
+# shellcheck source=/usr/local/hestia/include/main.sh
+source "$HESTIA/include/main.sh"
+
+check_args '1' "$#" 'USER [FORMAT]'
+is_format_valid 'user'
+is_object_valid 'user' 'USER' "$user"
+
+name=$(user_alias_value NAME)
+state=missing
+[ -n "$(user_alias_account)" ] && state=ok
+case $format in
+	json)
+		if [ -z "$name" ]; then
+			echo '{}'
+		else
+			jq -n --arg n "$name" --arg d "$(user_alias_value DATE)" --arg t "$(user_alias_value TIME)" --arg a "$state" \
+				'{NAME: $n, ACCOUNT: $a, DATE: $d, TIME: $t}'
+		fi
+		;;
+	plain) [ -z "$name" ] || echo -e "$name\t$state\t$(user_alias_value DATE)\t$(user_alias_value TIME)" ;;
+	shell)
+		[ -z "$name" ] || {
+			echo "NAME ACCOUNT DATE TIME"
+			echo "---- ------- ---- ----"
+			echo "$name $state $(user_alias_value DATE) $(user_alias_value TIME)"
+		} | column -t
+		;;
+	*) check_result "$E_INVALID" "invalid format: $format" ;;
+esac

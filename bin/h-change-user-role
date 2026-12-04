@@ -23,6 +23,9 @@ is_format_valid 'user' 'role'
 [ -n "$role" ] || check_result "$E_INVALID" "the role is admin or user"
 is_object_valid 'user' 'USER' "$user"
 is_object_unsuspended 'user' 'USER' "$user"
+if [ "$role" = 'admin' ] && [ -n "$(user_alias_value NAME)" ]; then
+	check_result "$E_FORBIDEN" "$user has a secondary user, which an admin cannot have: h-delete-user-alias first"
+fi
 
 update_user_value "$user" '$ROLE' "$role" || check_result "$E_NOTEXIST" "ROLE is missing from the record of $user"
 $BIN/h-log-action "system" "Warning" "Security" "User privileges changed (User: $user, Role: $role, Previous: $ROLE)."

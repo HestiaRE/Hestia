@@ -38,6 +38,11 @@ if getent passwd "${user}-docker" > /dev/null 2>&1; then
 	$BIN/h-delete-user-docker "$user" > /dev/null 2>&1
 	check_result $? "docker companion of $user could not be removed, the account is kept; re-run after h-delete-user-docker"
 fi
+# Its primary group is the user's, which groupdel refuses to remove while it stands.
+if [ -n "$(user_alias_value NAME)" ]; then
+	$BIN/h-delete-user-alias "$user" > /dev/null
+	check_result $? "the secondary user of $user could not be removed, the account is kept"
+fi
 
 if [ -n "$WEB_SYSTEM" ] && [ "$WEB_SYSTEM" != 'no' ]; then
 	# No restart for the unsuspend: the domains go next, and their delete restarts once, a failure only warning. A

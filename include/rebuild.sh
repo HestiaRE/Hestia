@@ -9,6 +9,36 @@
 # shellcheck source=/usr/local/hestia/include/identity.sh
 [ -f "$HESTIA/include/identity.sh" ] && source "$HESTIA/include/identity.sh"
 
+# The secondary user from its record, after the account so that the account stays first on the uid.
+rebuild_user_alias() {
+	local name md5
+	name=$(user_alias_value NAME)
+	[ -n "$name" ] || return 0
+	if [[ "$name" != "${user}_"* ]]; then
+		echo "Warning: the record of the secondary user of $user names $name, which is not its own; left out" >&2
+		return 0
+	fi
+	getent passwd "$name" > /dev/null 2>&1 || user_alias_account_add "$name"
+	if [ "$(user_alias_account)" != "$name" ]; then
+		echo "Warning: the account $name is not on the uid of $user; the secondary user is left out" >&2
+		return 0
+	fi
+	md5=$(user_alias_value MD5)
+	if [[ "$md5" =~ ^!?[$./A-Za-z0-9]+$ ]]; then
+		echo "$name:$md5" | /usr/sbin/chpasswd -e
+	else
+		echo "Warning: the record of $name carries no usable password hash, the account is locked" >&2
+		/usr/sbin/usermod --lock "$name"
+	fi
+	if [ "$SUSPENDED" = 'yes' ] && [ "$POLICY_USER_VIEW_SUSPENDED" != 'yes' ]; then
+		/usr/sbin/usermod --lock --expiredate 1 "$name"
+	else
+		/usr/sbin/usermod --expiredate '' "$name"
+	fi
+	add_chroot_jail "$name"
+	manage_sshd_allowusers add "$name"
+}
+
 # User account rebuild
 rebuild_user_conf() {
 
@@ -53,7 +83,12 @@ rebuild_user_conf() {
 	# sanitize_config_file unsets.
 	shell=$(resolve_login_shell "$(sed -n "s/^SHELL='\(.*\)'$/\1/p" "$USER_DATA/user.conf" | head -n1)")
 	if ! id "$user" > /dev/null 2>&1; then
-		local user_uid
+		local user_uid alias_name
+		# A secondary user left behind keeps the old uid taken and would come first on the new one.
+		alias_name=$(user_alias_value NAME)
+		if [[ "$alias_name" == "${user}_"* ]] && [ "$(getent passwd "$alias_name" | cut -d : -f 6)" = "$HOMEDIR/$user" ]; then
+			/usr/sbin/userdel -f "$alias_name" > /dev/null 2>&1
+		fi
 		read -r user_uid _ < <(identity_allocate "$user")
 		if [ -z "$user_uid" ]; then
 			echo "Error: no free uid slot in the panel band for '$user'"
@@ -103,6 +138,7 @@ rebuild_user_conf() {
 	else
 		/usr/sbin/usermod --expiredate '' "$user"
 	fi
+	rebuild_user_alias
 
 	# conf is immutable, so neither it nor an entry in it can be renamed. It is lifted only when conf, conf/web or
 	# conf/mail has to be made or set right, and none is ever taken over; a swap in that window shows as another inode.

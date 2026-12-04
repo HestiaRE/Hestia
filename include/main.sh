@@ -1243,6 +1243,63 @@ user_ftp_accounts() {
 	return 0
 }
 
+# The secondary user (h-add-user-alias) lives in alias.conf, one line of KEY='VALUE' fields.
+user_alias_value() { # KEY
+	local f="$USER_DATA/alias.conf" line
+	[ -f "$f" ] && [ ! -L "$f" ] || return 0
+	read -r line < "$f"
+	[[ "$line" =~ (^|\ )$1=\'([^\']*)\' ]] && echo "${BASH_REMATCH[2]}"
+	return 0
+}
+
+# VALUE is a name, a crypt hash or a date: none carries a quote.
+user_alias_set() { # KEY VALUE
+	local f="$USER_DATA/alias.conf" line='' tmp
+	[[ "$2" != *"'"* ]] || return 1
+	[ ! -L "$f" ] || return 1
+	[ -f "$f" ] && read -r line < "$f"
+	if [[ "$line" =~ (^|\ )$1=\'[^\']*\' ]]; then
+		line=${line/"${BASH_REMATCH[0]}"/"${BASH_REMATCH[1]}$1='$2'"}
+	else
+		line="${line:+$line }$1='$2'"
+	fi
+	tmp=$(mktemp "$USER_DATA/.alias.XXXXXX") || return 1
+	printf '%s\n' "$line" > "$tmp" && chmod 660 "$tmp" && mv -f "$tmp" "$f" || {
+		rm -f "$tmp"
+		return 1
+	}
+}
+
+# The secondary account, only while it shares the user's uid: the record alone can name any account.
+user_alias_account() {
+	local name uid
+	name=$(user_alias_value NAME)
+	[ -n "$name" ] || return 0
+	uid=$(id -u "$user" 2> /dev/null) || return 0
+	[ "$(id -u "$name" 2> /dev/null)" = "$uid" ] && echo "$name"
+	return 0
+}
+
+# A second name on the user's uid and home, nologin like an FTP account. No subordinate range, as in h-add-user.
+user_alias_account_add() { # NAME
+	/usr/sbin/useradd "$1" -K SUB_UID_COUNT=0 -K SUB_GID_COUNT=0 -s "$(which nologin)" -o \
+		-u "$(id -u "$user")" -g "$(id -g "$user")" -G hestia-users -M -d "$HOMEDIR/$user" > /dev/null 2>&1
+}
+
+# Every second name on the user's uid: the FTP accounts and the secondary user.
+user_second_accounts() {
+	user_ftp_accounts
+	user_alias_account
+}
+
+# Whether the user comes first among the names on its uid. getpwuid answers with the first, and ls, the file
+# manager and the vacation check (stat %U) take that name for the owner.
+user_first_on_uid() {
+	local uid
+	uid=$(id -u "$user" 2> /dev/null) || return 1
+	[ "$(getent passwd "$uid" | cut -d : -f 1)" = "$user" ]
+}
+
 get_user_value() {
 	grep "^${1//$/}=" $USER_DATA/user.conf | head -1 | awk -F "'" '{print $2}'
 }

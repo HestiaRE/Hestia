@@ -663,8 +663,8 @@ check_backup_container_meta() {
 	for n in $(grep -ohE '(\$tmpdir|\$_tmp|\$_wd)/(hestia|\$BACKUP_CONTAINER)/[A-Za-z0-9._-]+' \
 		"$HESTIA/bin/h-backup-user" "$src" 2> /dev/null | sed -E 's#.*/##' | sort -u); do
 		found=$((found + 1))
-		# user.conf, ssl and packages are the three the restore handles by name.
-		[[ " $meta user.conf ssl packages " == *" $n "* ]] || missing="$missing $n"
+		# user.conf, ssl, packages and alias-keys are the ones h-restore-user handles by name.
+		[[ " $meta user.conf ssl packages alias-keys " == *" $n "* ]] || missing="$missing $n"
 	done
 	if [ "$found" -eq 0 ]; then
 		no "container-member guard derived no members" "the writers or the path spelling moved - re-check the sweep"

@@ -353,6 +353,10 @@ function can_delete_logs(): bool
 	) {
 		return false;
 	}
+	// The secondary user's logins and actions land in these logs; clearing them would erase its own trace.
+	if (!empty($_SESSION["alias"])) {
+		return false;
+	}
 	return $_SESSION["userContext"] === "admin" ||
 		($_SESSION["userContext"] === "user" && ($_SESSION["POLICY_USER_DELETE_LOGS"] ?? "") !== "no");
 }

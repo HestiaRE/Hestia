@@ -28,7 +28,7 @@ the releases of the command audit, into another.
   `/etc/ssh/hestia-alias-keys/`: the customer's keys in the shared home never let anyone in as the secondary user.
   It logs in to the panel with its own password and 2FA (#1521), into the customer's session under the customer's
   login lock and IP list; there the password, 2FA and SSH key pages act on it, the contact address stays the
-  customer's, and its logins show in the customer's login history.
+  customer's, and its logins show in the customer's login history, which it cannot clear.
 
 ### Changed
 

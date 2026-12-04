@@ -1,0 +1,28 @@
+#!/bin/bash
+# info: get the user a secondary user belongs to
+# options: NAME [FORMAT]
+# labels: internal
+# caller: the panel login
+#
+# example: h-get-user-alias-owner alice_agency json
+#
+# The user whose secondary user NAME is, by the records and the shared uid. Not found is E_NOTEXIST.
+
+name=$1
+format=${2-plain}
+
+# shellcheck source=/etc/hestia/hestia.env
+source /etc/hestia/hestia.env
+# shellcheck source=/usr/local/hestia/include/main.sh
+source "$HESTIA/include/main.sh"
+
+check_args '1' "$#" 'NAME [FORMAT]'
+is_user_format_valid "$name" 'name'
+
+owner=$(user_alias_owner "$name")
+[ -n "$owner" ] || check_result "$E_NOTEXIST" "$name is no secondary user"
+case $format in
+	json) jq -n --arg o "$owner" '{OWNER: $o}' ;;
+	plain | shell) echo "$owner" ;;
+	*) check_result "$E_INVALID" "invalid format: $format" ;;
+esac

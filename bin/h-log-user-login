@@ -38,6 +38,16 @@ user_agent=${user_agent:0:256}
 is_common_format_valid "$authlog" "AUTHLOG"
 format_no_quotes "$reason" "REASON"
 
+# A secondary user's logins go into the log of the user it belongs to, under its own name.
+alias=''
+if [ ! -d "$CONF_DIR/users/$user" ]; then
+	owner=$(user_alias_owner "$user")
+	if [ -n "$owner" ]; then
+		alias=$user
+		user=$owner
+		USER_DATA=$CONF_DIR/users/$user
+	fi
+fi
 is_object_valid 'user' 'USER' "$user"
 
 time_n_date=$(date +'%T %F')
@@ -48,10 +58,10 @@ if [ ! -f "$USER_DATA/auth.log" ]; then
 	touch "$USER_DATA/auth.log"
 fi
 
-echo "DATE='$date' TIME='$time' IP='$ip46' ACTION='login' STATUS='$status' USER_AGENT='$user_agent' SESSION='$session_id' ACTIVE='$active'" >> "$USER_DATA/auth.log"
+echo "DATE='$date' TIME='$time' IP='$ip46' ACTION='login' STATUS='$status' USER_AGENT='$user_agent' SESSION='$session_id' ACTIVE='$active'${alias:+ ALIAS='$alias'}" >> "$USER_DATA/auth.log"
 
 if [ "$authlog" = "yes" ]; then
-	echo "$date $time $user $ip46 failed to login ($reason)" >> "$HESTIA/log/auth.log"
+	echo "$date $time ${alias:-$user} $ip46 failed to login ($reason)" >> "$HESTIA/log/auth.log"
 fi
 
 exit

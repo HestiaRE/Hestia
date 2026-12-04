@@ -37,6 +37,7 @@ else
 	manage_sshd_allowusers del "$name"
 fi
 rm -f "$USER_DATA/alias.conf" "$USER_ALIAS_KEYS/$name"
+$BIN/h-delete-user-sessions "$user" "$name" > /dev/null
 
 $BIN/h-log-action "system" "Info" "Users" "Deleted secondary user (User: $user, Name: $name)."
 $BIN/h-log-action "$user" "Info" "Users" "Deleted secondary user (Name: $name)."

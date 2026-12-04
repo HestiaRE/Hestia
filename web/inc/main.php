@@ -129,6 +129,18 @@ if (isset($_SESSION["user"])) {
 		exit();
 	}
 
+	// A secondary user's session lasts as long as the secondary user does, whatever ended it.
+	if (!empty($_SESSION["alias"])) {
+		$alias_now = cli_json("h-list-user-alias " . quoteshellarg($real_user) . " json");
+		if (($alias_now["NAME"] ?? "") !== $_SESSION["alias"] || ($alias_now["ACCOUNT"] ?? "") !== "ok") {
+			destroy_sessions();
+			$_SESSION["error_msg"] = _("You are logged out, please log in again.");
+			header("Location: /login/");
+			exit();
+		}
+		unset($alias_now);
+	}
+
 	$_SESSION["login_shell"] = $eff_data["SHELL"];
 	$_SESSION["role"] = $eff_data["ROLE"];
 	// Admin-only gates read userContext, so during impersonation it must be the IMPERSONATED user's
@@ -193,6 +205,9 @@ if (isset($_SESSION["look"]) && $_SESSION["look"] != "" && $_SESSION["adminConte
 if (empty($user_plain)) {
 	$user_plain = "";
 }
+// The secondary user's own password, 2FA and keys instead of the user's: the argument the commands take for it.
+$is_alias = !empty($_SESSION["alias"]);
+$alias_target = $is_alias ? " alias" : "";
 if (!isset($_SESSION["look"])) {
 	$_SESSION["look"] = "";
 }

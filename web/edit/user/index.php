@@ -68,6 +68,13 @@ $v_name = $data[$v_username]["NAME"];
 $v_shell = $data[$v_username]["SHELL"];
 $v_twofa = $data[$v_username]["TWOFA"];
 $v_qrcode = $data[$v_username]["QRCODE"];
+// A secondary user edits its own password and 2FA here; the user's stay out of its reach, and so does the contact
+// address, which the password reset mails to.
+if ($is_alias) {
+	$alias_data = cli_json("h-list-user-alias " . quoteshellarg($v_username) . " json");
+	$v_twofa = (string) ($alias_data["TWOFA"] ?? "");
+	$v_qrcode = (string) ($alias_data["QRCODE"] ?? "");
+}
 $v_phpcli = $data[$v_username]["PHPCLI"];
 $v_role = $data[$v_username]["ROLE"];
 $v_login_disabled = $data[$v_username]["LOGIN_DISABLED"];
@@ -151,7 +158,7 @@ if (!empty($_POST["save"])) {
 		if (empty($_SESSION["error_msg"])) {
 			exec(
 				HESTIA_CMD .
-					"h-change-user-password " .
+					($is_alias ? "h-change-user-alias-password " : "h-change-user-password ") .
 					quoteshellarg($v_username) .
 					" " .
 					$v_password,
@@ -172,7 +179,7 @@ if (!empty($_POST["save"])) {
 
 	// Enable twofa
 	if (!empty($_POST["v_twofa"]) && empty($v_twofa) && empty($_SESSION["error_msg"])) {
-		exec(HESTIA_CMD . "h-add-user-2fa " . quoteshellarg($v_username), $output, $return_var);
+		exec(HESTIA_CMD . "h-add-user-2fa " . quoteshellarg($v_username) . $alias_target, $output, $return_var);
 		check_return_code($return_var, $output);
 		unset($output);
 
@@ -189,11 +196,16 @@ if (!empty($_POST["save"])) {
 		// Parse user twofa
 		$v_twofa = $data[$v_username]["TWOFA"];
 		$v_qrcode = $data[$v_username]["QRCODE"];
+		if ($is_alias) {
+			$alias_data = cli_json("h-list-user-alias " . quoteshellarg($v_username) . " json");
+			$v_twofa = (string) ($alias_data["TWOFA"] ?? "");
+			$v_qrcode = (string) ($alias_data["QRCODE"] ?? "");
+		}
 	}
 
 	// Disable twofa
 	if (empty($_POST["v_twofa"]) && !empty($v_twofa) && empty($_SESSION["error_msg"])) {
-		exec(HESTIA_CMD . "h-delete-user-2fa " . quoteshellarg($v_username), $output, $return_var);
+		exec(HESTIA_CMD . "h-delete-user-2fa " . quoteshellarg($v_username) . $alias_target, $output, $return_var);
 		check_return_code($return_var, $output);
 		unset($output);
 		$v_twofa = "";
@@ -439,7 +451,9 @@ if (!empty($_POST["save"])) {
 	}
 
 	// Change contact email
-	if ($v_email != $_POST["v_email"] && empty($_SESSION["error_msg"])) {
+	if ($is_alias && ($_POST["v_email"] ?? $v_email) !== $v_email) {
+		$_SESSION["error_msg"] = _("A secondary user cannot change the contact address.");
+	} elseif (!$is_alias && $v_email != $_POST["v_email"] && empty($_SESSION["error_msg"])) {
 		if (!filter_var($_POST["v_email"], FILTER_VALIDATE_EMAIL)) {
 			$_SESSION["error_msg"] = _("Please enter a valid email address.");
 		} else {

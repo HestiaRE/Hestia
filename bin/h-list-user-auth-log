@@ -2,7 +2,7 @@
 # info: list user log
 # options: USER [FORMAT]
 #
-# Lists a user's login history.
+# Lists a user's login history; a login of the user's secondary user names it in ALIAS (json).
 
 user=$1
 format=${2-shell}
@@ -27,7 +27,8 @@ json_list() {
 		USER_AGENT=$(echo "$str" | cut -f 12 -d \')
 		SESSION=$(echo "$str" | cut -f 14 -d \')
 		ACTIVE=$(echo "$str" | cut -f 16 -d \')
-		json_escape i DATE TIME IP ACTION STATUS USER_AGENT SESSION ACTIVE
+		ALIAS=$(echo "$str" | cut -f 18 -d \')
+		json_escape i DATE TIME IP ACTION STATUS USER_AGENT SESSION ACTIVE ALIAS
 		printf '    "%s": {\n' "$i"
 		printf '            "DATE": "%s",\n' "$DATE"
 		printf '            "TIME": "%s",\n' "$TIME"
@@ -36,7 +37,8 @@ json_list() {
 		printf '            "STATUS": "%s",\n' "$STATUS"
 		printf '            "USER_AGENT": "%s",\n' "$USER_AGENT"
 		printf '            "SESSION": "%s",\n' "$SESSION"
-		printf '            "ACTIVE": "%s"\n' "$ACTIVE"
+		printf '            "ACTIVE": "%s",\n' "$ACTIVE"
+		printf '            "ALIAS": "%s"\n' "$ALIAS"
 		printf '        }'
 		if [ "$i" -lt "$objects" ]; then
 			echo ','

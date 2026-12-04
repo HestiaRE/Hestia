@@ -5,7 +5,8 @@
 # example: h-list-user-alias alice json
 #
 # NAME, DATE and TIME of the secondary user, nothing (json: {}) when there is none. ACCOUNT says whether its account
-# is on the user's uid; "missing" is repaired by h-rebuild-user.
+# is on the user's uid; "missing" is repaired by h-rebuild-user. json also carries TWOFA and QRCODE, as h-list-user
+# does for the user, for the panel's login and 2FA page.
 
 user=$1
 format=${2-shell}
@@ -28,7 +29,8 @@ case $format in
 			echo '{}'
 		else
 			jq -n --arg n "$name" --arg d "$(user_alias_value DATE)" --arg t "$(user_alias_value TIME)" --arg a "$state" \
-				'{NAME: $n, ACCOUNT: $a, DATE: $d, TIME: $t}'
+				--arg f "$(user_alias_value TWOFA)" --arg q "$(user_alias_value QRCODE)" \
+				'{NAME: $n, ACCOUNT: $a, TWOFA: $f, QRCODE: $q, DATE: $d, TIME: $t}'
 		fi
 		;;
 	plain) [ -z "$name" ] || echo -e "$name\t$state\t$(user_alias_value DATE)\t$(user_alias_value TIME)" ;;

@@ -1294,6 +1294,20 @@ user_alias_sshd_ensure() {
 	"$BIN/h-add-sys-sftp-jail" > /dev/null 2>&1
 }
 
+# The user whose secondary user NAME is, nothing for none. By the records and the uid, never by the name's prefix: an
+# FTP account is called <user>_<name> as well.
+user_alias_owner() { # NAME
+	local f u
+	[ -n "$1" ] || return 0
+	for f in "$CONF_DIR"/users/*/alias.conf; do
+		[ -e "$f" ] || continue
+		u=${f%/alias.conf}
+		u=${u##*/}
+		[ "$(user=$u USER_DATA=$CONF_DIR/users/$u user_alias_account)" = "$1" ] && echo "$u" && return 0
+	done
+	return 0
+}
+
 # Every second name on the user's uid: the FTP accounts and the secondary user.
 user_second_accounts() {
 	user_ftp_accounts
@@ -3015,13 +3029,19 @@ authkeys_write() {
 	fi
 }
 
-# authkeys_target [alias]: the keys of the user's secondary user instead of the user's own, into AUTHKEY_ALIAS.
-authkeys_target() {
-	AUTHKEY_ALIAS=''
+# user_alias_target [alias]: with alias, the name of the user's secondary user into ALIAS_NAME, refused without one.
+user_alias_target() {
+	ALIAS_NAME=''
 	[ -n "$1" ] || return 0
 	[ "$1" = alias ] || check_result "$E_INVALID" "invalid target :: $1 (alias or nothing)"
-	AUTHKEY_ALIAS=$(user_alias_account)
-	[ -n "$AUTHKEY_ALIAS" ] || check_result "$E_NOTEXIST" "$user has no secondary user"
+	ALIAS_NAME=$(user_alias_account)
+	[ -n "$ALIAS_NAME" ] || check_result "$E_NOTEXIST" "$user has no secondary user"
+}
+
+# authkeys_target [alias]: the keys of the user's secondary user instead of the user's own, into AUTHKEY_ALIAS.
+authkeys_target() {
+	user_alias_target "$1"
+	AUTHKEY_ALIAS=$ALIAS_NAME
 }
 
 # authkey_ids LINE: "FINGERPRINT ID" of a key line, ID being the last word of its comment as the key list shows it.

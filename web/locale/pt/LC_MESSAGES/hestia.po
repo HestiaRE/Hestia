@@ -739,6 +739,10 @@ msgid "Repository can not be empty"
 msgstr "O repositório não pode estar vazio"
 
 #: web/edit/user/index.php
+msgid "A secondary user cannot change the contact address."
+msgstr ""
+
+#: web/edit/user/index.php
 #, php-format
 msgid "Disabling Docker deletes the containers, images and volumes of %s. Confirm by typing the user name."
 msgstr "Desativar o Docker apaga os contentores, imagens e volumes de %s. Confirme escrevendo o nome de utilizador."
@@ -2901,6 +2905,11 @@ msgstr "Ativar o gestor de ficheiros"
 msgid "Enable two-factor authentication"
 msgstr "Ativar a autenticação de dois fatores"
 
+#: web/templates/pages/edit_user.php
+#, php-format
+msgid "Enable two-factor authentication for the secondary user %s"
+msgstr ""
+
 #: web/templates/pages/edit_user.php web/templates/pages/edit_web.php
 msgid "For example"
 msgstr "Por Exemplo"
@@ -2916,6 +2925,11 @@ msgstr "Gerir chaves SSH"
 #: web/templates/pages/edit_user.php
 msgid "PHP CLI Version"
 msgstr "Versão PHP CLI"
+
+#: web/templates/pages/edit_user.php
+#, php-format
+msgid "Password of the secondary user %s"
+msgstr ""
 
 #: web/templates/pages/edit_user.php
 msgid "Please scan the code below in your 2FA application"
@@ -4618,6 +4632,10 @@ msgstr "Navegador"
 #: web/templates/pages/list_log_auth.php
 msgid "Failed"
 msgstr "Falhou"
+
+#: web/templates/pages/list_log_auth.php
+msgid "Secondary user"
+msgstr ""
 
 #: web/templates/pages/list_log_auth.php
 msgid "Success"

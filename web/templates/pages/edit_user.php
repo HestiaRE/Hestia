@@ -80,16 +80,16 @@
 			</div>
 			<div class="u-mb10">
 				<label for="v_email" class="form-label"><?= tohtml(_("Email")) ?></label>
-				<input type="email" class="form-control" name="v_email" id="v_email" value="<?= tohtml(trim($v_email, "'")) ?>" <?php if (($_SESSION['userContext'] !== 'admin') && ($_SESSION['POLICY_USER_EDIT_DETAILS'] !== 'yes')) {
+				<input type="email" class="form-control" name="v_email" id="v_email" value="<?= tohtml(trim($v_email, "'")) ?>" <?php if ($is_alias || (($_SESSION['userContext'] !== 'admin') && ($_SESSION['POLICY_USER_EDIT_DETAILS'] !== 'yes'))) {
 					echo 'disabled' ;
 				}?> required>
-				<?php if (($_SESSION['userContext'] !== 'admin') && ($_SESSION['POLICY_USER_EDIT_DETAILS'] !== 'yes')) { ?>
+				<?php if ($is_alias || (($_SESSION['userContext'] !== 'admin') && ($_SESSION['POLICY_USER_EDIT_DETAILS'] !== 'yes'))) { ?>
 					<input type="hidden" name="v_email" value="<?= tohtml(trim($v_email, "'")) ?>">
 				<?php } ?>
 			</div>
 			<div class="u-mb10">
 				<label for="v_password" class="form-label">
-					<?= tohtml(_("Password")) ?>
+					<?= tohtml($is_alias ? sprintf(_("Password of the secondary user %s"), $_SESSION["alias"]) : _("Password")) ?>
 					<button type="button" title="<?= tohtml(_("Generate")) ?>" class="u-unstyled-button u-ml5 js-generate-password">
 						<i class="fas fa-arrows-rotate icon-green"></i>
 					</button>
@@ -117,7 +117,7 @@
 							echo 'checked';
 						} ?>>
 						<label for="v_twofa">
-							<?= tohtml(_("Enable two-factor authentication")) ?>
+							<?= tohtml($is_alias ? sprintf(_("Enable two-factor authentication for the secondary user %s"), $_SESSION["alias"]) : _("Enable two-factor authentication")) ?>
 						</label>
 					</div>
 					<?php if (!empty($v_twofa)) { ?>

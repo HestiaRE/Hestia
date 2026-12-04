@@ -47,6 +47,7 @@ fi
 is_password_valid
 
 user_alias_sshd_ensure || check_result "$E_UPDATE" "the sshd block for secondary users could not be written (h-add-sys-sftp-jail)"
+rm -f "$USER_ALIAS_KEYS/$alias"
 user_alias_account_add "$alias"
 if [ "$(id -u "$alias" 2> /dev/null)" != "$(id -u "$user")" ]; then
 	check_result "$E_DISK" "the account $alias could not be created"

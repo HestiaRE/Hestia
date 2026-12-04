@@ -22,6 +22,9 @@ is_object_valid 'user' 'USER' "$user"
 name=$(user_alias_value NAME)
 [ -n "$name" ] || check_result "$E_NOTEXIST" "$user has no secondary user"
 account=$(user_alias_account)
+# The record can name anything; only a name of the user's own form goes into a path or sshd_config.
+own=no
+[[ "$name" == "${user}_"?* && "$name" =~ ^[A-Za-z0-9._-]+$ ]] && own=yes
 if [ -n "$account" ]; then
 	# Not by uid, that is the user's too: sshd names the login in the title of each session process.
 	pkill -KILL -f "^sshd(-session)?: ${account//./\\.}([ @]|$)" > /dev/null 2>&1
@@ -33,11 +36,14 @@ if [ -n "$account" ]; then
 	manage_sshd_allowusers del "$account"
 elif getent passwd "$name" > /dev/null 2>&1; then
 	echo "Warning: the account $name is not the secondary user of $user and stays, only the record goes" >&2
-else
+elif [ "$own" = yes ]; then
 	manage_sshd_allowusers del "$name"
 fi
-rm -f "$USER_DATA/alias.conf" "$USER_ALIAS_KEYS/$name"
-$BIN/h-delete-user-sessions "$user" "$name" > /dev/null
+rm -f "$USER_DATA/alias.conf"
+if [ "$own" = yes ]; then
+	rm -f "$USER_ALIAS_KEYS/$name"
+	$BIN/h-delete-user-sessions "$user" "$name" > /dev/null
+fi
 
 $BIN/h-log-action "system" "Info" "Users" "Deleted secondary user (User: $user, Name: $name)."
 $BIN/h-log-action "$user" "Info" "Users" "Deleted secondary user (Name: $name)."

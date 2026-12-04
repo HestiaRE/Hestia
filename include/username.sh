@@ -9,7 +9,7 @@ login_name_reserved_reason() {
 	local name="${1,,}" reserved r
 	reserved=(
 		# ours
-		hestia hestia-users procvis sftp-jailed
+		hestia hestia-users hestia-alias procvis sftp-jailed
 		# always installed
 		nginx apache2 www-data caddy php mysql mariadb phpmyadmin
 		# standard profile + optional components (h-add-sys-*, h-add-user-*)

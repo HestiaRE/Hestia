@@ -31,6 +31,9 @@ the releases of the command audit, into another.
   customer's, and its logins show in the customer's login history.
   The admin and the customer manage it on the edit-user page (#1522): add, password, 2FA, delete, and its SSH keys
   through the key pages with `?alias=1`.
+  Backup and restore carry it (#1523), keys included: a restore that creates the customer sets it up after the account,
+  renamed to `<user>_<name>` under a new name, with its hash, 2FA and keys. A name taken on the box leaves out only
+  the secondary user; HestiaCP ignores both files.
 
 ### Changed
 

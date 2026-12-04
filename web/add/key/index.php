@@ -8,6 +8,9 @@ $TAB = "USER";
 // Main include
 include $_SERVER["DOCUMENT_ROOT"] . "/inc/main.php";
 deny_root_target();
+// ?alias=1: the customer or the admin at the secondary user's keys. A secondary user only ever has its own.
+$key_alias = !$is_alias && !empty($_GET["alias"]) ? "1" : null;
+$key_target = $is_alias || $key_alias ? " alias" : "";
 
 // Check POST request
 if (!empty($_POST["ok"])) {
@@ -36,7 +39,7 @@ if (!empty($_POST["ok"])) {
 	if (empty($_SESSION["error_msg"])) {
 		if ($_POST) {
 			//key if key already exists
-			$data = cli_json("h-list-user-ssh-key " . $user . " json" . $alias_target);
+			$data = cli_json("h-list-user-ssh-key " . $user . " json" . $key_target);
 			$idlist = [];
 			foreach ($data as $key => $value) {
 				$idlist[] = trim($data[$key]["ID"]);
@@ -57,7 +60,7 @@ if (!empty($_POST["ok"])) {
 	}
 
 	if (empty($_SESSION["error_msg"])) {
-		exec(HESTIA_CMD . "h-add-user-ssh-key " . $user . " " . $v_key . $alias_target, $output, $return_var);
+		exec(HESTIA_CMD . "h-add-user-ssh-key " . $user . " " . $v_key . $key_target, $output, $return_var);
 		check_return_code($return_var, $output);
 	}
 	unset($output);

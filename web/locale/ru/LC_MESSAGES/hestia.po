@@ -2878,6 +2878,10 @@ msgid "2FA QR Code"
 msgstr "2FA QR код"
 
 #: web/templates/pages/edit_user.php
+msgid "A second login to this account, for SFTP and the Control Panel, with its own password, 2FA and SSH keys. It cannot change the account's password or contact address."
+msgstr ""
+
+#: web/templates/pages/edit_user.php
 msgid "Account Recovery Code"
 msgstr "Код восстановления учетной записи"
 
@@ -2897,6 +2901,10 @@ msgstr "Дата"
 #: web/templates/pages/edit_user.php
 msgid "Default List Sort Order"
 msgstr "Порядок сортировки списка по умолчанию"
+
+#: web/templates/pages/edit_user.php
+msgid "Delete the secondary user"
+msgstr ""
 
 #: web/templates/pages/edit_user.php
 #, php-format
@@ -2937,6 +2945,10 @@ msgid "Manage SSH Keys"
 msgstr "Управление ключами SSH"
 
 #: web/templates/pages/edit_user.php
+msgid "New password"
+msgstr ""
+
+#: web/templates/pages/edit_user.php
 msgid "PHP CLI Version"
 msgstr "Версия PHP для CLI"
 
@@ -2948,6 +2960,14 @@ msgstr ""
 #: web/templates/pages/edit_user.php
 msgid "Please scan the code below in your 2FA application"
 msgstr "Отсканируйте приведенный ниже код в Вашем приложении двухфакторной аутентификации (2FA)."
+
+#: web/templates/pages/edit_user.php web/templates/pages/list_log_auth.php
+msgid "Secondary user"
+msgstr ""
+
+#: web/templates/pages/edit_user.php
+msgid "The account is missing; rebuilding the user restores it."
+msgstr ""
 
 #: web/templates/pages/edit_user.php
 msgid "This removes the companion account and deletes every container, image and volume of this customer. Turning Docker back on later creates an empty companion; nothing comes back. Their docker domains revert to normal vhosts."
@@ -2961,6 +2981,11 @@ msgstr "Введите %s для подтверждения."
 #: web/templates/pages/edit_user.php
 msgid "Use IP address allow list for login attempts"
 msgstr "Использовать список IP, разрешенных для входа"
+
+#: web/templates/pages/edit_user.php
+#, php-format
+msgid "prefixed with %s"
+msgstr ""
 
 #: web/templates/pages/edit_user.php
 msgid "turning this off removes the containers and their volumes"
@@ -4642,6 +4667,11 @@ msgstr "SSH-идентификатор"
 msgid "SSH Keys"
 msgstr "Ключи SSH"
 
+#: web/templates/pages/list_key.php
+#, php-format
+msgid "SSH keys of the secondary user %s"
+msgstr ""
+
 #: web/templates/pages/list_log.php web/templates/pages/list_log_auth.php
 #, php-format
 msgid "%d log record"
@@ -4692,10 +4722,6 @@ msgstr "Браузер"
 #: web/templates/pages/list_log_auth.php
 msgid "Failed"
 msgstr "Не удалось"
-
-#: web/templates/pages/list_log_auth.php
-msgid "Secondary user"
-msgstr ""
 
 #: web/templates/pages/list_log_auth.php
 msgid "Success"

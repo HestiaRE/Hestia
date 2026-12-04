@@ -2864,6 +2864,10 @@ msgid "2FA QR Code"
 msgstr "2FA QR-kode"
 
 #: web/templates/pages/edit_user.php
+msgid "A second login to this account, for SFTP and the Control Panel, with its own password, 2FA and SSH keys. It cannot change the account's password or contact address."
+msgstr ""
+
+#: web/templates/pages/edit_user.php
 msgid "Account Recovery Code"
 msgstr "Kode til kontogendannelse"
 
@@ -2883,6 +2887,10 @@ msgstr "Dato"
 #: web/templates/pages/edit_user.php
 msgid "Default List Sort Order"
 msgstr "Standardsorteringsrækkefølge for liste"
+
+#: web/templates/pages/edit_user.php
+msgid "Delete the secondary user"
+msgstr ""
 
 #: web/templates/pages/edit_user.php
 #, php-format
@@ -2923,6 +2931,10 @@ msgid "Manage SSH Keys"
 msgstr "Administrer SSH-nøgler"
 
 #: web/templates/pages/edit_user.php
+msgid "New password"
+msgstr ""
+
+#: web/templates/pages/edit_user.php
 msgid "PHP CLI Version"
 msgstr "PHP CLI Version"
 
@@ -2934,6 +2946,14 @@ msgstr ""
 #: web/templates/pages/edit_user.php
 msgid "Please scan the code below in your 2FA application"
 msgstr "Scan venligst koden nedenfor i din 2FA-ansøgning"
+
+#: web/templates/pages/edit_user.php web/templates/pages/list_log_auth.php
+msgid "Secondary user"
+msgstr ""
+
+#: web/templates/pages/edit_user.php
+msgid "The account is missing; rebuilding the user restores it."
+msgstr ""
 
 #: web/templates/pages/edit_user.php
 msgid "This removes the companion account and deletes every container, image and volume of this customer. Turning Docker back on later creates an empty companion; nothing comes back. Their docker domains revert to normal vhosts."
@@ -2947,6 +2967,11 @@ msgstr "Skriv %s for at bekræfte."
 #: web/templates/pages/edit_user.php
 msgid "Use IP address allow list for login attempts"
 msgstr "Brug liste over tilladte IP-adresser til loginforsøg"
+
+#: web/templates/pages/edit_user.php
+#, php-format
+msgid "prefixed with %s"
+msgstr ""
 
 #: web/templates/pages/edit_user.php
 msgid "turning this off removes the containers and their volumes"
@@ -4584,6 +4609,11 @@ msgstr "SSH-ID"
 msgid "SSH Keys"
 msgstr "SSH-nøgler"
 
+#: web/templates/pages/list_key.php
+#, php-format
+msgid "SSH keys of the secondary user %s"
+msgstr ""
+
 #: web/templates/pages/list_log.php web/templates/pages/list_log_auth.php
 #, php-format
 msgid "%d log record"
@@ -4632,10 +4662,6 @@ msgstr "Browser"
 #: web/templates/pages/list_log_auth.php
 msgid "Failed"
 msgstr "Mislykket"
-
-#: web/templates/pages/list_log_auth.php
-msgid "Secondary user"
-msgstr ""
 
 #: web/templates/pages/list_log_auth.php
 msgid "Success"

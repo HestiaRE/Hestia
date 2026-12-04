@@ -1,13 +1,15 @@
 #!/bin/bash
 # info: delete ssh key
-# options: USER KEY_ID
+# options: USER KEY_ID [alias]
 #
 # example: h-delete-user-ssh-key user unique_id
 #
-# Deletes an SSH key from a user's authorized_keys, by fingerprint or by the ID h-list-user-ssh-key shows.
+# Deletes an SSH key from a user's authorized_keys, or with alias from the key file of the user's secondary user, by
+# fingerprint or by the ID h-list-user-ssh-key shows.
 
 user=$1
 keyid=$2
+target=${3-}
 
 # shellcheck source=/etc/hestia/hestia.env
 source /etc/hestia/hestia.env
@@ -23,8 +25,9 @@ is_object_valid 'user' 'USER' "$user"
 
 source_conf "$USER_DATA/user.conf"
 
+authkeys_target "$target"
 AUTHKEY_FILE=$(authkeys_file)
-path_within "$AUTHKEY_FILE" "$HOMEDIR/$user/.ssh" || check_result "$E_FORBIDEN" "Invalid authorized keys path"
+path_within "$AUTHKEY_FILE" "$(authkeys_base)" || check_result "$E_FORBIDEN" "Invalid authorized keys path"
 
 if [ ! -f "$AUTHKEY_FILE" ]; then
 	exit
@@ -50,9 +53,9 @@ if [ "${#kept[@]}" -gt 0 ]; then
 else
 	: | authkeys_write
 fi
-check_result $? "authorized_keys of $user could not be written"
+check_result $? "authorized_keys of ${AUTHKEY_ALIAS:-$user} could not be written"
 
-$BIN/h-log-action "$user" "Info" "SSH" "SSH key deleted (Key ID: $keyid)."
+$BIN/h-log-action "$user" "Info" "SSH" "SSH key deleted (Key ID: $keyid${AUTHKEY_ALIAS:+, Secondary user: $AUTHKEY_ALIAS})."
 log_event "$OK" "$ARGUMENTS"
 
 exit

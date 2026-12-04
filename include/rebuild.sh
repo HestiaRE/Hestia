@@ -35,6 +35,8 @@ rebuild_user_alias() {
 	else
 		/usr/sbin/usermod --expiredate '' "$name"
 	fi
+	user_alias_sshd_ensure || echo "Warning: the sshd block for secondary users is missing, run h-add-sys-sftp-jail" >&2
+	usermod -a -G hestia-alias "$name" > /dev/null 2>&1
 	add_chroot_jail "$name"
 	manage_sshd_allowusers add "$name"
 }

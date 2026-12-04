@@ -280,6 +280,10 @@ whose file a delete leaves in place.
 The admin's notes on a user are `$CONF_DIR/users/$user/notes.txt` (#1427): never shown to the customer, but in the
 user's backup, where the customer can read them.
 
+The secondary user is `$CONF_DIR/users/$user/alias.conf` (#1518): one line of `KEY='VALUE'` fields with the account
+name `<user>_<name>` and its crypt hash, so mode 660 like `user.conf`. It travels in the user's backup; the account is
+rebuilt from it, after the user's own so that the user stays first on the shared uid.
+
 Variables set in `include/main.sh`:
 
 | Variable | Value |

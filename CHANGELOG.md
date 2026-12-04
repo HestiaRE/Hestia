@@ -26,6 +26,9 @@ the releases of the command audit, into another.
   see one uid. Only for the role user and at most one; suspending, deleting and rebuilding the customer take it along.
   It has SSH keys of its own (`h-add-user-ssh-key USER KEY alias`, #1520) in a root-owned file under
   `/etc/ssh/hestia-alias-keys/`: the customer's keys in the shared home never let anyone in as the secondary user.
+  It logs in to the panel with its own password and 2FA (#1521), into the customer's session under the customer's
+  login lock and IP list; there the password, 2FA and SSH key pages act on it, the contact address stays the
+  customer's, and its logins show in the customer's login history.
 
 ### Changed
 

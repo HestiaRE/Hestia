@@ -281,8 +281,10 @@ The admin's notes on a user are `$CONF_DIR/users/$user/notes.txt` (#1427): never
 user's backup, where the customer can read them.
 
 The secondary user is `$CONF_DIR/users/$user/alias.conf` (#1518): one line of `KEY='VALUE'` fields with the account
-name `<user>_<name>` and its crypt hash, so mode 660 like `user.conf`. It travels in the user's backup; the account is
-rebuilt from it, after the user's own so that the user stays first on the shared uid.
+name `<user>_<name>`, its crypt hash and, with 2FA on, its own `TWOFA` secret and `QRCODE`, so mode 660 like
+`user.conf`. It travels in the user's backup, the 2FA secret with it as the user's does in `user.conf`; the account is
+rebuilt from it, after the user's own so that the user stays first on the shared uid. Its SSH keys are
+`/etc/ssh/hestia-alias-keys/<user>_<name>`, root's, outside the shared home.
 
 Variables set in `include/main.sh`:
 

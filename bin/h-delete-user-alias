@@ -32,7 +32,7 @@ if [ -n "$account" ]; then
 	fi
 	manage_sshd_allowusers del "$account"
 elif getent passwd "$name" > /dev/null 2>&1; then
-	echo "Warning: the account $name is not on the uid of $user and stays, only the record goes" >&2
+	echo "Warning: the account $name is not the secondary user of $user and stays, only the record goes" >&2
 else
 	manage_sshd_allowusers del "$name"
 fi

@@ -20,7 +20,7 @@ rebuild_user_alias() {
 	fi
 	getent passwd "$name" > /dev/null 2>&1 || user_alias_account_add "$name"
 	if [ "$(user_alias_account)" != "$name" ]; then
-		echo "Warning: the account $name is not on the uid of $user; the secondary user is left out" >&2
+		echo "Warning: the account $name is not on the uid and home of $user; the secondary user is left out" >&2
 		return 0
 	fi
 	md5=$(user_alias_value MD5)

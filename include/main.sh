@@ -1270,13 +1270,15 @@ user_alias_set() { # KEY VALUE
 	}
 }
 
-# The secondary account, only while it shares the user's uid: the record alone can name any account.
+# The secondary account, only with the user's prefix, uid and home: a restored record can name any account, and the
+# uid alone also fits the user and its FTP accounts (their homes lie deeper).
 user_alias_account() {
 	local name uid
 	name=$(user_alias_value NAME)
-	[ -n "$name" ] || return 0
+	[[ "$name" == "${user}_"?* ]] || return 0
 	uid=$(id -u "$user" 2> /dev/null) || return 0
-	[ "$(id -u "$name" 2> /dev/null)" = "$uid" ] && echo "$name"
+	[ "$(id -u "$name" 2> /dev/null)" = "$uid" ] || return 0
+	[ "$(getent passwd "$name" | cut -d : -f 6)" = "$HOMEDIR/$user" ] && echo "$name"
 	return 0
 }
 

@@ -149,11 +149,33 @@ check_jail_sshd() {
 		|| bad="$bad Match-Group-sftp-jailed(h-add-sys-sftp-jail)"
 	[ -x /usr/sbin/jailbash ] || bad="$bad jailbash(h-add-sys-ssh-jail)"
 	getent group sftp-jailed > /dev/null 2>&1 || bad="$bad group-sftp-jailed(h-add-sys-sftp-jail)"
+	# Asked of sshd per login, so a block an edit moved or overrode counts as missing. Without it a secondary user takes
+	# the keys of the customer whose home it shares.
+	local m akf
+	while IFS= read -r m; do
+		[ -n "$m" ] || continue
+		akf=$(sshd -T -C "user=$m,host=localhost,addr=127.0.0.1" 2> /dev/null | awk '$1 == "authorizedkeysfile" { print $2 }')
+		[ "$akf" = "$USER_ALIAS_KEYS/%u" ] || [ "$akf" = "$USER_ALIAS_KEYS/$m" ] \
+			|| bad="$bad keys-of-$m:${akf:-none}(h-add-sys-sftp-jail)"
+	done < <(alias_names_to_check)
 	if [ -n "$bad" ]; then
 		no "jail system layer incomplete:$bad" "re-run the command named in brackets; nothing here writes sshd_config"
 	else
 		ok "jail system layer complete (Subsystem line, Match block, jailbash, group)"
 	fi
+}
+
+# The group's members and the names in the records: one that fell out of the group is the one the customer's keys open.
+alias_names_to_check() {
+	local f m
+	{
+		getent group hestia-alias | cut -d : -f 4 | tr ',' '\n'
+		for f in "$CONF_DIR"/users/*/alias.conf; do
+			[ -e "$f" ] || continue
+			m=$(sed -nE "s/^(.* )?NAME='([A-Za-z0-9._-]+)'.*$/\2/p" "$f")
+			[ -n "$m" ] && getent passwd "$m" > /dev/null 2>&1 && echo "$m"
+		done
+	} | sort -u
 }
 
 # check_port <port> <label>

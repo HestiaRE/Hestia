@@ -1285,7 +1285,15 @@ user_alias_account() {
 # A second name on the user's uid and home, nologin like an FTP account. No subordinate range, as in h-add-user.
 user_alias_account_add() { # NAME
 	/usr/sbin/useradd "$1" -K SUB_UID_COUNT=0 -K SUB_GID_COUNT=0 -s "$(which nologin)" -o \
-		-u "$(id -u "$user")" -g "$(id -g "$user")" -G hestia-users -M -d "$HOMEDIR/$user" > /dev/null 2>&1
+		-u "$(id -u "$user")" -g "$(id -g "$user")" -G hestia-users,hestia-alias -M -d "$HOMEDIR/$user" > /dev/null 2>&1
+}
+
+# The group and the sshd block that keep a secondary user to its own key file; a box updated from before has neither
+# until its first secondary user.
+user_alias_sshd_ensure() {
+	getent group hestia-alias > /dev/null 2>&1 || groupadd hestia-alias || return 1
+	grep -qx '# Hestia secondary user keys' /etc/ssh/sshd_config 2> /dev/null && [ -d "$USER_ALIAS_KEYS" ] && return 0
+	"$BIN/h-add-sys-sftp-jail" > /dev/null 2>&1
 }
 
 # Every second name on the user's uid: the FTP accounts and the secondary user.
@@ -2978,18 +2986,44 @@ path_within() {
 	return 1
 }
 
-# The customer's authorized_keys, read and replaced as the customer: root follows no link planted in ~/.ssh.
-authkeys_file() { echo "$HOMEDIR/$user/.ssh/authorized_keys"; }
-authkeys_read() { user_exec cat -- "$(authkeys_file)" 2> /dev/null; }
+# The customer's authorized_keys, read and replaced as the customer: root follows no link planted in ~/.ssh. With
+# AUTHKEY_ALIAS set, the secondary user's key file instead, root's alone, as the Match block of h-add-sys-sftp-jail names it.
+USER_ALIAS_KEYS=/etc/ssh/hestia-alias-keys
+authkeys_base() { if [ -n "${AUTHKEY_ALIAS-}" ]; then echo "$USER_ALIAS_KEYS"; else echo "$HOMEDIR/$user/.ssh"; fi; }
+authkeys_file() { echo "$(authkeys_base)/${AUTHKEY_ALIAS:-authorized_keys}"; }
+authkeys_read() {
+	if [ -n "${AUTHKEY_ALIAS-}" ]; then
+		cat -- "$(authkeys_file)" 2> /dev/null
+	else
+		user_exec cat -- "$(authkeys_file)" 2> /dev/null
+	fi
+}
 authkeys_write() {
 	local file tmp
 	file=$(authkeys_file)
+	if [ -n "${AUTHKEY_ALIAS-}" ]; then
+		{ [ -d "${file%/*}" ] || mkdir -m 755 -- "${file%/*}"; } && tmp=$(mktemp -- "$file.XXXXXX") || return 1
+		if ! cat > "$tmp" || ! chmod 644 "$tmp" || ! mv -f -- "$tmp" "$file"; then
+			rm -f -- "$tmp"
+			return 1
+		fi
+		return 0
+	fi
 	user_exec mkdir -p -m 700 -- "${file%/*}" || return 1
 	tmp=$(user_exec mktemp -- "$file.XXXXXX") || return 1
 	if ! user_exec tee -- "$tmp" > /dev/null || ! user_exec mv -f -- "$tmp" "$file"; then
 		user_exec rm -f -- "$tmp"
 		return 1
 	fi
+}
+
+# authkeys_target [alias]: the keys of the user's secondary user instead of the user's own, into AUTHKEY_ALIAS.
+authkeys_target() {
+	AUTHKEY_ALIAS=''
+	[ -n "$1" ] || return 0
+	[ "$1" = alias ] || check_result "$E_INVALID" "invalid target :: $1 (alias or nothing)"
+	AUTHKEY_ALIAS=$(user_alias_account)
+	[ -n "$AUTHKEY_ALIAS" ] || check_result "$E_NOTEXIST" "$user has no secondary user"
 }
 
 # authkey_ids LINE: "FINGERPRINT ID" of a key line, ID being the last word of its comment as the key list shows it.

@@ -4,7 +4,8 @@
 #
 # example: h-add-user-alias alice agency
 #
-# A second login on the user's account, for an agency: SFTP into the user's home, jailed and without a shell.
+# A second login on the user's account, for an agency: SFTP into the user's home, jailed and without a shell, with
+# SSH keys of its own (h-add-user-ssh-key USER KEY alias).
 # Stored as <user>_<name>, at most one per user and only for the role user. Without PASSWORD it is read from stdin
 # or asked for.
 
@@ -45,6 +46,8 @@ if [[ -z "$password" ]]; then
 fi
 is_password_valid
 
+user_alias_sshd_ensure || check_result "$E_UPDATE" "the sshd block for secondary users could not be written (h-add-sys-sftp-jail)"
+rm -f "$USER_ALIAS_KEYS/$alias"
 user_alias_account_add "$alias"
 if [ "$(id -u "$alias" 2> /dev/null)" != "$(id -u "$user")" ]; then
 	check_result "$E_DISK" "the account $alias could not be created"

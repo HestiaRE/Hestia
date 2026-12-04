@@ -11,12 +11,17 @@
 
 # The secondary user from its record, after the account so that the account stays first on the uid.
 rebuild_user_alias() {
-	local name md5
+	local name md5 sshd=yes
 	name=$(user_alias_value NAME)
 	[ -n "$name" ] || return 0
 	if [[ "$name" != "${user}_"* ]]; then
 		echo "Warning: the record of the secondary user of $user names $name, which is not its own; left out" >&2
 		return 0
+	fi
+	# Before the account: useradd needs the group, and without the block the customer's keys would open it.
+	if ! user_alias_sshd_ensure; then
+		echo "Warning: the sshd block for secondary users is missing, $name stays locked; run h-add-sys-sftp-jail" >&2
+		sshd=no
 	fi
 	getent passwd "$name" > /dev/null 2>&1 || user_alias_account_add "$name"
 	if [ "$(user_alias_account)" != "$name" ]; then
@@ -34,6 +39,11 @@ rebuild_user_alias() {
 		/usr/sbin/usermod --lock --expiredate 1 "$name"
 	else
 		/usr/sbin/usermod --expiredate '' "$name"
+	fi
+	usermod -a -G hestia-alias "$name" > /dev/null 2>&1
+	if [ "$sshd" = no ]; then
+		/usr/sbin/usermod --lock --expiredate 1 "$name"
+		return 0
 	fi
 	add_chroot_jail "$name"
 	manage_sshd_allowusers add "$name"

@@ -1,13 +1,16 @@
 #!/bin/bash
 # info: add ssh key
-# options: USER SSH_PUBLIC_KEY
+# options: USER SSH_PUBLIC_KEY [alias]
 #
 # example: h-add-user-ssh-key user 'valid ssh key'
+# example: h-add-user-ssh-key user 'valid ssh key' alias
 #
-# Adds an SSH key to a user's authorized_keys; a key already there is refused.
+# Adds an SSH key to a user's authorized_keys, or with alias to the key file of the user's secondary user; a key
+# already there is refused.
 
 user=$1
 key=$2
+target=${3-}
 
 # shellcheck source=/etc/hestia/hestia.env
 source /etc/hestia/hestia.env
@@ -22,8 +25,9 @@ is_object_unsuspended 'user' 'USER' "$user"
 
 source_conf "$USER_DATA/user.conf"
 
+authkeys_target "$target"
 AUTHKEY_FILE=$(authkeys_file)
-path_within "$AUTHKEY_FILE" "$HOMEDIR/$user/.ssh" || check_result "$E_FORBIDEN" "Invalid authorized keys path"
+path_within "$AUTHKEY_FILE" "$(authkeys_base)" || check_result "$E_FORBIDEN" "Invalid authorized keys path"
 
 [ -z "$key" ] && check_result "$E_NOTEXIST" "Empty ssh public key"
 # One line: a second one would be written unchecked next to the key that passed.
@@ -40,9 +44,9 @@ done <<< "$current"
 	[ -n "$current" ] && printf '%s\n' "$current"
 	printf '%s\n' "$key"
 } | authkeys_write
-check_result $? "authorized_keys of $user could not be written"
+check_result $? "authorized_keys of ${AUTHKEY_ALIAS:-$user} could not be written"
 
-$BIN/h-log-action "$user" "Info" "System" "Added a new SSH key."
+$BIN/h-log-action "$user" "Info" "System" "Added a new SSH key${AUTHKEY_ALIAS:+ (Secondary user: $AUTHKEY_ALIAS)}."
 log_event "$OK" "$ARGUMENTS"
 
 exit

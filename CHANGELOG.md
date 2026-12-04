@@ -21,7 +21,7 @@ the releases of the command audit, into another.
   main IP and no www include, so www gets records of its own and "www follows the apex" is not offered. Porkbun writes
   record by record, so a sync that fails half way stops and says how many changes went out; the read-back shows the rest.
 - **A secondary user per customer** (#1518/#1519). `h-add-user-alias USER NAME` gives a customer one second login,
-  `<user>_<name>`, for an agency: SFTP into the customer's home, jailed, without a shell. It is a second name on the
+  `<user>_<name>`, for an agency: SFTP into the customer's home, jailed, no login shell. It is a second name on the
   customer's uid, as an FTP account is on a domain folder, so uploads belong to the customer and Docker, quota and PHP
   see one uid. Only for the role user and at most one; suspending, deleting and rebuilding the customer take it along.
   It has SSH keys of its own (`h-add-user-ssh-key USER KEY alias`, #1520) in a root-owned file under

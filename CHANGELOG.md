@@ -24,6 +24,8 @@ the releases of the command audit, into another.
   `<user>_<name>`, for an agency: SFTP into the customer's home, jailed, without a shell. It is a second name on the
   customer's uid, as an FTP account is on a domain folder, so uploads belong to the customer and Docker, quota and PHP
   see one uid. Only for the role user and at most one; suspending, deleting and rebuilding the customer take it along.
+  It has SSH keys of its own (`h-add-user-ssh-key USER KEY alias`, #1520) in a root-owned file under
+  `/etc/ssh/hestia-alias-keys/`: the customer's keys in the shared home never let anyone in as the secondary user.
 
 ### Changed
 

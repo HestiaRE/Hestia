@@ -4,9 +4,10 @@
 #
 # example: h-add-dns-provider internetx autodns /root/autodns.key
 #
-# Adds an account at an external DNS provider. The key is read from the first line of KEY_FILE, never taken as an
-# argument, so it stays out of the process list and the logs; the panel passes a private temp file. The account is
-# saved only once the provider took the key and gave its zone list.
+# Adds an account at an external DNS provider. The key is read from the first line of KEY_FILE, a second secret where
+# the provider has one (Porkbun) from the second, never taken as an argument, so both stay out of the process list and
+# the logs; the panel passes a private temp file. The account is saved only once the provider took the key and gave
+# its zone list.
 
 account=$1
 provider=$2
@@ -31,14 +32,18 @@ dnsp_driver_exists "$provider" || check_result "$E_INVALID" "unknown provider: $
 [ -e "$DNSP_CONF_DIR/$account.conf" ] && check_result "$E_EXISTS" "account $account already exists"
 
 key=$(head -n1 "$key_file" | tr -d '\r')
-# The key is stored between single quotes and sent in a curl config string: a quote, a backslash, a blank or a
+secret=$(sed -n 2p "$key_file" | tr -d '\r')
+# Both are stored between single quotes and sent in a curl config string: a quote, a backslash, a blank or a
 # control character breaks one of them.
 [[ "$key" =~ ^[[:graph:]]{8,512}$ ]] && [[ "$key" != *[\'\"\\]* ]] \
 	|| check_result "$E_INVALID" "the key file holds no usable key"
+[ -z "$secret" ] || { [[ "$secret" =~ ^[[:graph:]]{8,512}$ ]] && [[ "$secret" != *[\'\"\\]* ]]; } \
+	|| check_result "$E_INVALID" "the key file holds no usable secret in its second line"
 
 DNSP_ACCOUNT=$account
 DNSP_PROVIDER=$provider
 DNSP_KEY=$key
+DNSP_SECRET=$secret
 DNSP_CONTEXT=$context
 # shellcheck source=/usr/local/hestia/include/dns-providers/autodns.sh
 source "$DNSP_DRIVERS/$provider.sh"
@@ -55,8 +60,8 @@ fi
 time_n_date=$(date +'%T %F')
 (
 	umask 077
-	printf "PROVIDER='%s' CONTEXT='%s' KEY='%s' TIME='%s' DATE='%s'\n" \
-		"$provider" "$context" "$key" "${time_n_date% *}" "${time_n_date#* }" > "$DNSP_CONF_DIR/$account.conf"
+	printf "PROVIDER='%s' CONTEXT='%s' KEY='%s'%s TIME='%s' DATE='%s'\n" "$provider" "$context" "$key" \
+		"${secret:+ SECRET='$secret'}" "${time_n_date% *}" "${time_n_date#* }" > "$DNSP_CONF_DIR/$account.conf"
 ) || check_result "$E_DISK" "cannot write the account $account"
 chmod 600 "$DNSP_CONF_DIR/$account.conf"
 

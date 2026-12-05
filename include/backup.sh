@@ -53,6 +53,84 @@ restore_passwd_read() {
 	restore_quiet is_user_format_valid "$old_user" 'user'
 }
 
+# restore_alias DIR: the archived secondary user (DIR/alias.conf, DIR/alias-keys) of old_user, renamed onto $user as
+# the FTP accounts are, once $user's account exists. Every field is checked, the archive is hostile input; a name
+# taken here leaves out only this part.
+restore_alias() {
+	local dir="$1" line name md5 twofa qr d t k n=0 skipped=0
+	local qr_re='^data:image/svg\+xml;base64,[A-Za-z0-9+/=]+$'
+	[ -f "$dir/alias.conf" ] && [ ! -L "$dir/alias.conf" ] || return 0
+	read -r line < "$dir/alias.conf" || [ -n "$line" ] || return 0
+	# As h-add-user-alias: the secondary user enters the customer's session, so never one of an admin.
+	if [ "$user" = "$ROOT_USER" ] || [ "$(get_user_value '$ROLE')" != 'user' ]; then
+		echo "Warning!: $user is restored with the role '$(get_user_value '$ROLE')', not user; the secondary user is left out"
+		return 0
+	fi
+	_ra_field() { [[ "$line" =~ (^|\ )$1=\'([^\']*)\' ]] && printf '%s' "${BASH_REMATCH[2]}"; }
+	name=$(_ra_field NAME)
+	if [[ "$name" != "${old_user}_"?* ]]; then
+		echo "Warning!: the archived secondary user '$name' does not belong to $old_user, left out"
+		return 0
+	fi
+	name="${user}_${name#"${old_user}_"}"
+	if ! restore_quiet is_user_format_valid "$name" 'name'; then
+		echo "Warning!: the secondary user would be called '$name', which is no valid name, left out"
+		return 0
+	fi
+	if [ -n "$(user_alias_value NAME)" ]; then
+		echo "Note: $user has a secondary user already, it is kept"
+		return 0
+	fi
+	if getent passwd "$name" > /dev/null 2>&1 || getent group "$name" > /dev/null 2>&1 || [ -e "$CONF_DIR/users/$name" ]; then
+		echo "Warning!: the name $name is taken on this box, the secondary user is left out"
+		return 0
+	fi
+	md5=$(_ra_field MD5)
+	[[ "$md5" =~ ^!?[$./A-Za-z0-9]+$ ]] || md5=''
+	twofa=$(_ra_field TWOFA)
+	qr=$(_ra_field QRCODE)
+	if [[ -n "$twofa" && ! "$twofa" =~ ^[A-Z2-7]{16,}$ ]] || [[ -n "$twofa" && ! "$qr" =~ $qr_re ]]; then
+		echo "Warning!: the archived 2FA of $name is not usable and was left out, set it up again"
+		twofa=''
+	fi
+	d=$(_ra_field DATE)
+	[[ "$d" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || d=$(date +%F)
+	t=$(_ra_field TIME)
+	[[ "$t" =~ ^[0-9]{2}:[0-9]{2}:[0-9]{2}$ ]] || t=$(date +%T)
+	if ! { user_alias_set NAME "$name" && user_alias_set MD5 "$md5" && user_alias_set DATE "$d" \
+		&& user_alias_set TIME "$t" && { [ -z "$twofa" ] || { user_alias_set TWOFA "$twofa" && user_alias_set QRCODE "$qr"; }; }; }; then
+		rm -f "$USER_DATA/alias.conf"
+		echo "Warning!: the record of the secondary user $name could not be written, left out"
+		return 0
+	fi
+	# No account holds the name, so a key file under it is a leftover whose keys would log in next to the archived ones.
+	rm -f "${USER_ALIAS_KEYS:?}/$name"
+	# rebuild_user_alias reads the suspension from the record it is called for.
+	SUSPENDED=$(get_user_value '$SUSPENDED') rebuild_user_alias
+	if [ "$(user_alias_account)" != "$name" ]; then
+		rm -f "$USER_DATA/alias.conf"
+		echo "Warning!: the account $name could not be created on the uid of $user, the secondary user is left out"
+		return 0
+	fi
+	# Through the command, which checks each key as a typed one; it refuses a suspended user.
+	if [ -f "$dir/alias-keys" ] && [ ! -L "$dir/alias-keys" ]; then
+		if [ "$(get_user_value '$SUSPENDED')" = 'yes' ]; then
+			echo "Warning!: $user is suspended, the archived SSH keys of $name are left out; add them after unsuspending"
+		else
+			while IFS= read -r k || [ -n "$k" ]; do
+				[[ -n "${k// /}" && "$k" != \#* ]] || continue
+				if "$BIN/h-add-user-ssh-key" "$user" "$k" alias > /dev/null 2>&1; then
+					n=$((n + 1))
+				else
+					skipped=$((skipped + 1))
+				fi
+			done < "$dir/alias-keys"
+		fi
+	fi
+	[ "$skipped" -eq 0 ] || echo "Warning!: $skipped archived SSH key(s) of $name were not accepted"
+	echo "$(date "+%F %T") $name${twofa:+, with 2FA}, $n SSH key(s)"
+}
+
 # restore_quiet VALIDATOR ARGS...: the rc of a check_result validator, without its message, log line or exit.
 restore_quiet() {
 	(
@@ -1151,11 +1229,42 @@ backup_download_norm() {
 	return 0
 }
 
+# Ubuntu 26.04 confines /usr/bin/tnftp: no dac_override for root and no path outside the home. ftpc runs it as hestia,
+# the owner of the archives and of $BACKUP/<user>, and this lets the profile reach $BACKUP: all of it, which hestia may
+# write anyway. Real path: AppArmor resolves links. Lazy and idempotent, so a moved BACKUP and a profile that arrives
+# later are covered alike; a profile the operator disabled stays disabled. rc 2: the path cannot go into a rule.
+ftp_apparmor_allow() {
+	local profile=/etc/apparmor.d/tnftp rules=/etc/apparmor.d/local/tnftp dir size=0
+	[ -f "$profile" ] || return 0
+	[ -e /etc/apparmor.d/disable/tnftp ] && return 0
+	dir=$(readlink -f -- "$BACKUP")
+	# Quoted into the rule, so nothing AppArmor would read as a glob or a quote.
+	[[ $dir =~ ^/[A-Za-z0-9/._-]+$ && $dir != / ]] || return 2
+	grep -qxF "\"$dir/**\" rw," "$rules" 2> /dev/null && return 0
+	[ -f "$rules" ] && size=$(stat -c %s "$rules")
+	printf '# HestiaRE: ftp backups\n"%s/" r,\n"%s/**" rw,\n' "$dir" "$dir" >> "$rules" || return 1
+	[ "$(cat /sys/module/apparmor/parameters/enabled 2> /dev/null)" = Y ] || return 0
+	# A rule that never reached the kernel must not pass the grep above next time.
+	apparmor_parser -r "$profile" > /dev/null 2>&1 && return 0
+	truncate -s "$size" "$rules"
+	return 1
+}
+
+# The error for a failed ftp_apparmor_allow, by its rc.
+ftp_apparmor_error() {
+	if [ "$1" = 2 ]; then
+		echo "backup folder $BACKUP cannot go into an AppArmor rule (only letters, digits, / . _ -), ftp is confined by tnftp"
+	else
+		echo "AppArmor profile tnftp could not be opened for $BACKUP (/etc/apparmor.d/local/tnftp, apparmor_parser -r)"
+	fi
+}
+
 # /usr/bin/ftp exits 0 even when it cannot connect, so failure is read from the output.
 # Host and port are separate arguments, so a v6 goes in BARE: with brackets the client looks up "[:".
 # restic composes nothing from $HOST: its repository string is configured whole.
+# As hestia, not root: the client parses what a remote server sends.
 ftpc() {
-	/usr/bin/ftp -np $HOST $PORT << EOF
+	runuser -u hestia -- /usr/bin/ftp -np $HOST $PORT << EOF
     quote USER $USERNAME
     quote PASS $PASSWORD
     binary
@@ -1192,6 +1301,17 @@ ftp_backup() {
 	fi
 
 	echo -e "$(date "+%F %T") Remote: ftp://$HOST$BPATH/$user.$backup_new_date.tar"
+
+	ftp_apparmor_allow
+	aa_rc=$?
+	if [ "$aa_rc" != 0 ]; then
+		error="Error: $(ftp_apparmor_error "$aa_rc")"
+		echo "$error" | $SENDMAIL -s "$subj" $email $notify
+		queue_drop_job "$CONF_DIR/queue/backup.pipe"
+		echo "$error"
+		errorcode="$E_FTP"
+		return "$E_FTP"
+	fi
 
 	fconn=$(ftpc)
 	ferror=$(echo $fconn | grep -i -e failed -e error -e "Can't" -e "not conn")
@@ -1303,6 +1423,7 @@ ftp_download() {
 		PORT='21'
 	fi
 	backup_user_dir "$user"
+	ftp_apparmor_allow || echo "Error: $(ftp_apparmor_error $?)"
 	cd $BACKUP/$user
 	if [ -z $BPATH ]; then
 		ftpc "get $1"

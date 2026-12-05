@@ -1,0 +1,55 @@
+#!/bin/bash
+# info: delete the secondary user of a user
+# options: USER
+#
+# example: h-delete-user-alias alice
+#
+# Deletes the account and the record of the user's secondary user and ends its open sessions. An account of that
+# name on another uid is not the user's and stays; only the record goes.
+
+user=$1
+
+# shellcheck source=/etc/hestia/hestia.env
+source /etc/hestia/hestia.env
+# shellcheck source=/usr/local/hestia/include/main.sh
+source "$HESTIA/include/main.sh"
+source_conf "$HESTIA/conf/hestia.conf"
+
+check_args '1' "$#" 'USER'
+is_format_valid 'user'
+is_object_valid 'user' 'USER' "$user"
+
+name=$(user_alias_value NAME)
+[ -n "$name" ] || check_result "$E_NOTEXIST" "$user has no secondary user"
+account=$(user_alias_account)
+# The record can name anything; only a name of the user's own form goes into a path or sshd_config.
+own=no gone=''
+[[ "$name" == "${user}_"?* && "$name" =~ ^[A-Za-z0-9._-]+$ ]] && own=yes
+if [ -n "$account" ]; then
+	# Not by uid, that is the user's too: sshd names the login in the title of each session process.
+	pkill -KILL -f "^sshd(-session)?: ${account//./\\.}([ @]|$)" > /dev/null 2>&1
+	# -f: the user's PHP pool keeps the shared uid busy.
+	/usr/sbin/userdel -f "$account" > /dev/null 2>&1
+	if getent passwd "$account" > /dev/null; then
+		check_result "$E_INUSE" "cannot delete the secondary user $account, userdel refused"
+	fi
+	manage_sshd_allowusers del "$account"
+	gone=$account
+elif getent passwd "$name" > /dev/null 2>&1; then
+	# Its key file stays too: with the user's prefix it can still be another customer's secondary user.
+	echo "Warning: the account $name is not the secondary user of $user and stays, only the record goes" >&2
+elif [ "$own" = yes ]; then
+	manage_sshd_allowusers del "$name"
+	gone=$name
+fi
+rm -f "$USER_DATA/alias.conf"
+if [ -n "$gone" ]; then
+	rm -f "$USER_ALIAS_KEYS/$gone"
+	$BIN/h-delete-user-sessions "$user" "$gone" > /dev/null
+fi
+
+$BIN/h-log-action "system" "Info" "Users" "Deleted secondary user (User: $user, Name: $name)."
+$BIN/h-log-action "$user" "Info" "Users" "Deleted secondary user (Name: $name)."
+log_event "$OK" "$ARGUMENTS"
+
+exit

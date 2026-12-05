@@ -31,7 +31,8 @@ fw_conf_checkpoint "$excludes"
 echo "$ip_cidr" >> "$excludes"
 chmod 660 "$excludes"
 
-# Drop its bans as well: an accept and a ban for one source, decided only by emit order, is no state to leave.
+# Drop its own bans: an accept and a ban for one source, decided by emit order, is no state to leave. A v6 /64 ban
+# around it stays, the accept matches first.
 while read -r ban; do
 	[ -n "$ban" ] || continue
 	parse_object_kv_list "$ban"

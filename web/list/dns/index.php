@@ -46,7 +46,10 @@ function dns_zone_line(array $r): string
 if (isset($_GET["providers"])) {
 	if (!empty($_POST["v_account"])) {
 		verify_csrf($_POST);
-		$key_file = secret_tmpfile((string) ($_POST["v_key"] ?? ""));
+		// The key file carries the key on its first line and a provider's secret, where it has one, on the second.
+		$key = str_replace(["\r", "\n"], "", (string) ($_POST["v_key"] ?? ""));
+		$secret = str_replace(["\r", "\n"], "", (string) ($_POST["v_secret"] ?? ""));
+		$key_file = secret_tmpfile($secret === "" ? $key : $key . "\n" . $secret);
 		if ($key_file !== false) {
 			exec(
 				HESTIA_CMD . "h-add-dns-provider " . quoteshellarg((string) $_POST["v_account"]) . " " .
@@ -319,6 +322,12 @@ if (isset($_GET["providers"])) {
 	}
 	$v_state = $zones[$v_zone]["STATE"] ?? "";
 	$v_account = $zones[$v_zone]["ACCOUNT"] ?? "";
+	// Whether the account's provider has a www include at all; without one www only ever has records of its own.
+	$v_has_include = false;
+	if ($v_account !== "") {
+		$providers = cli_json("h-list-dns-providers json");
+		$v_has_include = in_array("include", explode(" ", (string) ($providers["ACCOUNTS"][$v_account]["FEATURES"] ?? "")), true);
+	}
 	// A zone an account holds is compared on every visit; the list shows the result of the last one.
 	$v_checked = false;
 	$v_check_error = "";

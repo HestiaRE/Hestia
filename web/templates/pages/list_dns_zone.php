@@ -165,7 +165,7 @@ foreach ($sections as $s) {
 	// says when the apex is not in line yet.
 	$www = array_filter($s["rows"], fn ($r) => $r["NAME"] === "www" && in_array($r["TYPE"], ["A", "AAAA"], true));
 	$apex = array_column(array_filter($s["rows"], fn ($r) => $r["NAME"] === "@" && in_array($r["TYPE"], ["A", "AAAA"], true)), "VALUE", "TYPE");
-	$followable = $v_checked && $www && !array_filter($www, fn ($r) => ($r["NOTE"] ?? "") === "follows the apex (www include)"
+	$followable = $v_checked && $v_has_include && $www && !array_filter($www, fn ($r) => ($r["NOTE"] ?? "") === "follows the apex (www include)"
 		|| !empty($r["EXCEPTION"]) || ($apex[$r["TYPE"]] ?? null) !== $r["VALUE"]);
 	$unsynced = $v_checked && array_filter($s["rows"], fn ($r) => !in_array($r["STATUS"] ?? "ok", ["ok", "exception"], true));
 	if ($unsynced || $followable) { ?>

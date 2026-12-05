@@ -46,7 +46,8 @@ plain_list() {
 check_args '1' "$#" 'USER [IP] [FORMAT]'
 is_format_valid 'user' 'ip46'
 
-if [ ! -d "$CONF_DIR/users/$user" ]; then
+# A secondary user logs in with its own password; the panel then opens the session of the user it belongs to.
+if [ ! -d "$CONF_DIR/users/$user" ] && [ -z "$(user_alias_owner "$user")" ]; then
 	echo "Error: password missmatch"
 	echo "$date $time $user $ip46 failed to login" >> $HESTIA/log/auth.log
 	exit 9

@@ -51,6 +51,7 @@ dnsp_load() {
 	DNSP_ACCOUNT=$1
 	DNSP_PROVIDER=$(dns_kv PROVIDER "$line")
 	DNSP_KEY=$(dns_kv KEY "$line")
+	DNSP_SECRET=$(dns_kv SECRET "$line")
 	DNSP_CONTEXT=$(dns_kv CONTEXT "$line")
 	dnsp_driver_exists "$DNSP_PROVIDER" || return 1
 	# shellcheck source=/usr/local/hestia/include/dns-providers/autodns.sh
@@ -79,6 +80,15 @@ dnsp_throttle() {
 	fi
 	date +%s%N > "$f"
 	exec {fd}>&-
+}
+
+# dnsp_features: what the loaded driver has beyond records (main, include), as dns-compare.php reads DNSP_FEATURES.
+dnsp_features() {
+	local f out=''
+	for f in main include; do
+		declare -F "dnsp_${DNSP_PROVIDER}_$f" > /dev/null && out+=" $f"
+	done
+	echo "${out# }"
 }
 
 dnsp_cache_dir() {
@@ -220,11 +230,11 @@ dnsp_check_zone() {
 	mapfile -t owners < <(cut -f 5 <<< "$desired" | sort -u | sed '/^$/d')
 	dns_exception_rows "$zone" "${owners[@]}" > "$tmp/kept"
 	dns_written_rows "$zone" > "$tmp/written"
-	DNSP_CHECK=$("$HESTIA_PHP" "$HESTIA/include/dns-compare.php" "$zone" "$tmp/desired" "$tmp/actual" "$apex" \
+	DNSP_CHECK=$(DNSP_FEATURES=$(dnsp_features) "$HESTIA_PHP" "$HESTIA/include/dns-compare.php" "$zone" "$tmp/desired" "$tmp/actual" "$apex" \
 		"$tmp/kept" "$tmp/written" < /dev/null)
 	rc=$?
 	if [ "$rc" = 0 ] && [ -n "${4-}" ]; then
-		DNSP_PLAN=$("$HESTIA_PHP" "$HESTIA/include/dns-compare.php" "$zone" "$tmp/desired" "$tmp/actual" "$apex" \
+		DNSP_PLAN=$(DNSP_FEATURES=$(dnsp_features) "$HESTIA_PHP" "$HESTIA/include/dns-compare.php" "$zone" "$tmp/desired" "$tmp/actual" "$apex" \
 			"$tmp/kept" "$tmp/written" "$2" "$3" "$4" "${5-}" ${6:+"$6"} < /dev/null)
 		rc=$?
 	fi

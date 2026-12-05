@@ -5,7 +5,8 @@
 # example: h-add-firewall-ban 37.120.129.20 MAIL
 #
 # Records the ban in banlist.conf and adds it to the live set, creating the chain on first use. The box's own
-# addresses and whitelisted ones are skipped silently.
+# addresses, whitelisted ones and v6 that is no remote client are skipped silently. A single v6 address is banned as its
+# /64 (FIREWALL_IPV6_BAN_PREFIX, see fw_ban6_scope); ADDRESS/128 bans the address alone.
 
 ip_cidr=$1
 chain=$(echo "$2" | tr '[:lower:]' '[:upper:]')
@@ -16,11 +17,25 @@ source /etc/hestia/hestia.env
 source $HESTIA/include/main.sh
 # shellcheck source=/usr/local/hestia/include/firewall.sh
 source $HESTIA/include/firewall.sh
+# shellcheck source=/usr/local/hestia/include/ip.sh
+source $HESTIA/include/ip.sh
 source_conf "$HESTIA/conf/hestia.conf"
 
 check_args '2' "$#" 'IP_CIDR CHAIN'
 is_format_valid 'ip_cidr' 'chain'
 is_system_enabled "$FIREWALL_SYSTEM" 'FIREWALL_SYSTEM'
+
+if [ "$(fw_addr_family "$ip_cidr")" = 6 ]; then
+	addr=$(ip6_canonical "${ip_cidr%/*}") || check_result "$E_INVALID" "cannot canonicalise the v6 address - the panel php backend did not answer"
+	# Link-local, multicast, mapped, unspecified: no remote client, and the jail sets match before the ICMPv6 accept,
+	# so a ban on fe80:: would cut neighbour discovery.
+	case "$addr" in fe[89ab]?:* | ff??:* | ::ffff:* | ::) exit ;; esac
+	if [[ $ip_cidr == */* ]]; then
+		ip_cidr="$addr/${ip_cidr##*/}"
+	else
+		ip_cidr="$addr"
+	fi
+fi
 
 # Banning loopback or an own address is a self-inflicted outage, and what a misconfigured proxy hands in.
 if [ -e "$CONF_DIR/ips/$ip_cidr" ] || [ "$ip_cidr" = '127.0.0.1' ] || [ "$ip_cidr" = '::1' ]; then
@@ -31,6 +46,13 @@ excludes="$CONF_DIR/firewall/excludes.conf"
 check_excludes=$(grep "^$ip_cidr$" $excludes 2> /dev/null)
 if [ -n "$check_excludes" ]; then
 	exit
+fi
+
+banned_for=''
+if [ "$(fw_addr_family "$ip_cidr")" = 6 ] && [[ $ip_cidr != */* ]]; then
+	banned_for="$ip_cidr"
+	ip_cidr=$(fw_ban6_scope "$ip_cidr")
+	[ "$ip_cidr" != "$banned_for" ] || banned_for=''
 fi
 
 conf="$CONF_DIR/firewall/banlist.conf"
@@ -51,7 +73,7 @@ fw_ban_add "$chain" "$ip_cidr"
 
 chmod 660 $conf
 
-$BIN/h-log-action "system" "Warning" "Firewall" "Banned IP address $ip_cidr."
+$BIN/h-log-action "system" "Warning" "Firewall" "Banned IP address $ip_cidr${banned_for:+ (for $banned_for)}."
 log_event "$OK" "$ARGUMENTS"
 
 exit

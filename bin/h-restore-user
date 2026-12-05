@@ -379,7 +379,7 @@ if [ "$create_user" = 'yes' ]; then
 	for _entry in "$tmpdir/$BACKUP_CONTAINER"/*; do
 		[ -e "$_entry" ] || continue
 		_name=$(basename "$_entry")
-		[[ " $BACKUP_USER_DATA_CORE $BACKUP_CONTAINER_META user.conf ssl packages " == *" $_name "* ]] && continue
+		[[ " $BACKUP_USER_DATA_CORE $BACKUP_CONTAINER_META user.conf ssl packages alias-keys " == *" $_name "* ]] && continue
 		# Out of the archive and joined onto a path we write to: a plain basename or nothing.
 		case "$_name" in '' | .* | */* | *[!A-Za-z0-9._-]*) continue ;; esac
 		# Whatever later runs through source_conf is filtered by its key set: a poisoned exclusion list could blank
@@ -393,6 +393,8 @@ if [ "$create_user" = 'yes' ]; then
 			done < "$_entry" > "$USER_DATA/$_name"
 			continue
 		fi
+		# Renamed onto this user once the archived name is known, after the account (restore_alias).
+		[ "$_name" = "alias.conf" ] && continue
 		# Notes a customer could have edited in the archive: checked like h-change-user-notes and marked as restored.
 		if [ "$_name" = "notes.txt" ]; then
 			user_notes_install "$_entry" "$USER_DATA" "$backup" 2> >(tee -a "$tmpdir/restore.log" >&2) \
@@ -483,6 +485,12 @@ if ! restore_passwd_read "$tmpdir/pam/passwd"; then
 	check_result "$E_PARSING" "the archived passwd entry is not a valid account"
 fi
 new_uid=$(awk -F : -v u="$user" '$1 == u {print $3; exit}' /etc/passwd)
+
+# Only with an account this restore created, as the rest of the data directory: an existing one keeps its own.
+if [ "$create_user" = 'yes' ] && [ -f "$tmpdir/$BACKUP_CONTAINER/alias.conf" ]; then
+	echo -e "\n-- SECONDARY USER --" | tee -a $tmpdir/restore.log
+	restore_alias "$tmpdir/$BACKUP_CONTAINER" 2>&1 | tee -a $tmpdir/restore.log
+fi
 
 # Old address => the one the domains got here: what the DNS at the providers still points at.
 declare -A restore_dns_move=()

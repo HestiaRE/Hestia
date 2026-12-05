@@ -68,6 +68,13 @@ $v_name = $data[$v_username]["NAME"];
 $v_shell = $data[$v_username]["SHELL"];
 $v_twofa = $data[$v_username]["TWOFA"];
 $v_qrcode = $data[$v_username]["QRCODE"];
+// A secondary user edits its own password and 2FA here; the user's stay out of its reach, and so does the contact
+// address, which the password reset mails to.
+if ($is_alias) {
+	$alias_data = cli_json("h-list-user-alias " . quoteshellarg($v_username) . " json");
+	$v_twofa = (string) ($alias_data["TWOFA"] ?? "");
+	$v_qrcode = (string) ($alias_data["QRCODE"] ?? "");
+}
 $v_phpcli = $data[$v_username]["PHPCLI"];
 $v_role = $data[$v_username]["ROLE"];
 $v_login_disabled = $data[$v_username]["LOGIN_DISABLED"];
@@ -121,6 +128,13 @@ $offer_docker =
 	($_SESSION["adminContext"] ?? "") === "admin" &&
 	!empty($_SESSION["DOCKER_SYSTEM"]) &&
 	($v_docker_eligible || !empty($v_docker_ip));
+// The admin or the customer manages the secondary user, never the secondary user itself.
+$offer_alias = $v_role === "user" && !is_root_user($v_username) && !$is_alias;
+$v_alias = $offer_alias ? cli_json("h-list-user-alias " . quoteshellarg($v_username) . " json") : [];
+// Adding one follows the details policy for the customer; the admin may always, also when switched into the customer.
+$alias_create =
+	$offer_alias &&
+	(($_SESSION["adminContext"] ?? "") === "admin" || ($_SESSION["POLICY_USER_EDIT_DETAILS"] ?? "") === "yes");
 
 // Check POST request
 if (!empty($_POST["save"])) {
@@ -151,7 +165,7 @@ if (!empty($_POST["save"])) {
 		if (empty($_SESSION["error_msg"])) {
 			exec(
 				HESTIA_CMD .
-					"h-change-user-password " .
+					($is_alias ? "h-change-user-alias-password " : "h-change-user-password ") .
 					quoteshellarg($v_username) .
 					" " .
 					$v_password,
@@ -172,7 +186,7 @@ if (!empty($_POST["save"])) {
 
 	// Enable twofa
 	if (!empty($_POST["v_twofa"]) && empty($v_twofa) && empty($_SESSION["error_msg"])) {
-		exec(HESTIA_CMD . "h-add-user-2fa " . quoteshellarg($v_username), $output, $return_var);
+		exec(HESTIA_CMD . "h-add-user-2fa " . quoteshellarg($v_username) . $alias_target, $output, $return_var);
 		check_return_code($return_var, $output);
 		unset($output);
 
@@ -189,15 +203,82 @@ if (!empty($_POST["save"])) {
 		// Parse user twofa
 		$v_twofa = $data[$v_username]["TWOFA"];
 		$v_qrcode = $data[$v_username]["QRCODE"];
+		if ($is_alias) {
+			$alias_data = cli_json("h-list-user-alias " . quoteshellarg($v_username) . " json");
+			$v_twofa = (string) ($alias_data["TWOFA"] ?? "");
+			$v_qrcode = (string) ($alias_data["QRCODE"] ?? "");
+		}
 	}
 
 	// Disable twofa
 	if (empty($_POST["v_twofa"]) && !empty($v_twofa) && empty($_SESSION["error_msg"])) {
-		exec(HESTIA_CMD . "h-delete-user-2fa " . quoteshellarg($v_username), $output, $return_var);
+		exec(HESTIA_CMD . "h-delete-user-2fa " . quoteshellarg($v_username) . $alias_target, $output, $return_var);
 		check_return_code($return_var, $output);
 		unset($output);
 		$v_twofa = "";
 		$v_qrcode = "";
+	}
+
+	// The section names the state it was rendered for, so a form from before an add or a delete changes nothing.
+	$alias_form = (string) ($_POST["v_alias_form"] ?? "");
+	if ($offer_alias && empty($_SESSION["error_msg"]) && $alias_form === (string) ($v_alias["NAME"] ?? "")) {
+		$v_alias_user = quoteshellarg($v_username);
+		if ($alias_create && empty($v_alias["NAME"]) && trim((string) ($_POST["v_alias_name"] ?? "")) !== "") {
+			if (!validate_password((string) ($_POST["v_alias_password"] ?? ""))) {
+				$_SESSION["error_msg"] = _("Password does not match the minimum requirements.");
+			} else {
+				$alias_pw = secret_tmpfile($_POST["v_alias_password"]);
+				if ($alias_pw !== false) {
+					exec(
+						HESTIA_CMD .
+							"h-add-user-alias " .
+							$v_alias_user .
+							" " .
+							quoteshellarg(trim($_POST["v_alias_name"])) .
+							" " .
+							quoteshellarg($alias_pw),
+						$output,
+						$return_var,
+					);
+					check_return_code($return_var, $output);
+					unset($output);
+					unlink($alias_pw);
+				}
+			}
+		} elseif (!empty($v_alias["NAME"]) && !empty($_POST["v_alias_delete"])) {
+			exec(HESTIA_CMD . "h-delete-user-alias " . $v_alias_user, $output, $return_var);
+			check_return_code($return_var, $output);
+			unset($output);
+		} elseif (!empty($v_alias["NAME"])) {
+			if (!empty($_POST["v_alias_password"])) {
+				if (!validate_password($_POST["v_alias_password"])) {
+					$_SESSION["error_msg"] = _("Password does not match the minimum requirements.");
+				} else {
+					$alias_pw = secret_tmpfile($_POST["v_alias_password"]);
+					if ($alias_pw !== false) {
+						exec(
+							HESTIA_CMD . "h-change-user-alias-password " . $v_alias_user . " " . quoteshellarg($alias_pw),
+							$output,
+							$return_var,
+						);
+						check_return_code($return_var, $output);
+						unset($output);
+						unlink($alias_pw);
+					}
+				}
+			}
+			$alias_twofa = !empty($_POST["v_alias_twofa"]);
+			if (empty($_SESSION["error_msg"]) && $alias_twofa !== !empty($v_alias["TWOFA"])) {
+				exec(
+					HESTIA_CMD . ($alias_twofa ? "h-add-user-2fa " : "h-delete-user-2fa ") . $v_alias_user . " alias",
+					$output,
+					$return_var,
+				);
+				check_return_code($return_var, $output);
+				unset($output);
+			}
+		}
+		$v_alias = cli_json("h-list-user-alias " . $v_alias_user . " json");
 	}
 
 	// Change default sort order
@@ -439,7 +520,9 @@ if (!empty($_POST["save"])) {
 	}
 
 	// Change contact email
-	if ($v_email != $_POST["v_email"] && empty($_SESSION["error_msg"])) {
+	if ($is_alias && ($_POST["v_email"] ?? $v_email) !== $v_email) {
+		$_SESSION["error_msg"] = _("A secondary user cannot change the contact address.");
+	} elseif (!$is_alias && $v_email != $_POST["v_email"] && empty($_SESSION["error_msg"])) {
 		if (!filter_var($_POST["v_email"], FILTER_VALIDATE_EMAIL)) {
 			$_SESSION["error_msg"] = _("Please enter a valid email address.");
 		} else {

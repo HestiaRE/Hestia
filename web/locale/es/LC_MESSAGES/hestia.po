@@ -739,6 +739,10 @@ msgid "Repository can not be empty"
 msgstr "El repositorio no puede estar vacío"
 
 #: web/edit/user/index.php
+msgid "A secondary user cannot change the contact address."
+msgstr ""
+
+#: web/edit/user/index.php
 #, php-format
 msgid "Disabling Docker deletes the containers, images and volumes of %s. Confirm by typing the user name."
 msgstr "Desactivar Docker elimina los contenedores, imágenes y volúmenes de %s. Confirma escribiendo el nombre de usuario."
@@ -1954,6 +1958,11 @@ msgstr "Compartida"
 msgid "Add SSH Key"
 msgstr "Añadir clave SSH"
 
+#: web/templates/pages/add_key.php web/templates/pages/list_key.php
+#, php-format
+msgid "SSH keys of the secondary user %s"
+msgstr ""
+
 #: web/templates/pages/add_mail.php web/templates/pages/list_mail.php
 msgid "Add Mail Domain"
 msgstr "Añadir Dominio de Correo"
@@ -2483,6 +2492,10 @@ msgid "Allow users to view action and login history logs"
 msgstr "Permitir a los usuarios ver el historial de Acciones y Acceso"
 
 #: web/templates/pages/edit_server.php
+msgid "Also decides whether users can add a secondary user; the administrator always can."
+msgstr ""
+
+#: web/templates/pages/edit_server.php
 #: web/templates/pages/edit_server_mysql.php
 #: web/templates/pages/edit_server_nginx.php
 #: web/templates/pages/edit_server_php.php
@@ -2860,6 +2873,10 @@ msgid "2FA QR Code"
 msgstr "Código QR para 2FA"
 
 #: web/templates/pages/edit_user.php
+msgid "A second login to this account, for SFTP and the Control Panel, with its own password, 2FA and SSH keys. It cannot change the account's password or contact address."
+msgstr ""
+
+#: web/templates/pages/edit_user.php
 msgid "Account Recovery Code"
 msgstr "Código de recuperación de cuenta"
 
@@ -2879,6 +2896,10 @@ msgstr "Fecha"
 #: web/templates/pages/edit_user.php
 msgid "Default List Sort Order"
 msgstr "Ordenar lista por"
+
+#: web/templates/pages/edit_user.php
+msgid "Delete the secondary user"
+msgstr ""
 
 #: web/templates/pages/edit_user.php
 #, php-format
@@ -2901,6 +2922,11 @@ msgstr "Activar el administrador de archivos"
 msgid "Enable two-factor authentication"
 msgstr "Habilitar autenticación de doble factor"
 
+#: web/templates/pages/edit_user.php
+#, php-format
+msgid "Enable two-factor authentication for the secondary user %s"
+msgstr ""
+
 #: web/templates/pages/edit_user.php web/templates/pages/edit_web.php
 msgid "For example"
 msgstr "Por ejemplo"
@@ -2914,12 +2940,29 @@ msgid "Manage SSH Keys"
 msgstr "Gestionar Claves SSH"
 
 #: web/templates/pages/edit_user.php
+msgid "New password"
+msgstr ""
+
+#: web/templates/pages/edit_user.php
 msgid "PHP CLI Version"
 msgstr "Versión CLI de PHP"
 
 #: web/templates/pages/edit_user.php
+#, php-format
+msgid "Password of the secondary user %s"
+msgstr ""
+
+#: web/templates/pages/edit_user.php
 msgid "Please scan the code below in your 2FA application"
 msgstr "Por favor escanea el siguiente código con tu aplicación 2FA"
+
+#: web/templates/pages/edit_user.php web/templates/pages/list_log_auth.php
+msgid "Secondary user"
+msgstr ""
+
+#: web/templates/pages/edit_user.php
+msgid "The account is missing; rebuilding the user restores it."
+msgstr ""
 
 #: web/templates/pages/edit_user.php
 msgid "This removes the companion account and deletes every container, image and volume of this customer. Turning Docker back on later creates an empty companion; nothing comes back. Their docker domains revert to normal vhosts."
@@ -2933,6 +2976,11 @@ msgstr "Escribe %s para confirmar."
 #: web/templates/pages/edit_user.php
 msgid "Use IP address allow list for login attempts"
 msgstr "Usar direcciones IP de la lista blanca para los intentos de acceso"
+
+#: web/templates/pages/edit_user.php
+#, php-format
+msgid "prefixed with %s"
+msgstr ""
 
 #: web/templates/pages/edit_user.php
 msgid "turning this off removes the containers and their volumes"
@@ -3256,6 +3304,7 @@ msgstr "¿Estás seguro de borrar el respaldo %s?"
 
 #: web/templates/pages/list_backup.php
 #: web/templates/pages/list_backup_exclusions.php
+#: web/templates/pages/list_backup_incremental.php
 msgid "Backup Exclusions"
 msgstr "Exclusiones del Respaldo"
 
@@ -3786,6 +3835,14 @@ msgstr ""
 
 #: web/templates/pages/list_dns_providers.php
 msgid "No provider account yet. Without one every zone lists its records to enter by hand."
+msgstr ""
+
+#: web/templates/pages/list_dns_providers.php
+msgid "Porkbun: a key from Account > API Access with the permissions read and dns. API access has to be on for the domains, per domain or with Opt In All Domains."
+msgstr ""
+
+#: web/templates/pages/list_dns_providers.php
+msgid "Secret API Key"
 msgstr ""
 
 #: web/templates/pages/list_dns_providers.php

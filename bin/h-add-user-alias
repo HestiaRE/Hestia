@@ -1,0 +1,74 @@
+#!/bin/bash
+# info: add the secondary user of a user
+# options: USER NAME [PASSWORD]
+#
+# example: h-add-user-alias alice agency
+#
+# A second login on the user's account, for an agency: SFTP into the user's home, jailed and without a shell, with
+# SSH keys of its own (h-add-user-ssh-key USER KEY alias).
+# Stored as <user>_<name>, at most one per user and only for the role user. Without PASSWORD it is read from stdin
+# or asked for.
+
+user=$1
+# Either form is accepted, as for FTP accounts.
+if [[ "$2" == "${1}_"* ]]; then alias="$2"; else alias="${1}_${2}"; fi
+password=$3
+HIDE=3
+
+# shellcheck source=/etc/hestia/hestia.env
+source /etc/hestia/hestia.env
+# shellcheck source=/usr/local/hestia/include/main.sh
+source "$HESTIA/include/main.sh"
+source_conf "$HESTIA/conf/hestia.conf"
+
+check_args '2' "$#" 'USER NAME [PASSWORD]'
+is_format_valid 'user'
+is_user_format_valid "$alias" 'name'
+is_object_valid 'user' 'USER' "$user"
+is_object_unsuspended 'user' 'USER' "$user"
+if [ "$user" = "$ROOT_USER" ] || [ "$(get_user_value '$ROLE')" != 'user' ]; then
+	check_result "$E_FORBIDEN" "only a user with the role user can have a secondary user"
+fi
+existing=$(user_alias_value NAME)
+[ -z "$existing" ] || check_result "$E_EXISTS" "$user has a secondary user already: $existing"
+if getent passwd "$alias" > /dev/null 2>&1 || getent group "$alias" > /dev/null 2>&1 || [ -e "$CONF_DIR/users/$alias" ]; then
+	check_result "$E_EXISTS" "the name $alias is taken"
+fi
+user_first_on_uid || check_result "$E_FORBIDEN" "another account comes before $user on its uid, fix /etc/passwd first"
+
+[[ -z "$password" && ! -t 0 ]] && read -r password
+if [[ -z "$password" ]]; then
+	read -r -s -p "Password: " password
+	echo
+	read -r -s -p "Repeat password: " password_again
+	echo
+	[ "$password" = "$password_again" ] || check_result "$E_INVALID" "the passwords do not match"
+fi
+is_password_valid
+
+user_alias_sshd_ensure || check_result "$E_UPDATE" "the sshd block for secondary users could not be written (h-add-sys-sftp-jail)"
+rm -f "$USER_ALIAS_KEYS/$alias"
+user_alias_account_add "$alias"
+if [ "$(id -u "$alias" 2> /dev/null)" != "$(id -u "$user")" ]; then
+	check_result "$E_DISK" "the account $alias could not be created"
+fi
+if ! echo "$alias:$password" | /usr/sbin/chpasswd; then
+	/usr/sbin/userdel -f "$alias" > /dev/null 2>&1
+	check_result "$E_INVALID" "password not accepted due to PAM restrictions"
+fi
+md5=$(awk -F : -v u="$alias" '$1 == u {print $2}' /etc/shadow)
+if ! { user_alias_set NAME "$alias" && user_alias_set MD5 "$md5" && user_alias_set DATE "$(date +%F)" \
+	&& user_alias_set TIME "$(date +%T)"; }; then
+	/usr/sbin/userdel -f "$alias" > /dev/null 2>&1
+	rm -f "$USER_DATA/alias.conf"
+	check_result "$E_DISK" "the record of the secondary user could not be written"
+fi
+
+$BIN/h-add-user-sftp-jail "$alias"
+manage_sshd_allowusers add "$alias"
+
+$BIN/h-log-action "system" "Info" "Users" "Added secondary user (User: $user, Name: $alias)."
+$BIN/h-log-action "$user" "Info" "Users" "Added secondary user (Name: $alias)."
+log_event "$OK" "$ARGUMENTS"
+
+exit

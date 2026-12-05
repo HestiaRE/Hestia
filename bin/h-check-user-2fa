@@ -1,13 +1,14 @@
 #!/bin/bash
 # info: check user token
-# options: USER TOKEN
+# options: USER TOKEN [alias]
 #
 # example: h-check-user-2fa admin 493690
 #
-# Checks a user's two-factor token.
+# Checks a user's two-factor token, or with alias that of the user's secondary user.
 
 user=$1
 token=$2
+target=${3-}
 
 # shellcheck source=/etc/hestia/hestia.env
 source /etc/hestia/hestia.env
@@ -20,6 +21,8 @@ is_format_valid 'user'
 is_object_valid 'user' 'USER' "$user"
 
 source_conf "$USER_DATA/user.conf"
+user_alias_target "$target"
+[ -z "$ALIAS_NAME" ] || TWOFA=$(user_alias_value TWOFA)
 
 if [ -z "$TWOFA" ]; then
 	echo "Error: Two-factor authentication is not enabled."

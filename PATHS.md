@@ -113,6 +113,7 @@ names this version's `phpX.Y` package as roundcube's `php`, so Sury's `php` meta
 | Temp dir | `/home/<user>/tmp` (`sys_temp_dir`, `upload_tmp_dir`, sessions); `/tmp` is not in open_basedir |
 | Pool profiles | `share/templates/php/`, the operator's under `/etc/hestia/templates/php/` |
 | Unclaimed `.php` on apache | `/etc/apache2/conf.d/hestia-event.conf` (source `share/apache2/`) hands it to `/run/hestia/php-unclaimed.sock`, which nobody listens on (503, #1497) |
+| CGI scripts on apache | `/etc/apache2/conf.d/hestia-nocgi.conf` (source `share/apache2/`) denies `.cgi` and `.fcgi` server-wide (#1511) |
 
 ### ionCube loader (addon, #1069)
 
@@ -279,6 +280,12 @@ whose file a delete leaves in place.
 
 The admin's notes on a user are `$CONF_DIR/users/$user/notes.txt` (#1427): never shown to the customer, but in the
 user's backup, where the customer can read them.
+
+The secondary user is `$CONF_DIR/users/$user/alias.conf` (#1518): one line of `KEY='VALUE'` fields with the account
+name `<user>_<name>`, its crypt hash and, with 2FA on, its own `TWOFA` secret and `QRCODE`, so mode 660 like
+`user.conf`. It travels in the user's backup, the 2FA secret with it as the user's does in `user.conf`; the account is
+rebuilt from it, after the user's own so that the user stays first on the shared uid. Its SSH keys are
+`/etc/ssh/hestia-alias-keys/<user>_<name>`, root's, outside the shared home.
 
 Variables set in `include/main.sh`:
 

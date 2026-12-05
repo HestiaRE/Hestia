@@ -101,7 +101,7 @@ configure_apache2() {
 	for m in mpm_event proxy_fcgi setenvif proxy_http; do
 		a2enmod -q "$m" > /dev/null 2>&1 || failed="$failed $m"
 	done
-	cp -f "$HESTIA/share/apache2/hestia-event.conf" /etc/apache2/conf.d/
+	cp -f "$HESTIA/share/apache2/hestia-event.conf" "$HESTIA/share/apache2/hestia-nocgi.conf" /etc/apache2/conf.d/
 
 	a2dissite -q 000-default > /dev/null 2>&1 || true
 	echo "# Powered by hestia" > /etc/apache2/ports.conf
@@ -923,11 +923,17 @@ web_precheck_delete_apache2() {
 
 # both to apache-only: custom nginx includes and the caches go away.
 web_precheck_delete_nginx() {
-	local force="$3" u d dir
+	local force="$3" f u d dir
 	local -a findings=()
 	while IFS=$'\t' read -r u dir; do
 		d=$(basename "$dir")
-		ls "$dir"/nginx.conf_* > /dev/null 2>&1 && findings+=("nginx-include:$u/$d")
+		# Our auth and ACME fragments: apache carries its own of both.
+		for f in "$dir"/nginx.conf_*; do
+			[ -e "$f" ] || continue
+			case ${f##*/} in nginx.conf_htaccess | nginx.conf_letsencrypt) continue ;; esac
+			findings+=("nginx-include:$u/$d")
+			break
+		done
 		# web.conf holds one line per domain, so a ^-anchored key never matches.
 		grep -F "DOMAIN='$d'" "$CONF_DIR/users/$u/web.conf" 2> /dev/null | grep -q "FASTCGI_CACHE='yes'" \
 			&& findings+=("fastcgi-cache-inert:$u/$d")

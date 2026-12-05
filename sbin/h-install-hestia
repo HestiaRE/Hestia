@@ -775,14 +775,14 @@ init_hestia_structure() {
 	echo "[ OK ] structure ready"
 }
 
-# First global address of NIC $2 in family $1 (-4/-6); temporary and deprecated v6 rotate, so they
-# are skipped as in h-update-sys-ip.
+# First global address of NIC $2 in family $1 (-4/-6); temporary and deprecated v6 rotate and ULA is unreachable, so
+# they are skipped as in h-update-sys-ip.
 nic_global_addr() {
 	[ -n "$2" ] || return 0
 	# absorbs its own failure: the caller assigns it, and under set -eo pipefail an unknown NIC
 	# would abort the installer instead of leaving the address empty
 	ip "$1" -d -j addr show "$2" 2> /dev/null \
-		| jq -r '.[] | .addr_info[] | if .scope == "global" and .temporary != true and .deprecated != true then .local else empty end' 2> /dev/null \
+		| jq -r '.[] | .addr_info[] | if .scope == "global" and .temporary != true and .deprecated != true and (.local | test("^f[cd][0-9a-f]{2}:") | not) then .local else empty end' 2> /dev/null \
 		| head -n1 || true
 }
 

@@ -1243,6 +1243,87 @@ user_ftp_accounts() {
 	return 0
 }
 
+# The secondary user (h-add-user-alias) lives in alias.conf, one line of KEY='VALUE' fields.
+user_alias_value() { # KEY
+	local f="$USER_DATA/alias.conf" line
+	[ -f "$f" ] && [ ! -L "$f" ] || return 0
+	read -r line < "$f"
+	[[ "$line" =~ (^|\ )$1=\'([^\']*)\' ]] && echo "${BASH_REMATCH[2]}"
+	return 0
+}
+
+# VALUE is a name, a crypt hash or a date: none carries a quote.
+user_alias_set() { # KEY VALUE
+	local f="$USER_DATA/alias.conf" line='' tmp
+	[[ "$2" != *"'"* ]] || return 1
+	[ ! -L "$f" ] || return 1
+	[ -f "$f" ] && read -r line < "$f"
+	if [[ "$line" =~ (^|\ )$1=\'[^\']*\' ]]; then
+		line=${line/"${BASH_REMATCH[0]}"/"${BASH_REMATCH[1]}$1='$2'"}
+	else
+		line="${line:+$line }$1='$2'"
+	fi
+	tmp=$(mktemp "$USER_DATA/.alias.XXXXXX") || return 1
+	printf '%s\n' "$line" > "$tmp" && chmod 660 "$tmp" && mv -f "$tmp" "$f" || {
+		rm -f "$tmp"
+		return 1
+	}
+}
+
+# The secondary account, only with the user's prefix, uid and home: a restored record can name any account, and the
+# uid alone also fits the user and its FTP accounts (their homes lie deeper).
+user_alias_account() {
+	local name uid
+	name=$(user_alias_value NAME)
+	[[ "$name" == "${user}_"?* ]] || return 0
+	uid=$(id -u "$user" 2> /dev/null) || return 0
+	[ "$(id -u "$name" 2> /dev/null)" = "$uid" ] || return 0
+	[ "$(getent passwd "$name" | cut -d : -f 6)" = "$HOMEDIR/$user" ] && echo "$name"
+	return 0
+}
+
+# A second name on the user's uid and home, nologin like an FTP account. No subordinate range, as in h-add-user.
+user_alias_account_add() { # NAME
+	/usr/sbin/useradd "$1" -K SUB_UID_COUNT=0 -K SUB_GID_COUNT=0 -s "$(which nologin)" -o \
+		-u "$(id -u "$user")" -g "$(id -g "$user")" -G hestia-users,hestia-alias -M -d "$HOMEDIR/$user" > /dev/null 2>&1
+}
+
+# The group and the sshd block that keep a secondary user to its own key file; a box updated from before has neither
+# until its first secondary user.
+user_alias_sshd_ensure() {
+	getent group hestia-alias > /dev/null 2>&1 || groupadd hestia-alias || return 1
+	grep -qx '# Hestia secondary user keys' /etc/ssh/sshd_config 2> /dev/null && [ -d "$USER_ALIAS_KEYS" ] && return 0
+	"$BIN/h-add-sys-sftp-jail" > /dev/null 2>&1
+}
+
+# The user whose secondary user NAME is, nothing for none. By the records and the uid, never by the name's prefix: an
+# FTP account is called <user>_<name> as well.
+user_alias_owner() { # NAME
+	local f u
+	[ -n "$1" ] || return 0
+	for f in "$CONF_DIR"/users/*/alias.conf; do
+		[ -e "$f" ] || continue
+		u=${f%/alias.conf}
+		u=${u##*/}
+		[ "$(user=$u USER_DATA=$CONF_DIR/users/$u user_alias_account)" = "$1" ] && echo "$u" && return 0
+	done
+	return 0
+}
+
+# Every second name on the user's uid: the FTP accounts and the secondary user.
+user_second_accounts() {
+	user_ftp_accounts
+	user_alias_account
+}
+
+# Whether the user comes first among the names on its uid. getpwuid answers with the first, and ls, the file
+# manager and the vacation check (stat %U) take that name for the owner.
+user_first_on_uid() {
+	local uid
+	uid=$(id -u "$user" 2> /dev/null) || return 1
+	[ "$(getent passwd "$uid" | cut -d : -f 1)" = "$user" ]
+}
+
 get_user_value() {
 	grep "^${1//$/}=" $USER_DATA/user.conf | head -1 | awk -F "'" '{print $2}'
 }
@@ -2919,18 +3000,50 @@ path_within() {
 	return 1
 }
 
-# The customer's authorized_keys, read and replaced as the customer: root follows no link planted in ~/.ssh.
-authkeys_file() { echo "$HOMEDIR/$user/.ssh/authorized_keys"; }
-authkeys_read() { user_exec cat -- "$(authkeys_file)" 2> /dev/null; }
+# The customer's authorized_keys, read and replaced as the customer: root follows no link planted in ~/.ssh. With
+# AUTHKEY_ALIAS set, the secondary user's key file instead, root's alone, as the Match block of h-add-sys-sftp-jail names it.
+USER_ALIAS_KEYS=/etc/ssh/hestia-alias-keys
+authkeys_base() { if [ -n "${AUTHKEY_ALIAS-}" ]; then echo "$USER_ALIAS_KEYS"; else echo "$HOMEDIR/$user/.ssh"; fi; }
+authkeys_file() { echo "$(authkeys_base)/${AUTHKEY_ALIAS:-authorized_keys}"; }
+authkeys_read() {
+	if [ -n "${AUTHKEY_ALIAS-}" ]; then
+		cat -- "$(authkeys_file)" 2> /dev/null
+	else
+		user_exec cat -- "$(authkeys_file)" 2> /dev/null
+	fi
+}
 authkeys_write() {
 	local file tmp
 	file=$(authkeys_file)
+	if [ -n "${AUTHKEY_ALIAS-}" ]; then
+		{ [ -d "${file%/*}" ] || mkdir -m 755 -- "${file%/*}"; } && tmp=$(mktemp -- "$file.XXXXXX") || return 1
+		if ! cat > "$tmp" || ! chmod 644 "$tmp" || ! mv -f -- "$tmp" "$file"; then
+			rm -f -- "$tmp"
+			return 1
+		fi
+		return 0
+	fi
 	user_exec mkdir -p -m 700 -- "${file%/*}" || return 1
 	tmp=$(user_exec mktemp -- "$file.XXXXXX") || return 1
 	if ! user_exec tee -- "$tmp" > /dev/null || ! user_exec mv -f -- "$tmp" "$file"; then
 		user_exec rm -f -- "$tmp"
 		return 1
 	fi
+}
+
+# user_alias_target [alias]: with alias, the name of the user's secondary user into ALIAS_NAME, refused without one.
+user_alias_target() {
+	ALIAS_NAME=''
+	[ -n "$1" ] || return 0
+	[ "$1" = alias ] || check_result "$E_INVALID" "invalid target :: $1 (alias or nothing)"
+	ALIAS_NAME=$(user_alias_account)
+	[ -n "$ALIAS_NAME" ] || check_result "$E_NOTEXIST" "$user has no secondary user"
+}
+
+# authkeys_target [alias]: the keys of the user's secondary user instead of the user's own, into AUTHKEY_ALIAS.
+authkeys_target() {
+	user_alias_target "$1"
+	AUTHKEY_ALIAS=$ALIAS_NAME
 }
 
 # authkey_ids LINE: "FINGERPRINT ID" of a key line, ID being the last word of its comment as the key list shows it.

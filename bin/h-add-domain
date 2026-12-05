@@ -48,6 +48,13 @@ if [ -n "$mail" ]; then
 	check_result $? "can't add mail domain"
 fi
 
+# h-add-web-domain got 'no' above, so the customer's PHP master has not taken the new pool yet. Before the web
+# restart, as h-add-web-domain orders it: the pool is up by the time the vhost points at it.
+if [ -n "$web" ]; then
+	$BIN/h-restart-web-backend "$restart" '' "$user"
+	check_result $? "can't restart web backend" > /dev/null
+fi
+
 $BIN/h-restart-web "$restart"
 check_result $? "can't restart web" > /dev/null
 

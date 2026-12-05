@@ -4,8 +4,9 @@
 #
 # example: h-add-sys-sftp-jail yes
 #
-# Installs the pam_namespace SFTP jail: mountpoint, iscript, namespace.conf, the PAM group gate and one
-# Match Group sftp-jailed block. Idempotent; the installer calls it too.
+# Installs the pam_namespace SFTP jail: mountpoint, iscript, namespace.conf, the PAM group gate, the Match Group
+# sftp-jailed block and the one that gives secondary users (h-add-user-alias) key files of their own. Idempotent; the
+# installer calls it too.
 
 # shellcheck source=/etc/hestia/hestia.env
 source /etc/hestia/hestia.env
@@ -22,6 +23,8 @@ nsdir='/etc/security/namespace.d'
 nsinit="$nsdir/hestia-jail.init"
 
 getent group sftp-jailed > /dev/null 2>&1 || groupadd sftp-jailed
+getent group hestia-alias > /dev/null 2>&1 || groupadd hestia-alias
+[ -d "$USER_ALIAS_KEYS" ] || mkdir -m 755 "$USER_ALIAS_KEYS"
 
 cp -f "$HESTIA/share/tmpfiles.d/hestia-jail.conf" /etc/tmpfiles.d/hestia-jail.conf
 systemd-tmpfiles --create /etc/tmpfiles.d/hestia-jail.conf > /dev/null 2>&1
@@ -50,13 +53,13 @@ fi
 changed=''
 [ "$(jail_sshd_subsystem_apply)" = changed ] && changed='yes'
 
-# Our block is the marker, one Match line and its indented lines; whatever follows is the admin's and stays.
+# Each of our blocks is a marker, one Match line and its indented lines; whatever follows is the admin's and stays.
 # Built and checked in a copy, so a refused config never becomes the live one.
 tmp=$(mktemp "$config.hst-XXXXXX") || check_result "$E_DISK" "no temp file next to $config"
 awk '
-	held && !/^# Hestia SFTP Chroot$/ { print ""; held=0 }
+	held && !/^# Hestia (SFTP Chroot|secondary user keys)$/ { print ""; held=0 }
 	/^$/ && !held && !skip { held=1; next }
-	/^# Hestia SFTP Chroot$/ { skip=1; seen=0; held=0; next }
+	/^# Hestia (SFTP Chroot|secondary user keys)$/ { skip=1; seen=0; held=0; next }
 	skip && /^Match / && !seen { seen=1; next }
 	skip && /^[[:space:]]/ { next }
 	skip { skip=0 }
@@ -71,6 +74,11 @@ awk '
 	echo "    X11Forwarding no"
 	echo "    AllowTCPForwarding no"
 	echo "    ForceCommand internal-sftp"
+	# The secondary user shares the customer's home, and with it ~/.ssh: the customer's keys would let anyone in as
+	# the secondary user, and its keys put there would log in as the customer, with the customer's shell.
+	echo "# Hestia secondary user keys"
+	echo "Match Group hestia-alias"
+	echo "    AuthorizedKeysFile $USER_ALIAS_KEYS/%u"
 } >> "$tmp"
 
 # A refused config mails root and never goes live: sshd must stay restartable.

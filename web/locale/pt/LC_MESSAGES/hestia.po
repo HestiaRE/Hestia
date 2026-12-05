@@ -1958,6 +1958,11 @@ msgstr "Partilhado"
 msgid "Add SSH Key"
 msgstr "Adicionar chave SSH"
 
+#: web/templates/pages/add_key.php web/templates/pages/list_key.php
+#, php-format
+msgid "SSH keys of the secondary user %s"
+msgstr ""
+
 #: web/templates/pages/add_mail.php web/templates/pages/list_mail.php
 msgid "Add Mail Domain"
 msgstr "Adicionar Domínio de Email"
@@ -4608,11 +4613,6 @@ msgstr "SSH ID"
 #: web/templates/pages/list_key.php
 msgid "SSH Keys"
 msgstr "Chaves SSH"
-
-#: web/templates/pages/list_key.php
-#, php-format
-msgid "SSH keys of the secondary user %s"
-msgstr ""
 
 #: web/templates/pages/list_log.php web/templates/pages/list_log_auth.php
 #, php-format

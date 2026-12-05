@@ -98,6 +98,8 @@ restore_alias() {
 		echo "Warning!: the record of the secondary user $name could not be written, left out"
 		return 0
 	fi
+	# No account holds the name, so a key file under it is a leftover whose keys would log in next to the archived ones.
+	rm -f "${USER_ALIAS_KEYS:?}/$name"
 	# rebuild_user_alias reads the suspension from the record it is called for.
 	SUSPENDED=$(get_user_value '$SUSPENDED') rebuild_user_alias
 	if [ "$(user_alias_account)" != "$name" ]; then
@@ -105,16 +107,20 @@ restore_alias() {
 		echo "Warning!: the account $name could not be created on the uid of $user, the secondary user is left out"
 		return 0
 	fi
-	# Through the command, which checks each key as a typed one.
+	# Through the command, which checks each key as a typed one; it refuses a suspended user.
 	if [ -f "$dir/alias-keys" ] && [ ! -L "$dir/alias-keys" ]; then
-		while IFS= read -r k || [ -n "$k" ]; do
-			[[ -n "${k// /}" && "$k" != \#* ]] || continue
-			if "$BIN/h-add-user-ssh-key" "$user" "$k" alias > /dev/null 2>&1; then
-				n=$((n + 1))
-			else
-				skipped=$((skipped + 1))
-			fi
-		done < "$dir/alias-keys"
+		if [ "$(get_user_value '$SUSPENDED')" = 'yes' ]; then
+			echo "Warning!: $user is suspended, the archived SSH keys of $name are left out; add them after unsuspending"
+		else
+			while IFS= read -r k || [ -n "$k" ]; do
+				[[ -n "${k// /}" && "$k" != \#* ]] || continue
+				if "$BIN/h-add-user-ssh-key" "$user" "$k" alias > /dev/null 2>&1; then
+					n=$((n + 1))
+				else
+					skipped=$((skipped + 1))
+				fi
+			done < "$dir/alias-keys"
+		fi
 	fi
 	[ "$skipped" -eq 0 ] || echo "Warning!: $skipped archived SSH key(s) of $name were not accepted"
 	echo "$(date "+%F %T") $name${twofa:+, with 2FA}, $n SSH key(s)"

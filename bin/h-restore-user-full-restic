@@ -106,6 +106,11 @@ if ! restore_passwd_read "$tmpdir/pam/passwd"; then
 	restore_refuse "$E_PARSING" "$meta_pkg carries no valid pam/passwd entry, the old owner cannot be read"
 fi
 rebuild_user_conf
+# Only with an account this run created, as in h-restore-user.
+if [ "$created_user" = 'yes' ] && [ -f "$tmpdir/hestia/alias.conf" ]; then
+	echo "[ * ] Restore the secondary user"
+	restore_alias "$tmpdir/hestia"
+fi
 
 # A failed part does not stop the rest, but the run must not end as a success.
 failed=''

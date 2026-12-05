@@ -62,6 +62,18 @@ if [ -f "$USER_DATA/notes.txt" ] && [ ! -L "$USER_DATA/notes.txt" ]; then
 	cp "$USER_DATA/notes.txt" $tmpdir/hestia/
 fi
 
+# The secondary user, as in the tar archive: its record and its keys, which live under /etc/ssh.
+if [ -f "$USER_DATA/alias.conf" ] && [ ! -L "$USER_DATA/alias.conf" ]; then
+	echo -e "$(date "+%F %T") alias.conf" | tee -a $BACKUP/$user/$user.log
+	cp "$USER_DATA/alias.conf" $tmpdir/hestia/ || check_result "$E_NOTEXIST" "can't copy alias.conf"
+fi
+_alias=$(user_alias_account)
+if [ -n "$_alias" ] && [ -f "$USER_ALIAS_KEYS/$_alias" ] && [ ! -L "$USER_ALIAS_KEYS/$_alias" ]; then
+	echo -e "$(date "+%F %T") alias-keys" | tee -a $BACKUP/$user/$user.log
+	cp "$USER_ALIAS_KEYS/$_alias" "$tmpdir/hestia/alias-keys" \
+		|| check_result "$E_NOTEXIST" "can't copy the SSH keys of the secondary user $_alias"
+fi
+
 if [ -e "$USER_DATA/backup-excludes.conf" ]; then
 	echo -e "$(date "+%F %T") backup-excludes.conf" | tee -a $BACKUP/$user/$user.log
 	cp -r $USER_DATA/backup-excludes.conf $tmpdir/hestia/

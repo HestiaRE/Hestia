@@ -113,6 +113,7 @@ names this version's `phpX.Y` package as roundcube's `php`, so Sury's `php` meta
 | Temp dir | `/home/<user>/tmp` (`sys_temp_dir`, `upload_tmp_dir`, sessions); `/tmp` is not in open_basedir |
 | Pool profiles | `share/templates/php/`, the operator's under `/etc/hestia/templates/php/` |
 | Unclaimed `.php` on apache | `/etc/apache2/conf.d/hestia-event.conf` (source `share/apache2/`) hands it to `/run/hestia/php-unclaimed.sock`, which nobody listens on (503, #1497) |
+| CGI scripts on apache | `/etc/apache2/conf.d/hestia-nocgi.conf` (source `share/apache2/`) denies `.cgi` and `.fcgi` server-wide (#1511) |
 
 ### ionCube loader (addon, #1069)
 

@@ -1890,6 +1890,11 @@ msgstr ""
 msgid "Add SSH Key"
 msgstr ""
 
+#: web/templates/pages/add_key.php web/templates/pages/list_key.php
+#, php-format
+msgid "SSH keys of the secondary user %s"
+msgstr ""
+
 #: web/templates/pages/add_mail.php web/templates/pages/list_mail.php
 msgid "Add Mail Domain"
 msgstr ""
@@ -2796,6 +2801,10 @@ msgid "2FA QR Code"
 msgstr ""
 
 #: web/templates/pages/edit_user.php
+msgid "A second login to this account, for SFTP and the Control Panel, with its own password, 2FA and SSH keys. It cannot change the account's password or contact address."
+msgstr ""
+
+#: web/templates/pages/edit_user.php
 msgid "Account Recovery Code"
 msgstr ""
 
@@ -2814,6 +2823,10 @@ msgstr ""
 
 #: web/templates/pages/edit_user.php
 msgid "Default List Sort Order"
+msgstr ""
+
+#: web/templates/pages/edit_user.php
+msgid "Delete the secondary user"
 msgstr ""
 
 #: web/templates/pages/edit_user.php
@@ -2855,6 +2868,10 @@ msgid "Manage SSH Keys"
 msgstr ""
 
 #: web/templates/pages/edit_user.php
+msgid "New password"
+msgstr ""
+
+#: web/templates/pages/edit_user.php
 msgid "PHP CLI Version"
 msgstr ""
 
@@ -2865,6 +2882,14 @@ msgstr ""
 
 #: web/templates/pages/edit_user.php
 msgid "Please scan the code below in your 2FA application"
+msgstr ""
+
+#: web/templates/pages/edit_user.php web/templates/pages/list_log_auth.php
+msgid "Secondary user"
+msgstr ""
+
+#: web/templates/pages/edit_user.php
+msgid "The account is missing; rebuilding the user restores it."
 msgstr ""
 
 #: web/templates/pages/edit_user.php
@@ -2878,6 +2903,11 @@ msgstr ""
 
 #: web/templates/pages/edit_user.php
 msgid "Use IP address allow list for login attempts"
+msgstr ""
+
+#: web/templates/pages/edit_user.php
+#, php-format
+msgid "prefixed with %s"
 msgstr ""
 
 #: web/templates/pages/edit_user.php
@@ -4563,10 +4593,6 @@ msgstr ""
 
 #: web/templates/pages/list_log_auth.php
 msgid "Failed"
-msgstr ""
-
-#: web/templates/pages/list_log_auth.php
-msgid "Secondary user"
 msgstr ""
 
 #: web/templates/pages/list_log_auth.php

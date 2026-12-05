@@ -19,11 +19,11 @@
 			<?php } ?>
 
 			<?php if ($_SESSION["userContext"] === "admin" && isset($_GET["user"]) && !is_root_user($_GET["user"])) { ?>
-				<a href="/add/key/?<?= tohtml(http_build_query(["user" => $_GET["user"]])) ?>" class="button button-secondary js-button-create">
+				<a href="/add/key/?<?= tohtml(http_build_query(["user" => $_GET["user"], "alias" => $key_alias])) ?>" class="button button-secondary js-button-create">
 					<i class="fas fa-circle-plus icon-green"></i><?= tohtml(_("Add SSH Key")) ?>
 				</a>
 			<?php } else { ?>
-				<a href="/add/key/" class="button button-secondary js-button-create">
+				<a href="/add/key/<?= $key_alias ? "?alias=1" : "" ?>" class="button button-secondary js-button-create">
 					<i class="fas fa-circle-plus icon-green"></i><?= tohtml(_("Add SSH Key")) ?>
 				</a>
 			<?php } ?>
@@ -35,6 +35,9 @@
 <div class="container">
 
 	<h1 class="u-text-center u-hide-desktop u-mt20 u-pr30 u-mb20 u-pl30"><?= tohtml(_("SSH Keys")) ?></h1>
+	<?php if ($key_alias_name !== "") { ?>
+		<p class="u-text-center u-mt20 u-mb20"><?= tohtml(sprintf(_("SSH keys of the secondary user %s"), $key_alias_name)) ?></p>
+	<?php } ?>
 
 	<div class="units-table js-units-container">
 		<div class="units-table-header">
@@ -64,9 +67,9 @@
 							<a
 								class="units-table-row-action-link data-controls js-confirm-action"
 								<?php if ($_SESSION["userContext"] === "admin" && isset($_GET["user"]) && !is_root_user($_GET["user"])) { ?>
-									href="/delete/key/?<?= tohtml(http_build_query(["user" => $_GET["user"], "key" => $key, "token" => $_SESSION["token"]])) ?>"
+									href="/delete/key/?<?= tohtml(http_build_query(["user" => $_GET["user"], "key" => $key, "alias" => $key_alias, "token" => $_SESSION["token"]])) ?>"
 								<?php } else { ?>
-									href="/delete/key/?<?= tohtml(http_build_query(["key" => $key, "token" => $_SESSION["token"]])) ?>"
+									href="/delete/key/?<?= tohtml(http_build_query(["key" => $key, "alias" => $key_alias, "token" => $_SESSION["token"]])) ?>"
 								<?php } ?>
 								title="<?= tohtml(_("Delete")) ?>"
 								data-confirm-title="<?= tohtml(_("Delete")) ?>"

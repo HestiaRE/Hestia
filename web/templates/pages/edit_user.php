@@ -140,6 +140,53 @@
 					<input type="text" class="form-control" name="v_login_allowed_ips" value="<?= tohtml(trim($v_login_allowed_ips, "'")) ?>" placeholder="<?= tohtml(_("For example")) ?>: 127.0.0.1,192.168.1.0/24,2001:db8::/64">
 				</div>
 			</div>
+			<?php if ($offer_alias) { ?>
+				<div class="u-mb20">
+					<h2 class="u-mt20 u-mb10"><?= tohtml(_("Secondary user")) ?></h2>
+					<input type="hidden" name="v_alias_form" value="<?= tohtml($v_alias["NAME"] ?? "") ?>">
+					<?php if (empty($v_alias["NAME"])) { ?>
+						<p class="u-mb10"><?= tohtml(_("A second login to this account, for SFTP and the Control Panel, with its own password, 2FA and SSH keys. It cannot change the account's password or contact address.")) ?></p>
+						<div class="u-mb10">
+							<label for="v_alias_name" class="form-label"><?= tohtml(_("Name")) ?> <span class="optional">(<?= tohtml(sprintf(_("prefixed with %s"), $v_username . "_")) ?>)</span></label>
+							<input type="text" class="form-control" name="v_alias_name" id="v_alias_name" value="" autocomplete="off">
+						</div>
+					<?php } else { ?>
+						<p class="u-mb10">
+							<span class="u-text-bold"><?= tohtml($v_alias["NAME"]) ?></span>
+							<?php if (($v_alias["ACCOUNT"] ?? "") !== "ok") { ?>
+								<span class="u-ml5"><i class="fas fa-triangle-exclamation icon-orange"></i> <?= tohtml(_("The account is missing; rebuilding the user restores it.")) ?></span>
+							<?php } ?>
+						</p>
+					<?php } ?>
+					<div class="u-mb10">
+						<label for="v_alias_password" class="form-label">
+							<?= tohtml(empty($v_alias["NAME"]) ? _("Password") : _("New password")) ?>
+						</label>
+						<input type="text" class="form-control" name="v_alias_password" id="v_alias_password" value="" autocomplete="new-password">
+					</div>
+					<?php if (!empty($v_alias["NAME"])) { ?>
+						<div class="form-check u-mb10">
+							<input class="form-check-input" type="checkbox" name="v_alias_twofa" id="v_alias_twofa" <?= !empty($v_alias["TWOFA"]) ? "checked" : "" ?>>
+							<label for="v_alias_twofa"><?= tohtml(_("Enable two-factor authentication")) ?></label>
+						</div>
+						<?php if (!empty($v_alias["TWOFA"])) { ?>
+							<p class="u-mb10"><?= tohtml(_("Account Recovery Code") . ": " . $v_alias["TWOFA"]) ?></p>
+							<div class="u-mb10">
+								<img class="qr-code" src="<?= tohtml($v_alias["QRCODE"] ?? "") ?>" alt="<?= tohtml(_("2FA QR Code")) ?>">
+							</div>
+						<?php } ?>
+						<p class="u-mb10">
+							<a href="/list/key/?<?= tohtml(http_build_query(["user" => $_SESSION["userContext"] === "admin" ? $v_username : null, "alias" => "1", "token" => $_SESSION["token"]])) ?>">
+								<i class="fas fa-key icon-orange u-mr5"></i><?= tohtml(_("Manage SSH Keys")) ?>
+							</a>
+						</p>
+						<div class="form-check">
+							<input class="form-check-input" type="checkbox" name="v_alias_delete" id="v_alias_delete">
+							<label for="v_alias_delete"><?= tohtml(_("Delete the secondary user")) ?></label>
+						</div>
+					<?php } ?>
+				</div>
+			<?php } ?>
 			<div class="u-mb10">
 				<label for="v_language" class="form-label"><?= tohtml(_("Language")) ?></label>
 				<select class="form-select" name="v_language" id="v_language" required>

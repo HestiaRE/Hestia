@@ -1958,6 +1958,11 @@ msgstr "Gedeeld"
 msgid "Add SSH Key"
 msgstr "Voeg SSH sleutel toe"
 
+#: web/templates/pages/add_key.php web/templates/pages/list_key.php
+#, php-format
+msgid "SSH keys of the secondary user %s"
+msgstr ""
+
 #: web/templates/pages/add_mail.php web/templates/pages/list_mail.php
 msgid "Add Mail Domain"
 msgstr "Domein toevoegen"
@@ -2864,6 +2869,10 @@ msgid "2FA QR Code"
 msgstr "2FA QR code"
 
 #: web/templates/pages/edit_user.php
+msgid "A second login to this account, for SFTP and the Control Panel, with its own password, 2FA and SSH keys. It cannot change the account's password or contact address."
+msgstr ""
+
+#: web/templates/pages/edit_user.php
 msgid "Account Recovery Code"
 msgstr "Account herstelcode"
 
@@ -2883,6 +2892,10 @@ msgstr "Datum"
 #: web/templates/pages/edit_user.php
 msgid "Default List Sort Order"
 msgstr "Standaard sorteervolgorde lijst"
+
+#: web/templates/pages/edit_user.php
+msgid "Delete the secondary user"
+msgstr ""
 
 #: web/templates/pages/edit_user.php
 #, php-format
@@ -2923,6 +2936,10 @@ msgid "Manage SSH Keys"
 msgstr "Beheer SSH Sleutels"
 
 #: web/templates/pages/edit_user.php
+msgid "New password"
+msgstr ""
+
+#: web/templates/pages/edit_user.php
 msgid "PHP CLI Version"
 msgstr "PHP CLI versie"
 
@@ -2934,6 +2951,14 @@ msgstr ""
 #: web/templates/pages/edit_user.php
 msgid "Please scan the code below in your 2FA application"
 msgstr "Scan de onderstaande code in uw 2FA-applicatie"
+
+#: web/templates/pages/edit_user.php web/templates/pages/list_log_auth.php
+msgid "Secondary user"
+msgstr ""
+
+#: web/templates/pages/edit_user.php
+msgid "The account is missing; rebuilding the user restores it."
+msgstr ""
 
 #: web/templates/pages/edit_user.php
 msgid "This removes the companion account and deletes every container, image and volume of this customer. Turning Docker back on later creates an empty companion; nothing comes back. Their docker domains revert to normal vhosts."
@@ -2947,6 +2972,11 @@ msgstr "Typ %s om te bevestigen."
 #: web/templates/pages/edit_user.php
 msgid "Use IP address allow list for login attempts"
 msgstr "Beperk toegang ip adressen voor login pogingen"
+
+#: web/templates/pages/edit_user.php
+#, php-format
+msgid "prefixed with %s"
+msgstr ""
 
 #: web/templates/pages/edit_user.php
 msgid "turning this off removes the containers and their volumes"
@@ -4632,10 +4662,6 @@ msgstr "Browser"
 #: web/templates/pages/list_log_auth.php
 msgid "Failed"
 msgstr "Mislukt"
-
-#: web/templates/pages/list_log_auth.php
-msgid "Secondary user"
-msgstr ""
 
 #: web/templates/pages/list_log_auth.php
 msgid "Success"

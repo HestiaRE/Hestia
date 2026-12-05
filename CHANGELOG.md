@@ -34,7 +34,8 @@ the releases of the command audit, into another.
   admin always can, and the customer manages one the admin added.
   Backup and restore carry it (#1523), keys included: a restore that creates the customer sets it up after the account,
   renamed to `<user>_<name>` under a new name, with its hash, 2FA and keys. A name taken on the box leaves out only
-  the secondary user; HestiaCP ignores both files.
+  the secondary user; HestiaCP ignores both files. The restic mode carries it too, and only a customer restored with
+  the role user gets it back.
 
 ### Changed
 

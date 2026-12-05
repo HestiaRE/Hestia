@@ -3,9 +3,9 @@
     "folder": "include/",
     "description": "Per-file provenance vs HestiaCP. A file with no upstream_path is HestiaRE-native. Recompute is a manual, occasional job (when we reimplement against upstream or re-measure a snapshot); numbers are a snapshot at each file's upstream_ref + measured_at, not live. HestiaRE does not cherry-pick: every adoption is a reimplementation, compared per function against the upstream diff, so these numbers are orientation for that comparison - not a merge plan.",
     "upstream_branch": "upstream/hestiacp",
-    "upstream_ref": "93c463d58",
-    "upstream_ref_date": "2026-11-19",
-    "last_updated": "2026-11-28",
+    "upstream_ref": "b78dc4b7d",
+    "upstream_ref_date": "2026-12-01",
+    "last_updated": "2026-12-05",
     "divergence_method": "churn = (added+removed)/(upstream_lines+our_lines)*100, from a line diff between the two blobs. RAW: includes the mechanical v-*->h-* rename + path churn (install/->share/, CONF_DIR, func/->include/), so it OVERSTATES semantic divergence. Triage, not truth. BINARY files are measured by byte identity instead (pct 0 or 100, method \"bytes\"): a line diff on a binary reports nothing at all - git numstat prints \"-\" - which silently read as 0% churn and typed a differing font or image as verbatim.",
     "source_type_values": {
       "verbatim": "Upstream file we track closely (churn <=3%). Mechanical: reseeded from the measured pct on every recompute, never set by hand.",
@@ -20,10 +20,10 @@
     },
     "aggregate": {
       "upstream_mapped_files": 9,
-      "eigenbau_files": 31,
-      "weighted_pct": 62,
+      "eigenbau_files": 32,
+      "weighted_pct": 63,
       "weighted_pct_note": "text files only - binary entries are byte-compared, not line-counted",
-      "files_total": 40,
+      "files_total": 41,
       "files_mapped": 9
     },
     "scope": "include",
@@ -34,15 +34,15 @@
       "path": "backup.sh",
       "source_type": "derived",
       "upstream_path": "func/backup.sh",
-      "upstream_ref": "93c463d58",
-      "last_reconciled": "2026-11-25",
+      "upstream_ref": "b78dc4b7d",
+      "last_reconciled": "2026-12-05",
       "divergence": {
         "upstream_lines": 583,
-        "our_lines": 2576,
-        "added": 2171,
-        "removed": 178,
-        "pct": 74,
-        "measured_at": "2026-11-25"
+        "our_lines": 2697,
+        "added": 2293,
+        "removed": 179,
+        "pct": 75,
+        "measured_at": "2026-12-05"
       },
       "note": "Backup format is bidirectionally compatible with HestiaCP forever, so this stays close to upstream on purpose."
     },
@@ -77,15 +77,15 @@
       "path": "db.sh",
       "source_type": "derived",
       "upstream_path": "func/db.sh",
-      "upstream_ref": "93c463d58",
-      "last_reconciled": "2026-11-25",
+      "upstream_ref": "b78dc4b7d",
+      "last_reconciled": "2026-12-05",
       "divergence": {
-        "upstream_lines": 696,
+        "upstream_lines": 797,
         "our_lines": 1163,
         "added": 745,
-        "removed": 278,
-        "pct": 55,
-        "measured_at": "2026-11-25"
+        "removed": 379,
+        "pct": 57,
+        "measured_at": "2026-12-05"
       },
       "note": ""
     },
@@ -117,6 +117,15 @@
       "note": "Driver for InterNetX AutoDNS, JSON API, key on stdin only (#1332)."
     },
     {
+      "path": "dns-providers/porkbun.sh",
+      "source_type": "eigenbau",
+      "upstream_path": null,
+      "upstream_ref": null,
+      "last_reconciled": "2026-12-05",
+      "divergence": null,
+      "note": "Driver for Porkbun, JSON API, keys on stdin only (#1447)."
+    },
+    {
       "path": "dns.sh",
       "source_type": "eigenbau",
       "upstream_path": null,
@@ -138,15 +147,15 @@
       "path": "domain.sh",
       "source_type": "derived",
       "upstream_path": "func/domain.sh",
-      "upstream_ref": "93c463d58",
-      "last_reconciled": "2026-11-28",
+      "upstream_ref": "b78dc4b7d",
+      "last_reconciled": "2026-12-05",
       "divergence": {
-        "upstream_lines": 1217,
+        "upstream_lines": 1228,
         "our_lines": 1815,
         "added": 1262,
-        "removed": 664,
+        "removed": 675,
         "pct": 63,
-        "measured_at": "2026-11-28"
+        "measured_at": "2026-12-05"
       },
       "note": "No DNS half (bind9 excluded); web/mail template handling reworked for the Caddy/nginx/apache model."
     },
@@ -172,15 +181,15 @@
       "path": "firewall.sh",
       "source_type": "derived",
       "upstream_path": "func/firewall.sh",
-      "upstream_ref": "93c463d58",
-      "last_reconciled": "2026-11-23",
+      "upstream_ref": "b78dc4b7d",
+      "last_reconciled": "2026-12-05",
       "divergence": {
         "upstream_lines": 25,
-        "our_lines": 843,
-        "added": 831,
+        "our_lines": 937,
+        "added": 925,
         "removed": 13,
         "pct": 97,
-        "measured_at": "2026-11-23"
+        "measured_at": "2026-12-05"
       },
       "note": "Effectively eigenbau: upstream ships 25 lines, this is the 685-line nftables renderer (#495). Kept mapped rather than relabelled so the upstream path stays findable."
     },
@@ -251,7 +260,7 @@
       "path": "ip.sh",
       "source_type": "derived",
       "upstream_path": "func/ip.sh",
-      "upstream_ref": "93c463d58",
+      "upstream_ref": "b78dc4b7d",
       "last_reconciled": "2026-11-14",
       "divergence": {
         "upstream_lines": 282,
@@ -276,15 +285,15 @@
       "path": "main.sh",
       "source_type": "derived",
       "upstream_path": "func/main.sh",
-      "upstream_ref": "93c463d58",
-      "last_reconciled": "2026-11-28",
+      "upstream_ref": "b78dc4b7d",
+      "last_reconciled": "2026-12-05",
       "divergence": {
-        "upstream_lines": 2615,
-        "our_lines": 3311,
-        "added": 2024,
-        "removed": 1328,
-        "pct": 56,
-        "measured_at": "2026-11-28"
+        "upstream_lines": 2618,
+        "our_lines": 3424,
+        "added": 2136,
+        "removed": 1330,
+        "pct": 57,
+        "measured_at": "2026-12-05"
       },
       "note": "Carries the HestiaRE input hardening (single-eval object parser, source_conf, validator char classes) and the BIN/SBIN/CONF_DIR anchors."
     },
@@ -319,15 +328,15 @@
       "path": "rebuild.sh",
       "source_type": "derived",
       "upstream_path": "func/rebuild.sh",
-      "upstream_ref": "93c463d58",
-      "last_reconciled": "2026-11-28",
+      "upstream_ref": "b78dc4b7d",
+      "last_reconciled": "2026-12-05",
       "divergence": {
-        "upstream_lines": 972,
-        "our_lines": 1060,
-        "added": 553,
-        "removed": 465,
-        "pct": 50,
-        "measured_at": "2026-11-28"
+        "upstream_lines": 986,
+        "our_lines": 1106,
+        "added": 598,
+        "removed": 478,
+        "pct": 51,
+        "measured_at": "2026-12-05"
       },
       "note": ""
     },
@@ -344,7 +353,7 @@
       "path": "sanitize_html.php",
       "source_type": "derived",
       "upstream_path": "func/internal/sanitize_html.php",
-      "upstream_ref": "93c463d58",
+      "upstream_ref": "b78dc4b7d",
       "last_reconciled": "2026-11-06",
       "divergence": {
         "upstream_lines": 19,
@@ -378,7 +387,7 @@
       "path": "syshealth.sh",
       "source_type": "derived",
       "upstream_path": "func/syshealth.sh",
-      "upstream_ref": "93c463d58",
+      "upstream_ref": "b78dc4b7d",
       "last_reconciled": "2026-11-06",
       "divergence": {
         "upstream_lines": 666,

@@ -61,6 +61,11 @@ restore_alias() {
 	local qr_re='^data:image/svg\+xml;base64,[A-Za-z0-9+/=]+$'
 	[ -f "$dir/alias.conf" ] && [ ! -L "$dir/alias.conf" ] || return 0
 	read -r line < "$dir/alias.conf" || [ -n "$line" ] || return 0
+	# As h-add-user-alias: the secondary user enters the customer's session, so never one of an admin.
+	if [ "$user" = "$ROOT_USER" ] || [ "$(get_user_value '$ROLE')" != 'user' ]; then
+		echo "Warning!: $user is restored with the role '$(get_user_value '$ROLE')', not user; the secondary user is left out"
+		return 0
+	fi
 	_ra_field() { [[ "$line" =~ (^|\ )$1=\'([^\']*)\' ]] && printf '%s' "${BASH_REMATCH[2]}"; }
 	name=$(_ra_field NAME)
 	if [[ "$name" != "${old_user}_"?* ]]; then

@@ -36,7 +36,7 @@ if (!empty($_POST["ok"])) {
 	if (empty($_SESSION["error_msg"])) {
 		if ($_POST) {
 			//key if key already exists
-			$data = cli_json("h-list-user-ssh-key " . $user . " json");
+			$data = cli_json("h-list-user-ssh-key " . $user . " json" . $alias_target);
 			$idlist = [];
 			foreach ($data as $key => $value) {
 				$idlist[] = trim($data[$key]["ID"]);
@@ -57,7 +57,7 @@ if (!empty($_POST["ok"])) {
 	}
 
 	if (empty($_SESSION["error_msg"])) {
-		exec(HESTIA_CMD . "h-add-user-ssh-key " . $user . " " . $v_key, $output, $return_var);
+		exec(HESTIA_CMD . "h-add-user-ssh-key " . $user . " " . $v_key . $alias_target, $output, $return_var);
 		check_return_code($return_var, $output);
 	}
 	unset($output);

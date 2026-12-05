@@ -111,6 +111,10 @@ if (isset($_SESSION["user"])) {
 function authenticate_user($user, $password, $twofa = "")
 {
 	unset($_SESSION["login"]);
+	// The name typed in: a secondary user's own, while $user becomes the user it belongs to.
+	$login = $user;
+	$alias = "";
+	$alias_data = [];
 	if (verify_csrf($_POST, true)) {
 		$v_user = quoteshellarg($user);
 		$ip = get_real_user_ip();
@@ -241,6 +245,19 @@ function authenticate_user($user, $password, $twofa = "")
 				}
 				// Get user specific parameters
 				$data = cli_json("h-list-user " . $v_user . " json");
+				// A secondary user has passed its own password: it gets the session of the user it belongs to, with
+				// that user's login settings and its own second factor.
+				if (empty($data[$user])) {
+					$owner = (string) (cli_json("h-get-user-alias-owner " . $v_user . " json")["OWNER"] ?? "");
+					if ($owner !== "") {
+						$alias_data = cli_json("h-list-user-alias " . quoteshellarg($owner) . " json");
+						if (($alias_data["NAME"] ?? "") === $login && ($alias_data["ACCOUNT"] ?? "") === "ok") {
+							$alias = $login;
+							$user = $owner;
+							$data = cli_json("h-list-user " . quoteshellarg($owner) . " json");
+						}
+					}
+				}
 				// Fail closed. The password is already verified here, and everything below reads
 				// $data to decide: LOGIN_DISABLED, the IP allowlist and TWOFA. An empty $data made
 				// all three compare false, so one failed CLI call let a disabled account in past
@@ -269,16 +286,22 @@ function authenticate_user($user, $password, $twofa = "")
 					}
 				}
 
-				if ($data[$user]["TWOFA"] != "") {
+				$twofa_secret = $alias !== "" ? (string) ($alias_data["TWOFA"] ?? "") : (string) $data[$user]["TWOFA"];
+				if ($twofa_secret !== "") {
 					if (empty($twofa)) {
-						$_SESSION["login"]["username"] = $user;
+						$_SESSION["login"]["username"] = $login;
 						$_SESSION["login"]["password"] = $password;
 						return false;
 					} else {
 						if (strlen($twofa) < 10) {
 							$v_twofa = quoteshellarg($twofa);
 							exec(
-								HESTIA_CMD . "h-check-user-2fa " . $v_user . " " . $v_twofa,
+								HESTIA_CMD .
+									"h-check-user-2fa " .
+									quoteshellarg($user) .
+									" " .
+									$v_twofa .
+									($alias !== "" ? " alias" : ""),
 								$output,
 								$return_var,
 							);
@@ -286,7 +309,7 @@ function authenticate_user($user, $password, $twofa = "")
 							if ($return_var !== 0) {
 								sleep(2);
 								$error = _("Invalid or missing 2FA token");
-								$_SESSION["login"]["username"] = $user;
+								$_SESSION["login"]["username"] = $login;
 								$_SESSION["login"]["password"] = $password;
 								$v_session_id = quoteshellarg($_POST["token"]);
 								// Every miss: a counter in the attacker's own session would let them reset it.
@@ -297,7 +320,7 @@ function authenticate_user($user, $password, $twofa = "")
 						} else {
 							sleep(2);
 							$error = _("Invalid or missing 2FA token");
-							$_SESSION["login"]["username"] = $user;
+							$_SESSION["login"]["username"] = $login;
 							$_SESSION["login"]["password"] = $password;
 							$v_session_id = quoteshellarg($_POST["token"]);
 							cli_log("h-log-user-login " . $v_user . " " . $v_ip . " failed " . $v_session_id . " " . $v_user_agent . ' yes "Invalid or missing 2FA token"');
@@ -308,10 +331,15 @@ function authenticate_user($user, $password, $twofa = "")
 
 				// Define session user
 				$_SESSION["user"] = key($data);
-				$v_user = $_SESSION["user"];
+				// Set or cleared on every login: the session of a secondary user is the user's, marked.
+				if ($alias !== "") {
+					$_SESSION["alias"] = $alias;
+				} else {
+					unset($_SESSION["alias"]);
+				}
 				//log successfull login attempt
 				$v_session_id = quoteshellarg($_POST["token"]);
-				cli_log("h-log-user-login " . $v_user . " " . $v_ip . " success " . $v_session_id . " " . $v_user_agent);
+				cli_log("h-log-user-login " . quoteshellarg($login) . " " . $v_ip . " success " . $v_session_id . " " . $v_user_agent);
 
 				$_SESSION["LAST_ACTIVITY"] = time();
 

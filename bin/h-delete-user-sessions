@@ -1,13 +1,15 @@
 #!/bin/bash
 # info: end a user's panel sessions
-# options: USER
+# options: USER [ALIAS]
 #
 # example: h-delete-user-sessions alice
 #
 # Removes USER's panel session files, so a browser still holding one is logged out at its next request. The
-# caller's own session goes too; the panel takes a fresh one with session_regenerate_id() right after.
+# caller's own session goes too; the panel takes a fresh one with session_regenerate_id() right after. With ALIAS
+# only the sessions the user's secondary user of that name opened.
 
 user="$1"
+alias="${2-}"
 
 # shellcheck source=/etc/hestia/hestia.env
 source /etc/hestia/hestia.env
@@ -20,8 +22,9 @@ source_conf "$HESTIA/conf/hestia.conf"
 	exit 10
 }
 
-check_args '1' "$#" 'USER'
+check_args '1' "$#" 'USER [ALIAS]'
 is_format_valid 'user'
+[ -z "$alias" ] || is_user_format_valid "$alias" 'alias'
 
 # No panel pool means no sessions can exist. The installer calls h-change-user-role, and an abort
 # here would end the installation.
@@ -45,10 +48,12 @@ fi
 
 # The serialised key, not the bare name: 'ann' would otherwise match every session of 'anna'.
 needle="user|s:${#user}:\"$user\""
+needle_alias="alias|s:${#alias}:\"$alias\""
 n=0
 for f in "$sess_dir"/sess_*; do
 	[ -f "$f" ] || continue
 	grep -qF -- "$needle" "$f" 2> /dev/null || continue
+	[ -z "$alias" ] || grep -qF -- "$needle_alias" "$f" 2> /dev/null || continue
 	rm -f "$f"
 	n=$((n + 1))
 done

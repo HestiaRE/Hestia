@@ -15,7 +15,7 @@ if ($_SESSION["userContext"] === "admin" && !empty($_GET["user"])) {
 
 if (!empty($_GET["key"])) {
 	$v_key = quoteshellarg(trim($_GET["key"]));
-	exec(HESTIA_CMD . "h-delete-user-ssh-key " . $user . " " . $v_key, $output, $return_var);
+	exec(HESTIA_CMD . "h-delete-user-ssh-key " . $user . " " . $v_key . $alias_target, $output, $return_var);
 	check_return_code($return_var, $output);
 }
 

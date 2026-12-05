@@ -69,6 +69,9 @@
 			<div class="units-table-row js-unit">
 				<div class="units-table-cell u-text-center-desktop">
 					<i class="fas <?= tohtml($status_icon) ?> u-mr5" title="<?= tohtml($status_title) ?>"></i>
+					<?php if (($data[$key]["ALIAS"] ?? "") !== "") { ?>
+						<span title="<?= tohtml(_("Secondary user")) ?>"><?= tohtml($data[$key]["ALIAS"]) ?></span>
+					<?php } ?>
 				</div>
 				<div class="units-table-cell units-table-heading-cell u-text-bold">
 					<span class="u-hide-desktop"><?= tohtml(_("Date")) ?>:</span>

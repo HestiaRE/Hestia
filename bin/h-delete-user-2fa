@@ -1,12 +1,13 @@
 #!/bin/bash
 # info: delete 2fa of existing user
-# options: USER
+# options: USER [alias]
 #
 # example: h-delete-user-2fa admin
 #
-# Disables two-factor authentication for a user.
+# Disables two-factor authentication for a user, or with alias for the user's secondary user.
 
 user=$1
+target=${2-}
 
 # shellcheck source=/etc/hestia/hestia.env
 source /etc/hestia/hestia.env
@@ -19,17 +20,23 @@ is_format_valid 'user'
 is_object_valid 'user' 'USER' "$user"
 
 source_conf "$USER_DATA/user.conf"
+user_alias_target "$target"
+[ -z "$ALIAS_NAME" ] || TWOFA=$(user_alias_value TWOFA)
 
 if [ -z "$TWOFA" ]; then
 	echo "Error: two-factor authentication is not enabled"
 	exit "$E_NOTEXIST"
 fi
 
-update_user_value "$user" '$TWOFA' ""
-update_user_value "$user" '$QRCODE' ""
+if [ -n "$ALIAS_NAME" ]; then
+	user_alias_set TWOFA "" && user_alias_set QRCODE "" || check_result "$E_DISK" "2FA of $ALIAS_NAME could not be removed"
+else
+	update_user_value "$user" '$TWOFA' ""
+	update_user_value "$user" '$QRCODE' ""
+fi
 
-$BIN/h-log-action "system" "Warning" "System" "Two-factor authentication disabled (User: $user)."
-$BIN/h-log-action "$user" "Warning" "System" "Two-factor authentication disabled."
+$BIN/h-log-action "system" "Warning" "System" "Two-factor authentication disabled (User: $user${ALIAS_NAME:+, Secondary user: $ALIAS_NAME})."
+$BIN/h-log-action "$user" "Warning" "System" "Two-factor authentication disabled${ALIAS_NAME:+ (Secondary user: $ALIAS_NAME)}."
 log_event "$OK" "$ARGUMENTS"
 
 exit

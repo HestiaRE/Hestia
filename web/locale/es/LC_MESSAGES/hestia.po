@@ -2492,6 +2492,10 @@ msgid "Allow users to view action and login history logs"
 msgstr "Permitir a los usuarios ver el historial de Acciones y Acceso"
 
 #: web/templates/pages/edit_server.php
+msgid "Also decides whether users can add a secondary user; the administrator always can."
+msgstr ""
+
+#: web/templates/pages/edit_server.php
 #: web/templates/pages/edit_server_mysql.php
 #: web/templates/pages/edit_server_nginx.php
 #: web/templates/pages/edit_server_php.php

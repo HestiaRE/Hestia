@@ -30,7 +30,12 @@ the releases of the command audit, into another.
   login lock and IP list; there the password, 2FA and SSH key pages act on it, the contact address stays the
   customer's, and its logins show in the customer's login history, which it cannot clear.
   The admin and the customer manage it on the edit-user page (#1522): add, password, 2FA, delete, and its SSH keys
-  through the key pages with `?alias=1`.
+  through the key pages with `?alias=1`. The customer adds one only where `POLICY_USER_EDIT_DETAILS` allows it; the
+  admin always can, and the customer manages one the admin added.
+  Backup and restore carry it (#1523), keys included: a restore that creates the customer sets it up after the account,
+  renamed to `<user>_<name>` under a new name, with its hash, 2FA and keys. A name taken on the box leaves out only
+  the secondary user; HestiaCP ignores both files. The restic mode carries it too, and only a customer restored with
+  the role user gets it back.
 
 ### Changed
 

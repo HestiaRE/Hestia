@@ -328,6 +328,16 @@ for _entry in "$USER_DATA"/*; do
 	fi
 done
 
+# The secondary user's keys live under /etc/ssh, outside the data directory that brought its alias.conf along.
+_alias=$(user_alias_account)
+if [ -n "$_alias" ] && [ -f "$USER_ALIAS_KEYS/$_alias" ] && [ ! -L "$USER_ALIAS_KEYS/$_alias" ]; then
+	echo -e "$(date "+%F %T") alias-keys" | tee -a $BACKUP/$user/$user.log
+	cp "$USER_ALIAS_KEYS/$_alias" "$tmpdir/hestia/alias-keys" || {
+		rm -rf $tmpdir
+		check_result "$E_NOTEXIST" "can't copy the SSH keys of the secondary user $_alias"
+	}
+fi
+
 mkdir $tmpdir/pam
 echo -e "$(date "+%F %T") pam" | tee -a $BACKUP/$user/$user.log
 awk -F : -v u="$user" '$1 == u' /etc/passwd > $tmpdir/pam/passwd

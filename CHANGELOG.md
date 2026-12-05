@@ -13,118 +13,67 @@ the releases of the command audit, into another.
 
 ## Unreleased
 
+_Nothing yet._
+
+## v0.42 (2026-12-05)
+
+A customer can have a secondary user for an agency, Porkbun joins as a DNS provider, and a v6 ban takes the /64.
+
 ### Added
 
-- **Porkbun as a DNS provider** (#1447). An account takes the API key and its secret (panel field, or the second line
-  of the key file); the key needs the permissions read and dns, and API access has to be on for the domains at
-  Porkbun. Everything the AutoDNS account does works the same, except what Porkbun has no concept of: there is no
-  main IP and no www include, so www gets records of its own and "www follows the apex" is not offered. Porkbun writes
-  record by record, so a sync that fails half way stops and says how many changes went out; the read-back shows the rest.
-- **A secondary user per customer** (#1518/#1519). `h-add-user-alias USER NAME` gives a customer one second login,
-  `<user>_<name>`, for an agency: SFTP into the customer's home, jailed, no login shell. It is a second name on the
-  customer's uid, as an FTP account is on a domain folder, so uploads belong to the customer and Docker, quota and PHP
-  see one uid. Only for the role user and at most one; suspending, deleting and rebuilding the customer take it along.
-  It has SSH keys of its own (`h-add-user-ssh-key USER KEY alias`, #1520) in a root-owned file under
-  `/etc/ssh/hestia-alias-keys/`: the customer's keys in the shared home never let anyone in as the secondary user.
-  It logs in to the panel with its own password and 2FA (#1521), into the customer's session under the customer's
-  login lock and IP list; there the password, 2FA and SSH key pages act on it, the contact address stays the
-  customer's, and its logins show in the customer's login history, which it cannot clear.
-  The admin and the customer manage it on the edit-user page (#1522): add, password, 2FA, delete, and its SSH keys
-  through the key pages with `?alias=1`. The customer adds one only where `POLICY_USER_EDIT_DETAILS` allows it; the
-  admin always can, and the customer manages one the admin added.
-  Backup and restore carry it (#1523), keys included: a restore that creates the customer sets it up after the account,
-  renamed to `<user>_<name>` under a new name, with its hash, 2FA and keys. A name taken on the box leaves out only
-  the secondary user; HestiaCP ignores both files. The restic mode carries it too, and only a customer restored with
-  the role user gets it back.
+- **A secondary user per customer** (#1518/#1519/#1520/#1521/#1522/#1523). One second login `<user>_<name>` on the
+  customer's uid, for an agency: SFTP into the customer's home without a login shell, SSH keys of its own in a
+  root-owned file under `/etc/ssh/hestia-alias-keys/`, and a panel login with its own password and 2FA into the
+  customer's session. It cannot change the customer's password or contact address, manage itself or clear the login
+  history. Only for the role user and at most one. The admin adds it on the edit-user page, the customer where
+  `POLICY_USER_EDIT_DETAILS` allows; tar and restic backups carry it, and a restore under a new name
+  renames it. Commands: `h-add-user-alias`, `h-delete-user-alias`, `h-change-user-alias-password`,
+  `h-list-user-alias`, and `alias` as the last argument of the SSH key and 2FA commands.
+- **Porkbun as a DNS provider** (#1447). API key and secret, with the permissions read and dns. Everything the
+  AutoDNS account does works the same except the main IP and the www include, which Porkbun has no concept of: www
+  gets records of its own. A sync that fails half way stops and says how many changes went out.
+
+### Security
+
+- **A `.fcgi` or `.cgi` in a docroot went out as source** (#1511). Since v0.41 apache runs no CGI, so such a script
+  was served as text, credentials and all. apache denies both server-wide now; a `<Files>` section in `.htaccess`
+  can grant one.
 
 ### Changed
 
-- **A v6 ban takes the attacker's /64** (#1500). One address out of an own /64 stopped next to nothing.
-  A single v6 address is banned as its /64 unless the box or a whitelisted address lives in it; ULA, link-local,
-  NAT64 and Teredo keep the address. `FIREWALL_IPV6_BAN_PREFIX=128` bans the address alone, `ADDRESS/128` does so
-  once. Unbanning the address lifts the /64, and lifting one of two overlapping bans leaves the other whole.
+- **A v6 ban takes the attacker's /64** (#1500), unless the box or a whitelisted address lives in it; ULA,
+  link-local, NAT64 and Teredo keep the address. `FIREWALL_IPV6_BAN_PREFIX=128` bans the address alone.
 
 ### Fixed
 
-- **FTP backups never left an Ubuntu 26.04 box** (#1515, upstream #6085). Its AppArmor profile for the ftp client
-  denies root the archive and any path outside the home. The client now runs as `hestia`, the owner of the
-  archives, and the backup folder is allowed in `/etc/apparmor.d/local/tnftp` before the first transfer.
-- **`h-add-domain` left a new domain on 503** (#1515, upstream #6071). The customer's PHP master took the new pool
-  only at the next PHP restart; `h-delete-domain` likewise kept the deleted domain's pool loaded.
-- **The snapshot list printed the file type unescaped and had no way to the backup exclusions** (#1515).
-- **A host that leases its v6 by DHCPv6 could not renew it** (#1500). The reply comes from the server's link-local
-  address and is not `established` for conntrack, so the drop policy took it (AWS, Azure, OCI, GCP).
-- **ULA was registered as a system IP** (#1500), and new domains got an AAAA nobody can reach. `h-add-sys-ip` still
-  takes one by hand. `h-delete-sys-ip` no longer counts a ULA as the other v6 that keeps a v6-only box reachable.
-- **`h-delete-sys-ip` took the provider's addresses off the interface** (#1500). Only what `h-add-sys-ip`
-  configured leaves it now; any other address stays, and a hand-written stanza in `/etc/network/interfaces` is no
-  longer deleted. Its record comes back with the next `h-update-sys-ip` while the address is on the interface.
-- **On Debian 12 an unban next to another ban stayed live** (#1514). nft 1.0.6 folds neighbouring elements into one
-  range that no single delete matches, so two adjacent addresses or /64s blocked on until the next render. A failed
-  delete now loads that set again from `banlist.conf`.
-- **A ban on `fe80::`, multicast, mapped or `::` went through** (#1500), and one on an own address in another
-  spelling too.
-- **A `.fcgi` or `.cgi` in a docroot went out as source** (#1511). Since v0.41 apache runs no CGI, so a script made
-  to be executed was served as text, credentials and all. apache now denies both server-wide
-  (`/etc/apache2/conf.d/hestia-nocgi.conf`); a customer who wants one served grants it in a `<Files>` section of
-  their `.htaccess`.
-- **both -> apache-only refused for every protected or Let's Encrypt domain** (#1511). The switch counted our own
-  nginx auth and ACME fragments as custom nginx includes, although apache carries its own of both.
-- **The v0.41 update named no operator ScriptAlias** (#1511). Its hint looked at `/etc/hestia/templates/apache`,
-  which nothing renders; it reads a domain's `apache2.conf_*` includes and `/etc/apache2/conf.d` now.
+- **FTP backups never left an Ubuntu 26.04 box** (#1515, upstream #6085). AppArmor denied the ftp client the
+  archives; it runs as `hestia` now, with the backup folder allowed.
+- **`h-add-domain` left a new domain on 503** (#1515, upstream #6071): the customer's PHP master took the new pool
+  only at the next PHP restart.
+- **`h-delete-sys-ip` took the provider's addresses off the interface** (#1500) and deleted hand-written stanzas;
+  only what `h-add-sys-ip` configured leaves now.
+- **A host leasing its v6 by DHCPv6 could not renew it** (#1500): the firewall dropped the server's link-local reply.
+- **ULA was registered as a system IP** (#1500), and new domains got an AAAA nobody can reach.
+- **On Debian 12 an unban next to another ban stayed live** (#1514): nft 1.0.6 merged the two into one range.
+- **both -> apache-only refused for every protected or Let's Encrypt domain** (#1511).
+- Smaller ones: a ban on `fe80::`, multicast, mapped or `::` (#1500), the v0.41 update hint that missed an operator
+  ScriptAlias (#1511), and the snapshot list's unescaped file type (#1515).
 
 ## v0.41 (2026-11-28)
 
 Customers are separated on PHP: an own FPM master each, every .htaccess handler bound to the own pool, and no CGI.
 
-### Security
-
-- **Every customer runs PHP in an own PHP-FPM master per version** (#1503), `hestia-php<ver>-fpm@<user>`, instead of
-  one master per version for all. No two customers share an OPcache or APCu, so neither a warm cache nor a value a
-  site sets for its own pool reaches another customer.
-- **A .htaccess can no longer send a request to another customer's PHP pool** (#1501). A handler set there
-  (`SetHandler`, `[H=]`, `[P]`, `AddHandler`) could pick any FPM socket and run code as another customer; every
-  customer vhost now binds `fcgi://` handlers to the domain's own pool. This needs apache 2.4.63, so Ubuntu 24.04
-  (2.4.58) on the both model stays open, and the smoke says so.
-- **apache runs no CGI any more** (#1498). mod_fcgid ran any executable `.fcgi` in a docroot as www-data, past every
-  customer boundary, and `/cgi-bin/` served its scripts as plain text. The update switches mod_fcgid, mod_suexec and
-  mod_actions off and purges their packages; a new domain gets no `cgi-bin`, an existing one stays.
-- **OPcache is isolated per customer and /tmp is out of every pool** (#1501). `validate_permission`, `validate_root`
-  and a `restrict_api` no script satisfies keep a script from loading another customer's cached files or resetting the
-  cache; `sys_temp_dir` points to the customer's own `tmp`.
-- **A .htaccess `Require` protects .php again** (#1497), and **password protection holds on apache as well in both**
-  (#1499). The vhost granted `.php` again in Files context, which outranks .htaccess, and only nginx asked for the
-  password. A `.php` no vhost claims answers 503 now.
-
-### Changed
-
-- **Customer pools live under `/etc/php/<ver>/fpm/users/<user>/`** (#1503), `pool.d` keeps only the dummy pool, and a
-  pool php-fpm refuses takes down only that customer's sites. Each master has its own 128 MB OPcache (`OPCACHE_MB` in
-  a drop-in) and costs about 17 MB idle: 20 WordPress customers took 357 MB idle and 937 MB warm, against 25 and
-  602 MB in one master. The update moves every pool with a gap of about half a second per site;
-  `h-restart-web-backend` takes a USER third.
-- **Scripts can no longer call `opcache_get_status()`, `opcache_reset()` or `opcache_invalidate()`, and a hard-wired
-  /tmp hits open_basedir** (#1501). WordPress skips its invalidation and changed files reload after
-  `revalidate_freq`; cachetool no longer resets through FPM. `small.tpl` and `high.tpl` under
-  `/etc/hestia/templates/php` take the new profile while they are as shipped, an edited one that keeps `/tmp` is named.
-
-### Fixed
-
-- **The update plan listed every old Tachyon pin entry** (#1505): from v0.38 it showed "Tachyon 4.7.0" and then
-  "Tachyon 4.8.0", and both installed 4.8.0.
+- **Security:** every customer runs an own PHP-FPM master per version (#1503), so no two share an OPcache or APCu;
+  a .htaccess handler can no longer reach another customer's pool (#1501, needs apache 2.4.63); apache runs no CGI
+  (#1498); OPcache checks permission and root, its API is closed to scripts, and /tmp is out of every pool (#1501);
+  a .htaccess `Require` protects .php again, and password protection holds on apache in both (#1497/#1499).
+- **Changed:** customer pools live under `/etc/php/<ver>/fpm/users/<user>/`, each master with its own OPcache and
+  about 17 MB idle (#1503). Fixed: the update plan listed every old Tachyon pin entry (#1505).
 
 ## v0.40 (2026-11-25)
 
-PHP 8.6 arrives, apache loses the mod_php a Sury meta had brought in, and backups gain protected archives and a
-differential mode that rotates again.
-
-- **Added:** PHP 8.6 without ionCube, which has no loader yet, preselected only in `latest` (#1489). Protected backups
-  (#1353): a lock keeps an archive out of the rotation, protected archives hold slots of `BACKUPS` and are always
-  full, and exports are protected archives, so a customer with exports keeps that many fewer automatic sets.
-- **Security:** apache runs no PHP module (#1487). roundcube had pulled Sury's `php` meta and with it mod_php 8.6, so
-  a `.phtml` ran as www-data; the update removes module and meta, the smoke fails on either.
-- **Fixed:** differential backups rotate again, a new full starts past 14 days or at half the size (#1492); an
-  export was rotated away on the remote target, and a differential customer's was a diff without its base (#1353).
+PHP 8.6 without ionCube (#1489); apache runs no PHP module again (#1487); protected backup archives (#1353), and
+differential backups rotate again (#1492).
 
 ## v0.39 (2026-11-25)
 

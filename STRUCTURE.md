@@ -368,6 +368,10 @@ sub-account add/delete hooks.
   usernames to prose. Fixed to sshd's `#?AllowUsers` form + reworded seed
   (`include/main.sh:1800-1805`). Existing installs carry the mangled comment; remediation
   is to re-seed (inert, no access impact).
+- **Secondary user (#1518)**: a second Linux name on a customer's uid and home, also hooked into `AllowUsers`.
+  Sharing the home means sharing `~/.ssh`, so `sshd_config` carries a second managed block, `Match Group
+  hestia-alias` with `AuthorizedKeysFile /etc/ssh/hestia-alias-keys/%u` (root-owned), written by
+  `h-add-sys-sftp-jail` and on a box from before by `user_alias_sshd_ensure`.
 
 ---
 

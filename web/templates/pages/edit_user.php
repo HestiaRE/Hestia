@@ -140,7 +140,7 @@
 					<input type="text" class="form-control" name="v_login_allowed_ips" value="<?= tohtml(trim($v_login_allowed_ips, "'")) ?>" placeholder="<?= tohtml(_("For example")) ?>: 127.0.0.1,192.168.1.0/24,2001:db8::/64">
 				</div>
 			</div>
-			<?php if ($offer_alias) { ?>
+			<?php if ($offer_alias && (!empty($v_alias["NAME"]) || $alias_create)) { ?>
 				<div class="u-mb20">
 					<h2 class="u-mt20 u-mb10"><?= tohtml(_("Secondary user")) ?></h2>
 					<input type="hidden" name="v_alias_form" value="<?= tohtml($v_alias["NAME"] ?? "") ?>">

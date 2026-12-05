@@ -131,6 +131,10 @@ $offer_docker =
 // The admin or the customer manages the secondary user, never the secondary user itself.
 $offer_alias = $v_role === "user" && !is_root_user($v_username) && !$is_alias;
 $v_alias = $offer_alias ? cli_json("h-list-user-alias " . quoteshellarg($v_username) . " json") : [];
+// Adding one follows the details policy for the customer; the admin may always, also when switched into the customer.
+$alias_create =
+	$offer_alias &&
+	(($_SESSION["adminContext"] ?? "") === "admin" || ($_SESSION["POLICY_USER_EDIT_DETAILS"] ?? "") === "yes");
 
 // Check POST request
 if (!empty($_POST["save"])) {
@@ -219,7 +223,7 @@ if (!empty($_POST["save"])) {
 	$alias_form = (string) ($_POST["v_alias_form"] ?? "");
 	if ($offer_alias && empty($_SESSION["error_msg"]) && $alias_form === (string) ($v_alias["NAME"] ?? "")) {
 		$v_alias_user = quoteshellarg($v_username);
-		if (empty($v_alias["NAME"]) && trim((string) ($_POST["v_alias_name"] ?? "")) !== "") {
+		if ($alias_create && empty($v_alias["NAME"]) && trim((string) ($_POST["v_alias_name"] ?? "")) !== "") {
 			if (!validate_password((string) ($_POST["v_alias_password"] ?? ""))) {
 				$_SESSION["error_msg"] = _("Password does not match the minimum requirements.");
 			} else {

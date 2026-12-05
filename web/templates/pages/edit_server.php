@@ -1262,6 +1262,7 @@
 										<?= tohtml(_("No")) ?>
 									</option>
 								</select>
+								<p class="form-text"><?= tohtml(_("Also decides whether users can add a secondary user; the administrator always can.")) ?></p>
 							</div>
 							<div class="u-mb10">
 								<label for="v_policy_user_edit_web_templates" class="form-label">

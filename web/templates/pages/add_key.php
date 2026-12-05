@@ -29,6 +29,9 @@
 
 		<div class="form-container">
 			<h1 class="u-mb20"><?= tohtml(_("Add SSH Key")) ?></h1>
+			<?php if ($key_alias_name !== "") { ?>
+				<p class="u-mb20"><?= tohtml(sprintf(_("SSH keys of the secondary user %s"), $key_alias_name)) ?></p>
+			<?php } ?>
 			<?php show_alert_message($_SESSION); ?>
 			<div>
 				<label for="v_key" class="form-label"><?= tohtml(_("SSH Key")) ?></label>

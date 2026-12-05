@@ -1972,6 +1972,11 @@ msgstr "Общий"
 msgid "Add SSH Key"
 msgstr "Добавить SSH ключ"
 
+#: web/templates/pages/add_key.php web/templates/pages/list_key.php
+#, php-format
+msgid "SSH keys of the secondary user %s"
+msgstr ""
+
 #: web/templates/pages/add_mail.php web/templates/pages/list_mail.php
 msgid "Add Mail Domain"
 msgstr "Добавить домен"
@@ -4666,11 +4671,6 @@ msgstr "SSH-идентификатор"
 #: web/templates/pages/list_key.php
 msgid "SSH Keys"
 msgstr "Ключи SSH"
-
-#: web/templates/pages/list_key.php
-#, php-format
-msgid "SSH keys of the secondary user %s"
-msgstr ""
 
 #: web/templates/pages/list_log.php web/templates/pages/list_log_auth.php
 #, php-format

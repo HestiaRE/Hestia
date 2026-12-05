@@ -11,6 +11,9 @@ deny_root_target();
 // ?alias=1: the customer or the admin at the secondary user's keys. A secondary user only ever has its own.
 $key_alias = !$is_alias && !empty($_GET["alias"]) ? "1" : null;
 $key_target = $is_alias || $key_alias ? " alias" : "";
+// $user takes the admin's ?user= only inside the POST branch below; the page names the target on GET too.
+$key_owner = $_SESSION["userContext"] === "admin" && !empty($_GET["user"]) ? quoteshellarg($_GET["user"]) : $user;
+$key_alias_name = $is_alias ? $_SESSION["alias"] : ($key_alias ? cli_json("h-list-user-alias " . $key_owner . " json")["NAME"] ?? "" : "");
 
 // Check POST request
 if (!empty($_POST["ok"])) {

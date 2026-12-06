@@ -13,6 +13,12 @@ the releases of the command audit, into another.
 
 ## Unreleased
 
+### Changed
+
+- **Updates start from v0.35** (#1534). A box below it is reinstalled. The manifests `0.31.json` to `0.35.json`,
+  their patches and the 12 update functions only they named are gone with it; a box that already has the old files
+  keeps them unread.
+
 ### Fixed
 
 - **Webmail runs PHP only through `index.php`** (#1532). A Roundcube plugin file or a Tachyon library, setup or

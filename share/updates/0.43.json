@@ -33,6 +33,43 @@
       "action": { "type": "file_copy", "source": "share/panel-caddy/webmail-tachyon.conf", "target": "/etc/caddy/webmail-tachyon.conf" },
       "paths": ["/etc/caddy/webmail-tachyon.conf"],
       "reversible": true
+    },
+    {
+      "id": "sieve-lda-comment-23",
+      "description": "The Sieve variant of 15-lda.conf for dovecot 2.3 says that exim delivers over LMTP, not through dovecot-lda. A comment only, but h-add-sys-sieve compares the file byte for byte, so without this copy every box would read as Sieve not installed and the next repair would reinstall it. dovecot restarts once",
+      "conditions": [
+        { "type": "key_is", "name": "IMAP_SYSTEM", "value": "dovecot" },
+        { "type": "file_contains", "path": "/etc/dovecot/conf.d/15-lda.conf", "value": "# Sieve variant, deployed by h-add-sys-sieve." },
+        { "type": "file_contains", "path": "/etc/dovecot/conf.d/15-lda.conf", "value": "mail_plugins = $mail_plugins quota sieve" },
+        { "type": "file_differs", "source": "share/dovecot/2.3/sieve/15-lda.conf", "target": "/etc/dovecot/conf.d/15-lda.conf" }
+      ],
+      "action": { "type": "function_call", "function": "sieve_lda_conf_apply" },
+      "paths": ["/etc/dovecot/conf.d/15-lda.conf"],
+      "reversible": false
+    },
+    {
+      "id": "sieve-lda-comment-24",
+      "description": "The Sieve variant of 15-lda.conf for dovecot 2.4 says that exim delivers over LMTP, not through dovecot-lda. A comment only, but h-add-sys-sieve compares the file byte for byte, so without this copy every box would read as Sieve not installed and the next repair would reinstall it. dovecot restarts once",
+      "conditions": [
+        { "type": "key_is", "name": "IMAP_SYSTEM", "value": "dovecot" },
+        { "type": "file_contains", "path": "/etc/dovecot/conf.d/15-lda.conf", "value": "# Sieve variant, deployed by h-add-sys-sieve." },
+        { "type": "file_contains", "path": "/etc/dovecot/conf.d/15-lda.conf", "value": "  mail_plugins {" },
+        { "type": "file_differs", "source": "share/dovecot/2.4/sieve/15-lda.conf", "target": "/etc/dovecot/conf.d/15-lda.conf" }
+      ],
+      "action": { "type": "function_call", "function": "sieve_lda_conf_apply" },
+      "paths": ["/etc/dovecot/conf.d/15-lda.conf"],
+      "reversible": false
+    },
+    {
+      "id": "exim-local-delivery",
+      "description": "The exim template loses the local_delivery transport, which no router has used since every mailbox mail goes to dovecot over LMTP, and the catch-all's file_transport line that still named it. Nothing delivers differently. Patched into a file the operator may have edited",
+      "conditions": [
+        { "type": "key_is", "name": "MAIL_SYSTEM", "value": "exim4" },
+        { "type": "file_patch_pending", "source": "share/updates/patches/0.43/exim-local-delivery.patch", "target": "/etc/exim4/exim4.conf.template" }
+      ],
+      "action": { "type": "function_call", "function": "exim_local_delivery_off_apply" },
+      "paths": ["/etc/exim4/exim4.conf.template"],
+      "reversible": false
     }
   ]
 }

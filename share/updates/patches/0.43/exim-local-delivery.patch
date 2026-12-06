@@ -1,0 +1,45 @@
+--- a/exim4.conf.template
++++ b/exim4.conf.template
+@@ -584,7 +584,6 @@
+   headers_add = X-redirected: yes
+   require_files = /etc/exim4/domains/$domain/aliases
+   data = CATCHALL_TARGETS
+-  file_transport = local_delivery
+   redirect_router = dnslookup
+   condition = ${lookup{$local_part@$domain}lsearch{/etc/exim4/domains/${lookup{$domain}dsearch{/etc/exim4/domains/}}/aliases}{false}{true}}
+ 
+@@ -661,34 +660,6 @@
+   initgroups
+   return_output
+ 
+-# No router delivers here any more; the catch-all names it as file_transport, which the 0.33 update patch reads.
+-local_delivery:
+-  driver = appendfile
+-  maildir_format
+-  maildir_use_size_file
+-  user = ${extract{2}{:}{${lookup{$local_part}lsearch{/etc/exim4/domains/${lookup{$domain}dsearch{/etc/exim4/domains/}}/passwd}}}}
+-  group = mail
+-  create_directory
+-  directory_mode = 770
+-  mode = 660
+-  use_lockfile = no
+-  delivery_date_add
+-  envelope_to_add
+-  return_path_add
+-.ifdef RSPAMD
+-  # headers_remove is a colon-separated list split BEFORE per-item expansion;
+-  # the condition contains colons ($h_X-Spam-Status:), so switch the list
+-  # separator to ";" (headers_add is newline-separated — no issue there)
+-  headers_remove = <; ${if eq{SPAM_SUBJECT_TAG_ACTIVE}{yes}{Subject}{}}
+-  # the per-domain tag REPLACES the global "*** SPAM ***" prefix the system
+-  # filter has already prepended (same X-Spam-Status condition), so tags
+-  # never stack; domains without a tag file keep the global prefix
+-  headers_add = ${if eq{SPAM_SUBJECT_TAG_ACTIVE}{yes}{Subject: ${sg{${readfile{SPAM_SUBJECT_TAG_FILE}}}{\N[\r\n]\N}{}} ${sg{$h_subject:}{\N^\*\*\* SPAM \*\*\* \N}{}}}{}}
+-.endif
+-  directory = "${extract{5}{:}{${lookup{$local_part}lsearch{/etc/exim4/domains/${lookup{$domain}dsearch{/etc/exim4/domains/}}/passwd}}}}/mail/${lookup{$domain}dsearch{/etc/exim4/domains/}}/${lookup{$local_part}dsearch{${extract{5}{:}{${lookup{$local_part}lsearch{/etc/exim4/domains/${lookup{$domain}dsearch{/etc/exim4/domains/}}/passwd}}}}/mail/${lookup{$domain}dsearch{/etc/exim4/domains/}}}}"
+-  quota = ${extract{6}{:}{${lookup{$local_part}lsearch{/etc/exim4/domains/${lookup{$domain}dsearch{/etc/exim4/domains/}}/passwd}}}}M
+-  quota_warn_threshold = 75%
+-
+ local_spam_delivery:
+   driver = appendfile
+   maildir_format

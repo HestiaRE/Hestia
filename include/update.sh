@@ -500,16 +500,12 @@ upd_action_reversible() {
 # command instead. login_defs_guard is here for an entry whose file_lacks names a line it writes.
 UPDATE_CALLABLE=(proc_hardening_apply customer_php_limit_apply panel_session_cleanup_apply tachyon_pin_apply
 	system_repair_cron_write php_modules_apply ioncube_pin_apply language_fallback_apply panel_locale_apply
-	filemanager_refresh_apply mariadb_compat_apply host_cert_owner_apply sury_unattended_apply unattended_upgrades_apply
-	keep_conffiles_apply exim_forward_errors_apply ipv6_nonlocal_bind_apply sieve_mandatory_apply
-	exim_sieve_only_apply dovecot_quota_status_apply exim_quota_status_apply fail2ban_pyinotify_apply
-	exim_ratelimit_inbound_apply exim_sieve_forward_apply sieve_max_redirects_apply forward_bounces_cron_apply
-	ptr_check_cron_apply crowdsec_whitelist_apply sieve_reject_off_apply pgsql_hba_local_password
+	filemanager_refresh_apply ptr_check_cron_apply crowdsec_whitelist_apply sieve_reject_off_apply pgsql_hba_local_password
 	quota_dracut_apply templates_etc_apply login_defs_guard docker_companion_map_apply
 	exim_authresults_apply mysql_grants_escape_apply
 	nginx_early_data_off_apply exim_null_sender_domain_apply dovecot_mail_compress_apply
 	php_meta_off_apply backup_export_protect_apply opcache_isolation_apply web_isolation_apply fpm_per_customer_apply
-	apache_cgi_off_apply apache_nocgi_apply)
+	apache_cgi_off_apply apache_nocgi_apply exim_local_delivery_off_apply sieve_lda_conf_apply)
 
 upd_act_key_set() {
 	[ "$(upd_key_value "$1")" = "$2" ] && return 0

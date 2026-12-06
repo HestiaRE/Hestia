@@ -3,21 +3,20 @@
     Author:      HestiaRE (#260, ladder respread in #269)
 
     Dark variant with tonal icon coding: the former type colors (lightblue,
-    teal, blue, purple) become clearly separated green lightness steps
-    instead of the hard color cut, so object types in the list views stay
-    roughly distinguishable. Everything else is inherited from the dark
+    teal, blue, purple) become clearly separated lightness steps of the
+    accent instead of the hard color cut, so object types in the list views
+    stay roughly distinguishable. Everything else is inherited from the dark
     theme.
 */
 
 @import url("dark.css");
 
 :root {
-	/* tonal ladder, light → dark; constant hue, wide lightness spread so the
-	 * steps stay apart from dark.css greens (blue is the most-used class) */
-	--icon-color-lightblue: #bff0c9;
-	--icon-color-teal: #94e2a4;
-	--icon-color-blue: #67cd7d;
-	--icon-color-purple: #38a04f;
+	/* tonal ladder of the accent, light → dark; wide lightness spread so the steps stay apart */
+	--icon-color-lightblue: color-mix(in srgb, var(--brand-accent) 32%, #fff);
+	--icon-color-teal: color-mix(in srgb, var(--brand-accent) 55%, #fff);
+	--icon-color-blue: color-mix(in srgb, var(--brand-accent) 82%, #fff);
+	--icon-color-purple: color-mix(in srgb, var(--brand-accent) 85%, #000);
 
 	/* semantic colors stay: green/red/orange/dim as in dark, maroon → red */
 	--icon-color-maroon: #ff5252;

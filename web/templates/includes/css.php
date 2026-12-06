@@ -20,4 +20,13 @@ if ($selected_theme !== "light") {
 	}
 }
 
+// The themes carry green; another accent overrides it after the theme, in the dark or the light shades.
+$accent = basename($_SESSION["THEME_ACCENT"] ?? "");
+if ($accent !== "" && $accent !== "green") {
+	$accent_file = $accent . (str_starts_with((string) $selected_theme, "dark") ? "-dark" : "") . ".css";
+	if (file_exists($_SERVER["HESTIA"] . "/web/css/src/accents/" . $accent_file)) {
+		echo '<link rel="stylesheet" href="/css/src/accents/' . $accent_file . "?" . JS_LATEST_UPDATE . '">';
+	}
+}
+
 ?>

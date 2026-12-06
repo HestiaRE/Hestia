@@ -15,6 +15,12 @@
 redir /webmail /webmail/ 308
 handle_path /webmail/* {
 	root * /var/lib/roundcube/public_html
+	# Same entry rule as webmail-roundcube.conf; handle_path has stripped the prefix already.
+	@direct {
+		path_regexp \.php(/|$)
+		not path /index.php /index.php/*
+	}
+	respond @direct 404
 	php_fastcgi unix//run/hestia-webmail-roundcube.sock
 	file_server
 }

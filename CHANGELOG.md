@@ -13,7 +13,12 @@ the releases of the command audit, into another.
 
 ## Unreleased
 
-_Nothing yet._
+### Fixed
+
+- **Webmail runs PHP only through `index.php`** (#1532). A Roundcube plugin file or a Tachyon library, setup or
+  include file called directly ran in the webmail pool; every scanner hit left a PHP fatal error in the panel FPM log
+  and turned the smoke red. Any other `.php` now answers 404, on both webmail listeners and on the panel's
+  `/webmail` route, and Tachyon's `app/` is denied as its own `.htaccess` does under apache.
 
 ## v0.42 (2026-12-05)
 

@@ -70,6 +70,16 @@
       "action": { "type": "function_call", "function": "exim_local_delivery_off_apply" },
       "paths": ["/etc/exim4/exim4.conf.template"],
       "reversible": false
+    },
+    {
+      "id": "light-green-theme-off",
+      "description": "The light-green theme is gone: its only difference was a darker green, and the accent choice covers that. The global theme and every user theme on light-green move to light, and the file leaves the theme list",
+      "conditions": [
+        { "type": "path_exists", "path": "/usr/local/hestia/web/css/src/themes/light-green.css" }
+      ],
+      "action": { "type": "function_call", "function": "light_green_theme_off_apply" },
+      "paths": ["/etc/hestia/hestia.conf", "/etc/hestia/users", "/usr/local/hestia/web/css/src/themes/light-green.css"],
+      "reversible": false
     }
   ]
 }

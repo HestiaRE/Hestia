@@ -882,6 +882,20 @@ exim_local_delivery_off_apply() {
 	exim_template_patch 0.43/exim-local-delivery.patch
 }
 
+# The overlay never deletes, so without the rm light-green would stay in the theme list.
+light_green_theme_off_apply() {
+	local conf u
+	grep -qx "THEME='light-green'" "$HESTIA/conf/hestia.conf" && "$BIN/h-change-sys-config-value" THEME light
+	for conf in "$CONF_DIR"/users/*/user.conf; do
+		[ -e "$conf" ] || continue
+		grep -qx "THEME='light-green'" "$conf" || continue
+		u=${conf%/user.conf}
+		update_user_value "${u##*/}" '$THEME' light
+	done
+	rm -f "$HESTIA/web/css/src/themes/light-green.css"
+	return 0
+}
+
 # doveadm and delivery read a compressed mail raw without the plugin; only imap and pop3 loaded it.
 dovecot_mail_compress_apply() {
 	local f=/etc/dovecot/conf.d/10-mail.conf keep

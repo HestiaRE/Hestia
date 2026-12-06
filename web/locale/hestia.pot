@@ -652,7 +652,8 @@ msgstr ""
 #: web/edit/server/mariadb/index.php web/edit/server/mysql/index.php
 #: web/edit/server/nginx/index.php web/edit/server/php/index.php
 #: web/edit/server/postgresql/index.php web/edit/server/proftpd/index.php
-#: web/edit/server/ssh/index.php web/edit/user/index.php web/edit/web/index.php
+#: web/edit/server/ssh/index.php web/edit/server/whitelabel/index.php
+#: web/edit/user/index.php web/edit/web/index.php
 msgid "Changes have been saved."
 msgstr ""
 
@@ -692,6 +693,43 @@ msgstr ""
 
 #: web/edit/server/index.php
 msgid "Repository can not be empty"
+msgstr ""
+
+#: web/edit/server/whitelabel/index.php
+msgid "Beige"
+msgstr ""
+
+#: web/edit/server/whitelabel/index.php
+msgid "Blue"
+msgstr ""
+
+#: web/edit/server/whitelabel/index.php
+msgid "Green"
+msgstr ""
+
+#: web/edit/server/whitelabel/index.php
+msgid "Header Logo"
+msgstr ""
+
+#: web/edit/server/whitelabel/index.php
+msgid "Login Logo"
+msgstr ""
+
+#: web/edit/server/whitelabel/index.php
+msgid "Orange"
+msgstr ""
+
+#: web/edit/server/whitelabel/index.php
+#, php-format
+msgid "The upload failed (code %s)."
+msgstr ""
+
+#: web/edit/server/whitelabel/index.php
+msgid "Violet"
+msgstr ""
+
+#: web/edit/server/whitelabel/index.php
+msgid "Yellow"
 msgstr ""
 
 #: web/edit/user/index.php
@@ -2671,10 +2709,6 @@ msgstr ""
 msgid "Set as default language for all users"
 msgstr ""
 
-#: web/templates/pages/edit_server.php
-msgid "Set as selected theme for all users"
-msgstr ""
-
 #: web/templates/pages/edit_server.php web/templates/pages/list_backup.php
 #: web/templates/pages/list_backup_incremental.php
 msgid "Snapshots"
@@ -2698,10 +2732,6 @@ msgstr ""
 
 #: web/templates/pages/edit_server.php
 msgid "System Protection"
-msgstr ""
-
-#: web/templates/pages/edit_server.php web/templates/pages/edit_user.php
-msgid "Theme"
 msgstr ""
 
 #: web/templates/pages/edit_server.php
@@ -2894,6 +2924,10 @@ msgstr ""
 
 #: web/templates/pages/edit_user.php
 msgid "The account is missing; rebuilding the user restores it."
+msgstr ""
+
+#: web/templates/pages/edit_user.php web/templates/pages/edit_whitelabel.php
+msgid "Theme"
 msgstr ""
 
 #: web/templates/pages/edit_user.php
@@ -3137,7 +3171,19 @@ msgid "off"
 msgstr ""
 
 #: web/templates/pages/edit_whitelabel.php
+msgid "Accent Color"
+msgstr ""
+
+#: web/templates/pages/edit_whitelabel.php
+msgid "Appearance"
+msgstr ""
+
+#: web/templates/pages/edit_whitelabel.php
 msgid "Application Name"
+msgstr ""
+
+#: web/templates/pages/edit_whitelabel.php
+msgid "Back to the shipped logo"
 msgstr ""
 
 #: web/templates/pages/edit_whitelabel.php
@@ -3157,15 +3203,15 @@ msgid "Hide link to Documentation"
 msgstr ""
 
 #: web/templates/pages/edit_whitelabel.php
-msgid "Reset Logo"
-msgstr ""
-
-#: web/templates/pages/edit_whitelabel.php
 msgid "Sender Email Address"
 msgstr ""
 
 #: web/templates/pages/edit_whitelabel.php
 msgid "Sender Name"
+msgstr ""
+
+#: web/templates/pages/edit_whitelabel.php
+msgid "Set as selected theme for all users"
 msgstr ""
 
 #: web/templates/pages/edit_whitelabel.php
@@ -3177,16 +3223,11 @@ msgid "Title"
 msgstr ""
 
 #: web/templates/pages/edit_whitelabel.php
-msgid "Update logo"
-msgstr ""
-
-#: web/templates/pages/edit_whitelabel.php
-#, php-format
-msgid "Upload the files to %s"
-msgstr ""
-
-#: web/templates/pages/edit_whitelabel.php
 msgid "White Label Options"
+msgstr ""
+
+#: web/templates/pages/edit_whitelabel.php
+msgid "or"
 msgstr ""
 
 #: web/templates/pages/generate_ssl.php

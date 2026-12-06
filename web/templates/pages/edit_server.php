@@ -29,7 +29,6 @@
 		<?php
 			$server_x_data = [
 				"timezone" => $v_timezone ?? "",
-				"theme" => $_SESSION["THEME"],
 				"language" => $_SESSION["LANGUAGE"],
 				"hasSmtpRelay" => $v_smtp_relay == "true",
 				"remoteBackupEnabled" => !empty($v_backup_remote_adv),
@@ -82,30 +81,6 @@
 								</option>
 							<?php } ?>
 						</select>
-					</div>
-					<div class="u-mb10">
-						<label for="v_theme" class="form-label">
-							<?= tohtml(_("Theme")) ?>
-						</label>
-						<select x-model="theme" class="form-select" name="v_theme" id="v_theme">
-							<?php foreach ($theme as $key => $value) { ?>
-								<option value="<?= tohtml($value) ?>">
-									<?= tohtml($value) ?>
-								</option>
-							<?php } ?>
-						</select>
-					</div>
-					<div class="form-check u-mb20">
-						<input
-							class="form-check-input"
-							type="checkbox"
-							name="v_policy_user_change_theme"
-							id="v_policy_user_change_theme"
-							<?= tohtml($_SESSION["POLICY_USER_CHANGE_THEME"] == "no" ? "checked" : "") ?>
-						>
-						<label for="v_policy_user_change_theme">
-							<?= tohtml(_("Set as selected theme for all users")) ?>
-						</label>
 					</div>
 					<div class="u-mb10">
 						<label for="v_language" class="form-label"><?= tohtml(_("Default Language")) ?></label>

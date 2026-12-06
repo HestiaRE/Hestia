@@ -696,7 +696,8 @@ msgstr "Não tem acesso a esta cópia de segurança."
 #: web/edit/server/mariadb/index.php web/edit/server/mysql/index.php
 #: web/edit/server/nginx/index.php web/edit/server/php/index.php
 #: web/edit/server/postgresql/index.php web/edit/server/proftpd/index.php
-#: web/edit/server/ssh/index.php web/edit/user/index.php web/edit/web/index.php
+#: web/edit/server/ssh/index.php web/edit/server/whitelabel/index.php
+#: web/edit/user/index.php web/edit/web/index.php
 msgid "Changes have been saved."
 msgstr "As alterações foram guardadas."
 
@@ -737,6 +738,43 @@ msgstr "O Tempo limite de sessão inativa não pode ser inferior a 1 minuto."
 #: web/edit/server/index.php
 msgid "Repository can not be empty"
 msgstr "O repositório não pode estar vazio"
+
+#: web/edit/server/whitelabel/index.php
+msgid "Beige"
+msgstr ""
+
+#: web/edit/server/whitelabel/index.php
+msgid "Blue"
+msgstr ""
+
+#: web/edit/server/whitelabel/index.php
+msgid "Green"
+msgstr ""
+
+#: web/edit/server/whitelabel/index.php
+msgid "Header Logo"
+msgstr ""
+
+#: web/edit/server/whitelabel/index.php
+msgid "Login Logo"
+msgstr ""
+
+#: web/edit/server/whitelabel/index.php
+msgid "Orange"
+msgstr ""
+
+#: web/edit/server/whitelabel/index.php
+#, php-format
+msgid "The upload failed (code %s)."
+msgstr ""
+
+#: web/edit/server/whitelabel/index.php
+msgid "Violet"
+msgstr ""
+
+#: web/edit/server/whitelabel/index.php
+msgid "Yellow"
+msgstr ""
 
 #: web/edit/user/index.php
 msgid "A secondary user cannot change the contact address."
@@ -2739,10 +2777,6 @@ msgstr "Enviar log da atualização por e-mail"
 msgid "Set as default language for all users"
 msgstr "Definir como idioma padrão para todos os utilizadores"
 
-#: web/templates/pages/edit_server.php
-msgid "Set as selected theme for all users"
-msgstr "Definir tema selecionado para todos os utilizadores"
-
 #: web/templates/pages/edit_server.php web/templates/pages/list_backup.php
 #: web/templates/pages/list_backup_incremental.php
 msgid "Snapshots"
@@ -2767,10 +2801,6 @@ msgstr "Versão do PHP do sistema"
 #: web/templates/pages/edit_server.php
 msgid "System Protection"
 msgstr "Proteção de Sistema"
-
-#: web/templates/pages/edit_server.php web/templates/pages/edit_user.php
-msgid "Theme"
-msgstr "Aparência"
 
 #: web/templates/pages/edit_server.php
 msgid "Time Zone"
@@ -2963,6 +2993,10 @@ msgstr ""
 #: web/templates/pages/edit_user.php
 msgid "The account is missing; rebuilding the user restores it."
 msgstr ""
+
+#: web/templates/pages/edit_user.php web/templates/pages/edit_whitelabel.php
+msgid "Theme"
+msgstr "Aparência"
 
 #: web/templates/pages/edit_user.php
 msgid "This removes the companion account and deletes every container, image and volume of this customer. Turning Docker back on later creates an empty companion; nothing comes back. Their docker domains revert to normal vhosts."
@@ -3205,8 +3239,20 @@ msgid "off"
 msgstr "desligado"
 
 #: web/templates/pages/edit_whitelabel.php
+msgid "Accent Color"
+msgstr ""
+
+#: web/templates/pages/edit_whitelabel.php
+msgid "Appearance"
+msgstr ""
+
+#: web/templates/pages/edit_whitelabel.php
 msgid "Application Name"
 msgstr "Nome da Aplicação"
+
+#: web/templates/pages/edit_whitelabel.php
+msgid "Back to the shipped logo"
+msgstr ""
 
 #: web/templates/pages/edit_whitelabel.php
 msgid "Custom Logo"
@@ -3225,16 +3271,16 @@ msgid "Hide link to Documentation"
 msgstr "Ocultar o endereço para a documentação"
 
 #: web/templates/pages/edit_whitelabel.php
-msgid "Reset Logo"
-msgstr "Restabelecer Logótipo"
-
-#: web/templates/pages/edit_whitelabel.php
 msgid "Sender Email Address"
 msgstr "Endereço de E-mail do Remetente"
 
 #: web/templates/pages/edit_whitelabel.php
 msgid "Sender Name"
 msgstr "Nome do remetente"
+
+#: web/templates/pages/edit_whitelabel.php
+msgid "Set as selected theme for all users"
+msgstr "Definir tema selecionado para todos os utilizadores"
 
 #: web/templates/pages/edit_whitelabel.php
 msgid "Supported variables"
@@ -3245,17 +3291,12 @@ msgid "Title"
 msgstr "Título"
 
 #: web/templates/pages/edit_whitelabel.php
-msgid "Update logo"
-msgstr "Atualizar logotipo"
-
-#: web/templates/pages/edit_whitelabel.php
-#, php-format
-msgid "Upload the files to %s"
-msgstr "Enviar os arquivos para %s"
-
-#: web/templates/pages/edit_whitelabel.php
 msgid "White Label Options"
 msgstr "Opções de Mudança de Marca"
+
+#: web/templates/pages/edit_whitelabel.php
+msgid "or"
+msgstr ""
 
 #: web/templates/pages/generate_ssl.php
 msgid "City / Locality"

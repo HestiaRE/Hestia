@@ -62,3 +62,5 @@ c4b52be412eac1daada3c671efaa66ef066460b5
 de9ae53f5ba88c7f72595c0dad460bcfe8565f0e
 # [#1500] h-add-firewall-exclude comment names the /64 ban
 b0f16e242018a1ac7e3a90b6652ef636ecd012e0
+# [#1534] the crontab writer no longer names forward_bounces_cron_apply
+169eb277699a058de9693aa055cbd957916721d6

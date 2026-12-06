@@ -13,12 +13,25 @@ the releases of the command audit, into another.
 
 ## Unreleased
 
+### Added
+
+- **Branding on the white label page** (#1536). The two panel logos (login pages and browser tab, top bar) are
+  uploaded there as SVG or PNG and survive updates, since they live in `web/images/custom/`, which no update ships.
+  An accent color replaces the green of every theme: green, orange, violet, blue, yellow or beige
+  (`THEME_ACCENT`). The global theme and its all-users switch moved there from the server settings.
+
 ### Changed
 
 - **Updates start from v0.35** (#1534). A box below it is reinstalled. The manifests `0.31.json` to `0.35.json`,
   their patches and the 12 update functions only they named are gone with it; a box that already has the old files
   keeps them unread. The exim template drops `local_delivery`, which no router has used since delivery moved to LMTP
   and which only the 0.33 patch still needed (#1365).
+
+### Removed
+
+- **The light-green theme** (#1536), whose only change was a darker green. The update moves a box or user on it to
+  `light`. `h-update-white-label-logo` goes as well: it copied custom logos over the shipped ones, which the next
+  update put back.
 
 ### Fixed
 

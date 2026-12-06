@@ -33,6 +33,17 @@
       "action": { "type": "file_copy", "source": "share/panel-caddy/webmail-tachyon.conf", "target": "/etc/caddy/webmail-tachyon.conf" },
       "paths": ["/etc/caddy/webmail-tachyon.conf"],
       "reversible": true
+    },
+    {
+      "id": "exim-local-delivery",
+      "description": "The exim template loses the local_delivery transport, which no router has used since every mailbox mail goes to dovecot over LMTP, and the catch-all's file_transport line that still named it. Nothing delivers differently. Patched into a file the operator may have edited",
+      "conditions": [
+        { "type": "key_is", "name": "MAIL_SYSTEM", "value": "exim4" },
+        { "type": "file_patch_pending", "source": "share/updates/patches/0.43/exim-local-delivery.patch", "target": "/etc/exim4/exim4.conf.template" }
+      ],
+      "action": { "type": "function_call", "function": "exim_local_delivery_off_apply" },
+      "paths": ["/etc/exim4/exim4.conf.template"],
+      "reversible": false
     }
   ]
 }

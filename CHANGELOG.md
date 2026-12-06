@@ -17,7 +17,8 @@ the releases of the command audit, into another.
 
 - **Updates start from v0.35** (#1534). A box below it is reinstalled. The manifests `0.31.json` to `0.35.json`,
   their patches and the 12 update functions only they named are gone with it; a box that already has the old files
-  keeps them unread.
+  keeps them unread. The exim template drops `local_delivery`, which no router has used since delivery moved to LMTP
+  and which only the 0.33 patch still needed (#1365).
 
 ### Fixed
 

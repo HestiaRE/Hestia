@@ -877,6 +877,11 @@ exim_null_sender_domain_apply() {
 	exim_template_patch 0.39/exim-null-sender-domain.patch
 }
 
+# No router delivers through local_delivery since exim hands every mailbox mail to dovecot over LMTP.
+exim_local_delivery_off_apply() {
+	exim_template_patch 0.43/exim-local-delivery.patch
+}
+
 # doveadm and delivery read a compressed mail raw without the plugin; only imap and pop3 loaded it.
 dovecot_mail_compress_apply() {
 	local f=/etc/dovecot/conf.d/10-mail.conf keep

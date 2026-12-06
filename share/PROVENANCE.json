@@ -2286,51 +2286,6 @@
       "note": ""
     },
     {
-      "path": "updates/0.31.json",
-      "source_type": "eigenbau",
-      "upstream_path": null,
-      "upstream_ref": null,
-      "last_reconciled": "2026-11-07",
-      "divergence": null,
-      "note": "HestiaRE-native: the v0.31 update manifest. Upstream has no update path of this shape."
-    },
-    {
-      "path": "updates/0.32.json",
-      "source_type": "eigenbau",
-      "upstream_path": null,
-      "upstream_ref": null,
-      "last_reconciled": "2026-11-10",
-      "divergence": null,
-      "note": "HestiaRE-native: the v0.32 update manifest. Upstream has no update path of this shape."
-    },
-    {
-      "path": "updates/0.33.json",
-      "source_type": "eigenbau",
-      "upstream_path": null,
-      "upstream_ref": null,
-      "last_reconciled": "2026-11-14",
-      "divergence": null,
-      "note": "HestiaRE-native: the v0.33 update manifest. Upstream has no update path of this shape."
-    },
-    {
-      "path": "updates/0.34.json",
-      "source_type": "eigenbau",
-      "upstream_path": null,
-      "upstream_ref": null,
-      "last_reconciled": "2026-11-14",
-      "divergence": null,
-      "note": "HestiaRE-native: the v0.34 update manifest. Upstream has no update path of this shape."
-    },
-    {
-      "path": "updates/0.35.json",
-      "source_type": "eigenbau",
-      "upstream_path": null,
-      "upstream_ref": null,
-      "last_reconciled": "2026-11-17",
-      "divergence": null,
-      "note": "HestiaRE-native: the v0.35 update manifest. Upstream has no update path of this shape."
-    },
-    {
       "path": "updates/0.36.json",
       "source_type": "eigenbau",
       "upstream_path": null,
@@ -2383,51 +2338,6 @@
       "last_reconciled": "2026-09-13",
       "divergence": null,
       "note": ""
-    },
-    {
-      "path": "updates/patches/0.33/exim-forward-errors.patch",
-      "source_type": "eigenbau",
-      "upstream_path": null,
-      "upstream_ref": null,
-      "last_reconciled": "2026-11-14",
-      "divergence": null,
-      "note": "HestiaRE-native (#1336): patch an update applies to a box's exim template, which the operator may have edited."
-    },
-    {
-      "path": "updates/patches/0.35/exim-quota-status.patch",
-      "source_type": "eigenbau",
-      "upstream_path": null,
-      "upstream_ref": null,
-      "last_reconciled": "2026-11-17",
-      "divergence": null,
-      "note": "HestiaRE-native (#1337): patch an update applies to a box's exim template, which the operator may have edited."
-    },
-    {
-      "path": "updates/patches/0.35/exim-ratelimit-inbound.patch",
-      "source_type": "eigenbau",
-      "upstream_path": null,
-      "upstream_ref": null,
-      "last_reconciled": "2026-11-17",
-      "divergence": null,
-      "note": "HestiaRE-native (#1366): patch an update applies to a box's exim template, which the operator may have edited."
-    },
-    {
-      "path": "updates/patches/0.35/exim-sieve-forward.patch",
-      "source_type": "eigenbau",
-      "upstream_path": null,
-      "upstream_ref": null,
-      "last_reconciled": "2026-11-17",
-      "divergence": null,
-      "note": "HestiaRE-native (#1337): patch an update applies to a box's exim template, which the operator may have edited."
-    },
-    {
-      "path": "updates/patches/0.35/exim-sieve-only.patch",
-      "source_type": "eigenbau",
-      "upstream_path": null,
-      "upstream_ref": null,
-      "last_reconciled": "2026-11-17",
-      "divergence": null,
-      "note": "HestiaRE-native (#1337): patch an update applies to a box's exim template, which the operator may have edited."
     },
     {
       "path": "updates/patches/0.39/exim-authresults-rspamd.patch",

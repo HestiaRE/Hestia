@@ -835,8 +835,8 @@ off when no update policy was picked (`unattended_upgrades_preseed`, `include/he
 origins stay as shipped; the one external origin is Sury PHP (`60unattended-upgrades-hestia-php`, written by
 `add_sury_repo` with the repo). The nginx.org and MariaDB repos stay manual. `60hestia-keep-conffiles` passes
 `--force-confdef --force-confold` to every apt run, so an edited conffile stays and the package's version lands as
-`.dpkg-dist`, the answer N, instead of the package staying behind. An update brings all three to an existing box
-(`share/updates/0.32.json`).
+`.dpkg-dist`, the answer N, instead of the package staying behind. The v0.32 update brought all three to the boxes
+installed before.
 
 ## 23. Failed forwards: a bounce to the sender -> a bounce into devnull (#1336)
 
@@ -858,7 +858,7 @@ the customer sets in the webmail never sees the forward. A catch-all may point a
 webmail that owns it (`include/forward.sh`, the reader and writer in `include/forward.php`, the parser it shares with
 the vacation in `include/sieve-rules.php`). The redirect leaves from the mailbox, so a refusal comes back there;
 spam stays in `.Spam`, or is dropped for forward-only. exim keeps a forward only where Sieve cannot hold it:
-`:blackhole:`, a script the webmail does not manage, a template without the 0.35 patch. Never both, the target would
+`:blackhole:`, a script the webmail does not manage, a template from before v0.35. Never both, the target would
 get every mail twice. A catch-all goes to an account of its own domain only.
 
 **Follow-on.**

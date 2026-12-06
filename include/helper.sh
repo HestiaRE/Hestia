@@ -924,6 +924,25 @@ nginx_early_data_off_apply() {
 	return 0
 }
 
+# The Sieve variant of 15-lda.conf for this dovecot, then a restart: a copy alone leaves dovecot started before its
+# config, and the smoke reports that.
+sieve_lda_conf_apply() {
+	local f=/etc/dovecot/conf.d/15-lda.conf dir=2.3 keep
+	[ "$(printf '%s\n2.4' "$(dovecot --version 2> /dev/null | cut -d. -f1,2)" | sort -V | head -1)" = '2.4' ] && dir=2.4
+	keep=$(mktemp) && cp -p "$f" "$keep" || return 0
+	# Through > so the file keeps its inode, owner and mode.
+	cat "$HESTIA/share/dovecot/$dir/sieve/15-lda.conf" > "$f"
+	if doveconf -n > /dev/null 2>&1 && systemctl restart dovecot && systemctl is-active --quiet dovecot; then
+		rm -f "$keep"
+		return 0
+	fi
+	cat "$keep" > "$f"
+	rm -f "$keep"
+	systemctl restart dovecot
+	echo '[ ! ] dovecot did not take the new 15-lda.conf, the old one is back.'
+	return 0
+}
+
 # reject mails its refusal to the envelope sender, forged in most spam. A script that still uses it no longer compiles,
 # and its mail goes to the inbox instead, so nothing is lost.
 sieve_reject_off_apply() {

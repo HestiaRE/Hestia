@@ -13,6 +13,17 @@
       "reversible": true
     },
     {
+      "id": "webmail-roundcube-panel-route",
+      "description": "The Roundcube route on the panel port (:8083/webmail) runs PHP through index.php alone, as the Roundcube listener does: it serves the same docroot from the same pool. Takes effect when the update starts the panel again",
+      "conditions": [
+        { "type": "path_exists", "path": "/etc/caddy/apps/webmail.conf" },
+        { "type": "file_differs", "source": "share/panel-caddy/apps/webmail.tpl", "target": "/etc/caddy/apps/webmail.conf" }
+      ],
+      "action": { "type": "file_copy", "source": "share/panel-caddy/apps/webmail.tpl", "target": "/etc/caddy/apps/webmail.conf" },
+      "paths": ["/etc/caddy/apps/webmail.conf"],
+      "reversible": true
+    },
+    {
       "id": "webmail-tachyon-entry",
       "description": "The Tachyon listener runs PHP through index.php alone and denies tachyon/v/<version>/app as Tachyon's own .htaccess does: library files, setup.php and include.php no longer run when called directly. Takes effect when the update starts the panel again",
       "conditions": [

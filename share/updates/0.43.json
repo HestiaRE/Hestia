@@ -78,7 +78,7 @@
         { "type": "path_exists", "path": "/usr/local/hestia/web/css/src/themes/light-green.css" }
       ],
       "action": { "type": "function_call", "function": "light_green_theme_off_apply" },
-      "paths": ["/etc/hestia/hestia.conf", "/etc/hestia/users", "/usr/local/hestia/web/css/src/themes/light-green.css"],
+      "paths": ["/etc/hestia/conf/hestia.conf", "/etc/hestia/users", "/usr/local/hestia/web/css/src/themes/light-green.css"],
       "reversible": false
     },
     {

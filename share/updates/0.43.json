@@ -80,6 +80,36 @@
       "action": { "type": "function_call", "function": "light_green_theme_off_apply" },
       "paths": ["/etc/hestia/hestia.conf", "/etc/hestia/users", "/usr/local/hestia/web/css/src/themes/light-green.css"],
       "reversible": false
+    },
+    {
+      "id": "panel-logo-csp",
+      "description": "An uploaded panel logo may be an SVG. The panel Caddy sends a Content-Security-Policy for /images/custom/, so such a file opened directly runs no script in the panel's origin. Edited in place, since the site carries the panel port; Caddy restarts with the update",
+      "conditions": [
+        { "type": "file_lacks", "path": "/etc/caddy/hestia.conf", "value": "header /images/custom/" }
+      ],
+      "action": { "type": "function_call", "function": "panel_logo_csp_apply" },
+      "paths": ["/etc/caddy/hestia.conf"],
+      "reversible": false
+    },
+    {
+      "id": "white-label-logo-command-off",
+      "description": "h-update-white-label-logo goes: the panel takes an uploaded logo from web/images/custom/ directly, and that is where the command read from, so a logo placed for it keeps showing",
+      "conditions": [
+        { "type": "path_exists", "path": "/usr/local/hestia/bin/h-update-white-label-logo" }
+      ],
+      "action": { "type": "path_delete", "path": "/usr/local/hestia/bin/h-update-white-label-logo" },
+      "paths": ["/usr/local/hestia/bin/h-update-white-label-logo"],
+      "reversible": false
+    },
+    {
+      "id": "white-label-logo-defaults-off",
+      "description": "web/images/default/ goes with h-update-white-label-logo, the only reader of these copies of the shipped logos",
+      "conditions": [
+        { "type": "path_exists", "path": "/usr/local/hestia/web/images/default" }
+      ],
+      "action": { "type": "path_delete", "path": "/usr/local/hestia/web/images/default" },
+      "paths": ["/usr/local/hestia/web/images/default"],
+      "reversible": false
     }
   ]
 }

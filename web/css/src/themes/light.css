@@ -149,6 +149,11 @@
 	/* 12px instead of 30px: the wordmark grew 54px -> 72px (trailing R),
 	   so the logo block keeps its original overall width */
 	margin-right: 12px;
+
+	/* An uploaded logo keeps its proportions inside the fixed box. */
+	& img {
+		object-fit: contain;
+	}
 }
 
 .top-bar-usage {
@@ -2264,6 +2269,10 @@
 	padding: 30px;
 	margin-bottom: 15%;
 
+	& > a > img {
+		object-fit: contain;
+	}
+
 	& .form-label {
 		color: var(--color-text-heading);
 	}
@@ -2293,6 +2302,18 @@
 			flex-grow: 1;
 		}
 	}
+}
+
+/* The header logo is drawn for the top bar, so its preview stands on the top bar's background. */
+.whitelabel-logo-preview {
+	object-fit: contain;
+	padding: 6px;
+	box-sizing: content-box;
+	border-radius: var(--border-radius-base);
+}
+
+.whitelabel-logo-preview-header {
+	background: var(--top-bar-background);
 }
 
 .login-title {

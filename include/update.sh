@@ -505,7 +505,8 @@ UPDATE_CALLABLE=(proc_hardening_apply customer_php_limit_apply panel_session_cle
 	exim_authresults_apply mysql_grants_escape_apply
 	nginx_early_data_off_apply exim_null_sender_domain_apply dovecot_mail_compress_apply
 	php_meta_off_apply backup_export_protect_apply opcache_isolation_apply web_isolation_apply fpm_per_customer_apply
-	apache_cgi_off_apply apache_nocgi_apply exim_local_delivery_off_apply sieve_lda_conf_apply light_green_theme_off_apply)
+	apache_cgi_off_apply apache_nocgi_apply exim_local_delivery_off_apply sieve_lda_conf_apply light_green_theme_off_apply
+	panel_logo_csp_apply)
 
 upd_act_key_set() {
 	[ "$(upd_key_value "$1")" = "$2" ] && return 0

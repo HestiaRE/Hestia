@@ -882,6 +882,14 @@ exim_local_delivery_off_apply() {
 	exim_template_patch 0.43/exim-local-delivery.patch
 }
 
+# Same line as share/panel-caddy/hestia.conf, after the header block.
+panel_logo_csp_apply() {
+	local l='    header /images/custom/* Content-Security-Policy "default-src '"'none'; style-src 'unsafe-inline'; sandbox"'"'
+	panel_caddy_site_edit "/^        -Server\$/{n;s|^    }\$|&\n\n    # An uploaded logo may be an SVG; opened directly, it runs no script in the panel origin.\n$l|}" \
+		'header /images/custom/\*' || echo '[ ! ] /etc/caddy/hestia.conf did not take the logo CSP line, the old one is back.'
+	return 0
+}
+
 # The overlay never deletes, so without the rm light-green would stay in the theme list.
 light_green_theme_off_apply() {
 	local conf u

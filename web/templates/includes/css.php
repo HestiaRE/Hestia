@@ -1,5 +1,10 @@
+<?php $tab_icon = brand_logo("logo"); ?>
+<?php if (str_starts_with($tab_icon, "/images/custom/")): ?>
+<link rel="icon" href="<?= tohtml($tab_icon) ?>" type="<?= str_contains($tab_icon, ".png?") ? "image/png" : "image/svg+xml" ?>">
+<?php else: ?>
 <link rel="alternate icon" href="/images/favicon.png" type="image/png">
 <link rel="icon" href="/images/logo.svg" type="image/svg+xml">
+<?php endif; ?>
 <link rel="stylesheet" href="/css/src/themes/light.css?<?= JS_LATEST_UPDATE ?>">
 
 <?php

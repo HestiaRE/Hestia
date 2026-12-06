@@ -417,6 +417,21 @@ function render_page($user, $TAB, $page)
 	include $__template_dir . "footer.php";
 }
 
+// The uploaded logo for a slot (logo, logo-header) if there is one, else the shipped one; h-change-sys-logo writes
+// images/custom/ and keeps one extension per slot.
+function brand_logo(string $slot): string
+{
+	foreach (["svg", "png"] as $ext) {
+		$file = "/images/custom/" . $slot . "." . $ext;
+		$path = $_SERVER["HESTIA"] . "/web" . $file;
+		if (is_file($path)) {
+			// The mtime makes a browser fetch a newly uploaded logo instead of its cached one.
+			return $file . "?" . filemtime($path);
+		}
+	}
+	return "/images/" . $slot . ".svg";
+}
+
 // Match $_SESSION['token'] against $_GET['token'] or $_POST['token']
 // Usage: verify_csrf($_POST) or verify_csrf($_GET); Use verify_csrf($_POST,true) to return on failure instead of redirect
 function verify_csrf($method, $return = false)

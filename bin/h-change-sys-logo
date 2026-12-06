@@ -1,0 +1,62 @@
+#!/bin/bash
+# info: change a panel logo
+# options: SLOT [FILE]
+#
+# example: h-change-sys-logo login /root/logo.svg
+#
+# SLOT login is the logo on the login pages and the browser tab icon, header the one in the top bar. FILE is an
+# SVG or PNG; without it the shipped logo is back. Uploads live in web/images/custom/, which no update ships.
+
+slot=$1
+file=$2
+
+# shellcheck source=/etc/hestia/hestia.env
+source /etc/hestia/hestia.env
+# shellcheck source=/usr/local/hestia/include/main.sh
+source "$HESTIA/include/main.sh"
+source_conf "$HESTIA/conf/hestia.conf"
+
+check_args '1' "$#" 'SLOT [FILE]'
+
+case "$slot" in
+	login) name=logo ;;
+	header) name=logo-header ;;
+	*) check_result "$E_INVALID" "SLOT is login or header, not '$slot'" ;;
+esac
+
+dir="$HESTIA/web/images/custom"
+
+if [ -z "$file" ]; then
+	rm -f "$dir/$name.svg" "$dir/$name.png"
+	$BIN/h-log-action "system" "Info" "System" "Panel logo reset (Slot: $slot)."
+	exit
+fi
+
+# Root copies the file into the web root, so only a plain file whose content is a logo.
+if [ -L "$file" ] || [ ! -f "$file" ]; then
+	check_result "$E_NOTEXIST" "$file is not a regular file"
+fi
+if [ "$(stat -c %s "$file")" -gt 1048576 ]; then
+	check_result "$E_LIMIT" "a logo is at most 1 MiB"
+fi
+if [ "$(head -c 8 "$file" | od -An -tx1 | tr -d ' \n')" = '89504e470d0a1a0a' ]; then
+	ext=png
+elif head -c 4096 "$file" | grep -qi '<svg'; then
+	ext=svg
+else
+	check_result "$E_INVALID" "$file is neither SVG nor PNG"
+fi
+
+mkdir -p "$dir" && chmod 755 "$dir" || check_result "$E_UPDATE" "cannot create $dir"
+tmp=$(mktemp "$dir/.$name.XXXXXX") || check_result "$E_UPDATE" "cannot write to $dir"
+if ! cp "$file" "$tmp" || ! chmod 644 "$tmp" || ! mv -f "$tmp" "$dir/$name.$ext"; then
+	rm -f "$tmp"
+	check_result "$E_UPDATE" "the logo was not written"
+fi
+# One file per slot: brand_logo() takes the svg first and would hide a newer png.
+[ "$ext" = svg ] && other=png || other=svg
+rm -f "$dir/$name.$other"
+
+$BIN/h-log-action "system" "Info" "System" "Panel logo changed (Slot: $slot)."
+
+exit

@@ -1668,51 +1668,6 @@
       "note": ""
     },
     {
-      "path": "images/default/favicon.ico",
-      "source_type": "eigenbau",
-      "upstream_path": null,
-      "upstream_ref": null,
-      "last_reconciled": "2026-08-12",
-      "divergence": null,
-      "note": ""
-    },
-    {
-      "path": "images/default/favicon.png",
-      "source_type": "eigenbau",
-      "upstream_path": null,
-      "upstream_ref": null,
-      "last_reconciled": "2026-08-12",
-      "divergence": null,
-      "note": ""
-    },
-    {
-      "path": "images/default/logo-header.svg",
-      "source_type": "eigenbau",
-      "upstream_path": null,
-      "upstream_ref": null,
-      "last_reconciled": "2026-08-12",
-      "divergence": null,
-      "note": ""
-    },
-    {
-      "path": "images/default/logo.png",
-      "source_type": "eigenbau",
-      "upstream_path": null,
-      "upstream_ref": null,
-      "last_reconciled": "2026-08-12",
-      "divergence": null,
-      "note": ""
-    },
-    {
-      "path": "images/default/logo.svg",
-      "source_type": "eigenbau",
-      "upstream_path": null,
-      "upstream_ref": null,
-      "last_reconciled": "2026-08-12",
-      "divergence": null,
-      "note": ""
-    },
-    {
       "path": "images/favicon.png",
       "source_type": "derived",
       "upstream_path": "web/images/favicon.png",

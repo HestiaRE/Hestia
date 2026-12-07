@@ -882,6 +882,35 @@ exim_local_delivery_off_apply() {
 	exim_template_patch 0.43/exim-local-delivery.patch
 }
 
+# Same line as share/panel-caddy/hestia.conf, after the header block.
+panel_logo_csp_apply() {
+	local l='    header /images/custom/* Content-Security-Policy "default-src '"'none'; style-src 'unsafe-inline'; sandbox"'"'
+	panel_caddy_site_edit "/^        -Server\$/{n;s|^    }\$|&\n\n    # An uploaded logo may be an SVG; opened directly, it runs no script in the panel origin.\n$l|}" \
+		'header /images/custom/\*' || echo '[ ! ] /etc/caddy/hestia.conf did not take the logo CSP line, the old one is back.'
+	return 0
+}
+
+# The overlay never deletes, so without the rm light-green would stay in the theme list. The file is also the entry's
+# condition: it goes only once every switch took, so a failed one leaves the entry open for the next run.
+light_green_theme_off_apply() {
+	local conf u failed=0
+	if grep -qx "THEME='light-green'" "$HESTIA/conf/hestia.conf"; then
+		"$BIN/h-change-sys-config-value" THEME light > /dev/null 2>&1 || failed=1
+	fi
+	for conf in "$CONF_DIR"/users/*/user.conf; do
+		[ -e "$conf" ] || continue
+		grep -qx "THEME='light-green'" "$conf" || continue
+		u=${conf%/user.conf}
+		update_user_value "${u##*/}" '$THEME' light || failed=1
+	done
+	if [ "$failed" -eq 0 ]; then
+		rm -f "$HESTIA/web/css/src/themes/light-green.css"
+	else
+		echo '[ ! ] a theme stayed on light-green; light-green.css stays, and the next update tries again.'
+	fi
+	return 0
+}
+
 # doveadm and delivery read a compressed mail raw without the plugin; only imap and pop3 loaded it.
 dovecot_mail_compress_apply() {
 	local f=/etc/dovecot/conf.d/10-mail.conf keep

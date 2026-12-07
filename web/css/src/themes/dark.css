@@ -6,13 +6,13 @@
 
 :root {
 	/* Brand palette: brighter greens for dark surfaces (#259) */
-	--brand-green: #4dbb63;
-	--brand-green-dark: #37a04e;
+	--brand-accent: #4dbb63;
+	--brand-accent-dark: #37a04e;
 
 	/* Colors */
 	--color-text: #cdcdcd;
-	--color-text-link: var(--brand-green);
-	--color-text-link-hover: var(--brand-green-light);
+	--color-text-link: var(--brand-accent);
+	--color-text-link-hover: var(--brand-accent-light);
 	--color-text-heading: #e8e8e8;
 	--color-background: #282828;
 
@@ -24,12 +24,12 @@
 	--icon-color-purple: #a0a5ab;
 	--icon-color-maroon: #ff5252;
 	--icon-color-green: #37cf39;
-	--icon-color-blue: var(--brand-green);
+	--icon-color-blue: var(--brand-accent);
 
 	/* Top Bar */
 	--top-bar-background: #454545;
 	--top-bar-box-shadow: 0 8px 15px rgb(0 0 0 / 25%);
-	--top-bar-border-bottom: 1px solid #505050;
+	--top-bar-border-bottom: 1px solid var(--brand-accent);
 }
 
 /* Top bar
@@ -161,7 +161,7 @@
 
 	&.active {
 		& .main-menu-item-label {
-			color: var(--brand-green);
+			color: var(--brand-accent);
 
 			& .fas {
 				color: #d7d7d7;
@@ -177,7 +177,7 @@
 		}
 
 		&.active {
-			border-bottom-color: var(--brand-green);
+			border-bottom-color: var(--brand-accent);
 		}
 	}
 }
@@ -217,11 +217,11 @@
 
 		&:hover {
 			background-color: #212121;
-			border-right-color: var(--brand-green);
+			border-right-color: var(--brand-accent);
 		}
 
 		&:focus {
-			border-right-color: var(--brand-green);
+			border-right-color: var(--brand-accent);
 		}
 	}
 }
@@ -299,12 +299,12 @@
 	color: #cacaca;
 
 	&:hover {
-		color: var(--brand-green);
+		color: var(--brand-accent);
 		background-color: #454545;
 	}
 
 	&:active {
-		color: var(--brand-green-dark);
+		color: var(--brand-accent-dark);
 		text-shadow: 0 -1px rgb(255 255 255 / 20%);
 		box-shadow: inset 1px 1px 0 rgb(0 0 0 / 20%);
 	}
@@ -314,11 +314,11 @@
 	color: #dadada;
 
 	&.selected {
-		color: var(--brand-green-light);
+		color: var(--brand-accent-light);
 	}
 
 	&:hover {
-		color: var(--brand-green-light);
+		color: var(--brand-accent-light);
 	}
 }
 
@@ -521,15 +521,15 @@
 	box-shadow: 0 1px 4px rgb(0 0 0 / 35%);
 
 	&:hover {
-		border-color: var(--brand-green);
+		border-color: var(--brand-accent);
 		background-color: #494949;
 	}
 
 	&:focus {
 		background-color: #222;
-		border-color: var(--brand-green);
+		border-color: var(--brand-accent);
 		color: #fff;
-		box-shadow: 0 1px 6px rgb(18 58 28 / 75%);
+		box-shadow: 0 1px 6px color-mix(in srgb, color-mix(in srgb, var(--brand-accent) 30%, #000) 75%, transparent);
 	}
 
 	&.list-editor:focus {
@@ -546,15 +546,15 @@
 	box-shadow: 0 1px 4px rgb(0 0 0 / 35%);
 
 	&:hover {
-		border-color: var(--brand-green);
+		border-color: var(--brand-accent);
 		background-color: #494949;
 	}
 
 	&:focus {
 		background-color: #222;
-		border-color: var(--brand-green);
+		border-color: var(--brand-accent);
 		color: #fff;
-		box-shadow: 0 1px 6px rgb(18 58 28 / 75%);
+		box-shadow: 0 1px 6px color-mix(in srgb, color-mix(in srgb, var(--brand-accent) 30%, #000) 75%, transparent);
 	}
 }
 
@@ -571,7 +571,7 @@
 }
 
 .form-link {
-	color: var(--brand-green);
+	color: var(--brand-accent);
 }
 
 .form-link-danger {
@@ -618,7 +618,7 @@
 	&:hover {
 		color: #fff;
 		text-shadow: 1px 1px rgb(0 0 0 / 25%);
-		border-color: var(--brand-green);
+		border-color: var(--brand-accent);
 		background:
 			linear-gradient(
 				0deg,
@@ -636,7 +636,7 @@
 	&:active {
 		color: #d4d4d4;
 		text-shadow: 0 -1px 1px rgb(0 0 0 / 55%);
-		border-color: var(--brand-green-dark);
+		border-color: var(--brand-accent-dark);
 		background: linear-gradient(
 			0deg,
 			rgb(69 69 69 / 100%) 0%,
@@ -729,7 +729,7 @@
 	font-weight: 400;
 
 	&:hover {
-		color: var(--brand-green-light);
+		color: var(--brand-accent-light);
 	}
 }
 
@@ -779,7 +779,7 @@
 }
 
 .modal-title {
-	color: var(--brand-green-light);
+	color: var(--brand-accent-light);
 }
 
 .modal-message {
@@ -817,7 +817,7 @@
 
 	&:hover,
 	&[aria-selected="true"] {
-		color: var(--brand-green-light);
+		color: var(--brand-accent-light);
 	}
 }
 
@@ -841,7 +841,7 @@
 		color: #fff;
 
 		&:hover {
-			color: #d7f3dc;
+			color: color-mix(in srgb, var(--brand-accent) 21%, #fff);
 		}
 	}
 }

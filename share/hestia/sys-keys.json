@@ -402,6 +402,11 @@
    "class": "betreiber",
    "default": "dark"
   },
+  "THEME_ACCENT": {
+   "class": "betreiber",
+   "default": "green",
+   "values": ["green", "orange", "violet", "blue", "yellow", "beige"]
+  },
   "TITLE": {
    "class": "betreiber",
    "default": "{{page}} - {{hostname}} - {{appname}}"

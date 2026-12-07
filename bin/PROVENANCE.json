@@ -1911,6 +1911,15 @@
       "note": ""
     },
     {
+      "path": "h-change-sys-logo",
+      "source_type": "eigenbau",
+      "upstream_path": null,
+      "upstream_ref": null,
+      "last_reconciled": "2026-12-06",
+      "divergence": null,
+      "note": ""
+    },
+    {
       "path": "h-change-sys-panel-php",
       "source_type": "eigenbau",
       "upstream_path": null,
@@ -7703,22 +7712,6 @@
         "added": 8,
         "removed": 33,
         "pct": 30,
-        "measured_at": "2026-11-06"
-      },
-      "note": ""
-    },
-    {
-      "path": "h-update-white-label-logo",
-      "source_type": "derived",
-      "upstream_path": "bin/v-update-white-label-logo",
-      "upstream_ref": "b78dc4b7d",
-      "last_reconciled": "2026-11-06",
-      "divergence": {
-        "upstream_lines": 67,
-        "our_lines": 42,
-        "added": 27,
-        "removed": 52,
-        "pct": 72,
         "measured_at": "2026-11-06"
       },
       "note": ""

@@ -890,14 +890,26 @@ panel_logo_csp_apply() {
 	return 0
 }
 
-# The overlay never deletes, so without the rm light-green would stay in the theme list.
+# The overlay never deletes, so without the rm light-green would stay in the theme list. The file is also the entry's
+# condition: it goes only once every switch took, so a failed one leaves the entry open for the next run.
 light_green_theme_off_apply() {
-	local conf u
-	grep -qx "THEME='light-green'" "$HESTIA/conf/hestia.conf" && "$BIN/h-change-sys-config-value" THEME light
+	local conf u failed=0
+	if grep -qx "THEME='light-green'" "$HESTIA/conf/hestia.conf"; then
+		"$BIN/h-change-sys-config-value" THEME light > /dev/null 2>&1 || failed=1
+	fi
 	for conf in "$CONF_DIR"/users/*/user.conf; do
 		[ -e "$conf" ] || continue
 		grep -qx "THEME='light-green'" "$conf" || continue
 		u=${conf%/user.conf}
+		update_user_value "${u##*/}" '$THEME' light || failed=1
+	done
+	if [ "$failed" -eq 0 ]; then
+		rm -f "$HESTIA/web/css/src/themes/light-green.css"
+	else
+		echo '[ ! ] a theme stayed on light-green; light-green.css stays, and the next update tries again.'
+	fi
+	return 0
+}
 		update_user_value "${u##*/}" '$THEME' light
 	done
 	rm -f "$HESTIA/web/css/src/themes/light-green.css"

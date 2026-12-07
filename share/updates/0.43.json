@@ -92,6 +92,29 @@
       "reversible": false
     },
     {
+      "id": "pma-accent",
+      "description": "phpMyAdmin's navigation takes the panel accent, so a customer with several boxes sees which one they are in. phpMyAdmin reads its custom header from its own directory, where Debian ships no link to the /etc file it does ship; h-update-sys-pma-accent writes the style and the link, and every later accent change calls it again",
+      "conditions": [
+        {
+          "type": "path_exists",
+          "path": "/usr/share/phpmyadmin/index.php"
+        },
+        {
+          "type": "path_absent",
+          "path": "/usr/share/phpmyadmin/config.header.inc.php"
+        }
+      ],
+      "action": {
+        "type": "function_call",
+        "function": "pma_accent_apply"
+      },
+      "paths": [
+        "/etc/phpmyadmin/config.header.inc.php",
+        "/usr/share/phpmyadmin/config.header.inc.php"
+      ],
+      "reversible": false
+    },
+    {
       "id": "white-label-logo-command-off",
       "description": "h-update-white-label-logo goes: the panel takes an uploaded logo from web/images/custom/ directly, and that is where the command read from, so a logo placed for it keeps showing",
       "conditions": [

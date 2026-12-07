@@ -1,0 +1,65 @@
+#!/bin/bash
+# info: tint the phpMyAdmin navigation in the panel accent
+# options: NONE
+# labels: internal
+# caller: h-change-sys-config-value, h-add-sys-phpmyadmin, update (pma_accent_apply)
+#
+# One phpMyAdmin per box, so its navigation tells the boxes apart. It renders config.header.inc.php from its own
+# directory; Debian ships the file under /etc but not the link to it.
+
+# shellcheck source=/etc/hestia/hestia.env
+source /etc/hestia/hestia.env
+# shellcheck source=/usr/local/hestia/include/main.sh
+source "$HESTIA/include/main.sh"
+source_conf "$HESTIA/conf/hestia.conf"
+
+pma=/usr/share/phpmyadmin
+header=/etc/phpmyadmin/config.header.inc.php
+link=$pma/config.header.inc.php
+
+[ -f "$pma/index.php" ] || exit 0
+
+# A header file of the operator's own stays theirs.
+if [ -e "$link" ] || [ -L "$link" ]; then
+	[ "$(readlink "$link")" = "$header" ] || check_result "$E_EXISTS" "$link is not HestiaRE's link, left as it is"
+fi
+
+accent=${THEME_ACCENT:-green}
+case "$accent" in
+	*[!a-z]*) check_result "$E_INVALID" "THEME_ACCENT '$accent' is no accent name" ;;
+esac
+# The light shade, as the panel's light theme draws it: phpMyAdmin is light.
+if [ "$accent" = green ]; then
+	css=$HESTIA/web/css/src/themes/light.css
+else
+	css=$HESTIA/web/css/src/accents/$accent.css
+fi
+color=$(sed -n 's/^[[:space:]]*--brand-accent:[[:space:]]*\(#[0-9a-fA-F]\{6\}\);.*/\1/p' "$css" 2> /dev/null | head -n 1)
+[ -n "$color" ] || check_result "$E_NOTEXIST" "no --brand-accent for '$accent' in $css"
+
+mkdir -p "${header%/*}" || check_result "$E_UPDATE" "cannot create ${header%/*}"
+tmp=$(mktemp "$header.XXXXXX") || check_result "$E_UPDATE" "cannot write next to $header"
+# The gradient is pmahomme's own, mixed with the accent; the resizer is the bar between navigation and content.
+cat > "$tmp" << EOF
+<?php
+/**
+ * Debian local configuration file
+ *
+ * In this file you may add PHP or HTML statements that will be used to define
+ * the header for phpMyAdmin pages.
+ *
+ * Written by HestiaRE from THEME_ACCENT (h-update-sys-pma-accent); a change here is overwritten.
+ */
+?>
+<style>
+#pma_navigation { background: linear-gradient(to right, color-mix(in srgb, $color 10%, #f3f3f3), color-mix(in srgb, $color 22%, #dadcde)); }
+#pma_navigation_resizer { background: $color; }
+</style>
+EOF
+if ! chmod 644 "$tmp" || ! mv -f "$tmp" "$header"; then
+	rm -f "$tmp"
+	check_result "$E_UPDATE" "$header was not written"
+fi
+ln -sfn "$header" "$link" || check_result "$E_UPDATE" "cannot link $link"
+
+exit

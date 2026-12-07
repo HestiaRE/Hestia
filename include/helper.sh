@@ -890,6 +890,12 @@ panel_logo_csp_apply() {
 	return 0
 }
 
+# The link is the entry's condition; a box whose accent file is missing keeps the entry open.
+pma_accent_apply() {
+	"$BIN/h-update-sys-pma-accent" || echo '[ ! ] phpMyAdmin navigation not tinted'
+	return 0
+}
+
 # The overlay never deletes, so without the rm light-green would stay in the theme list. The file is also the entry's
 # condition: it goes only once every switch took, so a failed one leaves the entry open for the next run.
 light_green_theme_off_apply() {

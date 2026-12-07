@@ -44,7 +44,8 @@ if [ "$(head -c 8 "$file" | od -An -tx1 | tr -d ' \n')" = '89504e470d0a1a0a' ]; 
 elif head -c 4096 "$file" | grep -qi '<svg'; then
 	ext=svg
 else
-	check_result "$E_INVALID" "$file is neither SVG nor PNG"
+	# No path in the message: from the panel it is a PHP temp name nobody recognises.
+	check_result "$E_INVALID" "the logo is neither SVG nor PNG"
 fi
 
 mkdir -p "$dir" && chmod 755 "$dir" || check_result "$E_UPDATE" "cannot create $dir"

@@ -31,6 +31,10 @@ if [ -f "$PMA_CONFIG/conf.d/hestia-sso.inc.php" ] || [ -n "$PHPMYADMIN_KEY" ]; t
 fi
 
 # No autoremove: it takes every orphan on the box, not only phpMyAdmin's. php-tcpdf is installed by name.
+# The purge leaves a link it does not own, and dpkg then keeps the directory for it.
+if [ "$(readlink /usr/share/phpmyadmin/config.header.inc.php)" = /etc/phpmyadmin/config.header.inc.php ]; then
+	rm -f /usr/share/phpmyadmin/config.header.inc.php
+fi
 DEBIAN_FRONTEND=noninteractive apt-get -y purge phpmyadmin php-tcpdf
 
 db_client="mysql"

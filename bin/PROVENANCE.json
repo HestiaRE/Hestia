@@ -7315,6 +7315,15 @@
       "note": ""
     },
     {
+      "path": "h-update-sys-pma-accent",
+      "source_type": "eigenbau",
+      "upstream_path": null,
+      "upstream_ref": null,
+      "last_reconciled": "2026-12-07",
+      "divergence": null,
+      "note": ""
+    },
+    {
       "path": "h-update-sys-queue",
       "source_type": "derived",
       "upstream_path": "bin/v-update-sys-queue",

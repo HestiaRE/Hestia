@@ -20,6 +20,10 @@ the releases of the command audit, into another.
   An accent color replaces the green of every theme: green, orange, violet, blue, yellow or beige
   (`THEME_ACCENT`); on light and dark it also draws the line under the top bar, green included. The global theme and
   its all-users switch moved there from the server settings.
+- **phpMyAdmin shows the accent** (#1538): a light tint on the navigation and the bar beside it in full color, so
+  with several boxes the phpMyAdmin tells which one it is. It lives in the header file Debian ships under
+  `/etc/phpmyadmin/` and never linked into phpMyAdmin's directory; HestiaRE adds the link. A header file of one's
+  own at that place is left alone.
 
 ### Changed
 

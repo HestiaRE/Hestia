@@ -910,11 +910,6 @@ light_green_theme_off_apply() {
 	fi
 	return 0
 }
-		update_user_value "${u##*/}" '$THEME' light
-	done
-	rm -f "$HESTIA/web/css/src/themes/light-green.css"
-	return 0
-}
 
 # doveadm and delivery read a compressed mail raw without the plugin; only imap and pop3 loaded it.
 dovecot_mail_compress_apply() {

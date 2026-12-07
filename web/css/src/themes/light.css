@@ -61,7 +61,7 @@
 		),
 		var(--brand-anthracite);
 	--top-bar-box-shadow: 0 4px 10px rgb(100 100 100 / 40%);
-	--top-bar-border-bottom: 1px solid #fff;
+	--top-bar-border-bottom: 1px solid var(--brand-accent);
 }
 
 /* App

@@ -18,6 +18,9 @@
 	--icon-color-blue: color-mix(in srgb, var(--brand-accent) 82%, #fff);
 	--icon-color-purple: color-mix(in srgb, var(--brand-accent) 85%, #000);
 
+	/* the accent line under the top bar is dark's alone */
+	--top-bar-border-bottom: 1px solid #505050;
+
 	/* semantic colors stay: green/red/orange/dim as in dark, maroon → red */
 	--icon-color-maroon: #ff5252;
 }

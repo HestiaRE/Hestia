@@ -12,6 +12,7 @@
 	/* Top Bar */
 	--top-bar-background: var(--brand-anthracite);
 	--top-bar-box-shadow: none;
+	--top-bar-border-bottom: 1px solid #fff;
 }
 
 /* Top bar

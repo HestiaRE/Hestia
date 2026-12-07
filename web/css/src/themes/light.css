@@ -150,8 +150,8 @@
 	   so the logo block keeps its original overall width */
 	margin-right: 12px;
 
-	/* An uploaded logo keeps its proportions inside the fixed box. */
-	& img {
+	/* An uploaded logo keeps its proportions inside the fixed box; the shipped SVG fits it already. */
+	& img[src^="/images/custom/"] {
 		object-fit: contain;
 	}
 }
@@ -2269,7 +2269,7 @@
 	padding: 30px;
 	margin-bottom: 15%;
 
-	& > a > img {
+	& > a > img[src^="/images/custom/"] {
 		object-fit: contain;
 	}
 

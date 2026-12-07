@@ -18,10 +18,14 @@ the releases of the command audit, into another.
 - **Branding on the white label page** (#1536). The two panel logos (login pages and browser tab, top bar) are
   uploaded there as SVG or PNG and survive updates, since they live in `web/images/custom/`, which no update ships.
   An accent color replaces the green of every theme: green, orange, violet, blue, yellow or beige
-  (`THEME_ACCENT`). The global theme and its all-users switch moved there from the server settings.
+  (`THEME_ACCENT`); on light and dark it also draws the line under the top bar, green included. The global theme and
+  its all-users switch moved there from the server settings.
 
 ### Changed
 
+- **The panel's brand tokens are `--brand-accent*`** (#1536), formerly `--brand-green*`. A custom theme under
+  `web/css/src/themes/custom/` that set `--brand-green` has to rename it, and one meant to be dark has to be named
+  `dark-…` to get the dark accent shades.
 - **Updates start from v0.35** (#1534). A box below it is reinstalled. The manifests `0.31.json` to `0.35.json`,
   their patches and the 12 update functions only they named are gone with it; a box that already has the old files
   keeps them unread. The exim template drops `local_delivery`, which no router has used since delivery moved to LMTP
@@ -31,7 +35,8 @@ the releases of the command audit, into another.
 
 - **The light-green theme** (#1536), whose only change was a darker green. The update moves a box or user on it to
   `light`. `h-update-white-label-logo` goes as well: it copied custom logos over the shipped ones, which the next
-  update put back.
+  update put back. Of the files it read from `web/images/custom/`, `logo.svg` and `logo-header.svg` keep working;
+  `logo.png`, `favicon.png` and `favicon.ico` no longer do, the browser tab takes the login logo.
 
 ### Fixed
 

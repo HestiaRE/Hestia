@@ -3875,6 +3875,10 @@ msgid "Lower case letters, digits, - and _, up to 32 characters."
 msgstr "Kleinbuchstaben, Ziffern, - und _, bis zu 32 Zeichen."
 
 #: web/templates/pages/list_dns_providers.php
+msgid "NameSilo: a key from the API Manager of the account. NameSilo's name servers answer a change only after a few minutes, and a TTL below one hour is raised to it."
+msgstr "NameSilo: ein Key aus dem API Manager des Kontos. Die Nameserver von NameSilo liefern eine Änderung erst nach einigen Minuten aus, und eine TTL unter einer Stunde wird auf eine Stunde angehoben."
+
+#: web/templates/pages/list_dns_providers.php
 msgid "No provider account yet. Without one every zone lists its records to enter by hand."
 msgstr "Noch kein Provider-Konto. Ohne Konto listet jede Zone ihre Einträge zum Abtippen."
 

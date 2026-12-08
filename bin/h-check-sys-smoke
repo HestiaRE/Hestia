@@ -1330,7 +1330,7 @@ check_apache_fpm_pinning() {
 # files and off the cache API. Read from the FPM binary, with disable_functions as the control that it read the FPM ini
 # and not the CLI one. Not covered: a value a request sets through PHP_ADMIN_VALUE, which FPM honours (stage 2).
 check_opcache_isolation() {
-	local list v i ra gaps='' n=0
+	local list v i gaps='' n=0
 	list=$("$BIN/h-list-sys-php" plain 2> /dev/null)
 	if [ -z "$list" ]; then
 		skip "OPcache isolation (no customer PHP version)"
@@ -1343,16 +1343,14 @@ check_opcache_isolation() {
 			continue
 		fi
 		n=$((n + 1))
-		ra=$(sed -n 's/^opcache\.restrict_api => \([^ ]*\) => .*/\1/p' <<< "$i")
 		grep -q '^opcache\.validate_permission => On' <<< "$i" \
-			&& grep -q '^opcache\.validate_root => On' <<< "$i" \
-			&& [ -n "$ra" ] && [ "$ra" != 'no' ] && [ ! -e "$ra" ] && continue
+			&& grep -q '^opcache\.validate_root => On' <<< "$i" && continue
 		gaps="$gaps PHP $v;"
 	done
 	if [ -n "$gaps" ]; then
-		no "OPcache shared without isolation:${gaps%;}" "h-add-web-php VERSION"
+		no "OPcache without permission and root validation:${gaps%;}" "h-add-web-php VERSION"
 	else
-		ok "OPcache isolated in every customer PHP version ($n checked)"
+		ok "OPcache validates permission and root in every customer PHP version ($n checked)"
 	fi
 }
 

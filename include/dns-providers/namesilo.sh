@@ -8,8 +8,11 @@ DNSP_NAMESILO_URL=https://www.namesilo.com/api
 # The name servers NameSilo serves its zones from; the record list has no NS. A renamed set makes every zone
 # "different" and blocks the writes, never the reverse.
 DNSP_NAMESILO_NS='ns1.dnsowl.com ns2.dnsowl.com ns3.dnsowl.com'
-# NameSilo refuses a TTL below this (reply 280); a shorter one asked for, as DNS-01 does, is raised to it.
+# NameSilo refuses a TTL below this (reply 280); a shorter one asked for is raised to it.
 DNSP_NAMESILO_TTL_MIN=3600
+# No DNS-01: NameSilo publishes in batches minutes apart (measured 3 to over 9), and its anycast nodes answer from
+# different zone versions meanwhile, so a challenge seen on every name server can still fail at Let's Encrypt.
+DNSP_NAMESILO_ACME=no
 
 # dnsp_namesilo_req OPERATION [QUERY]: the answer's JSON into DNSP_BODY. QUERY is url-encoded already. rc 1 when the
 # key is refused, 2 for any other failure, the provider's text in DNSP_ERROR. Globals, not stdout: a $() would lose

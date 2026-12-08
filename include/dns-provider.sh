@@ -261,7 +261,8 @@ dnsp_written_gone() {
 # $DNSP_CACHE/acme (TIME PID ZONE ACCOUNT REF REL VALUE) until it is gone again: a run killed before its cleanup
 # leaves its records to a later run, and records of the same name set by anyone else are never touched.
 
-# dnsp_acme_zone NAME: "ZONE ACCOUNT REF" of the account zone NAME lies in, into DNSP_ACME_ZONE; rc 1 for none.
+# dnsp_acme_zone NAME: "ZONE ACCOUNT REF" of the account zone NAME lies in, into DNSP_ACME_ZONE; rc 1 for none, and
+# for an account whose driver takes no DNS-01.
 # Without any account it returns at once, so a box without DNS providers issues as it always did. Needs dns.sh.
 dnsp_acme_zone() {
 	local zone a f now
@@ -286,6 +287,21 @@ dnsp_acme_zone() {
 	fi
 	[ -n "$zone" ] || return 1
 	DNSP_ACME_ZONE="$zone $(dns_zone_account "$zone")"
+	a=${DNSP_ACME_ZONE#* }
+	dnsp_account_acme "${a%% *}" || {
+		DNSP_ACME_ZONE=''
+		return 1
+	}
+}
+
+# dnsp_account_acme ACCOUNT: whether its driver takes DNS-01. A driver says no with DNSP_<PROVIDER>_ACME=no; loaded in
+# a subshell, so the caller's DNSP_* stay as they were.
+dnsp_account_acme() {
+	(
+		dnsp_load "$1" || exit 1
+		v="DNSP_${DNSP_PROVIDER^^}_ACME"
+		[ "${!v-}" != no ]
+	)
 }
 
 # dnsp_acme_log NAME LINE: into the sync log beside the zone writes, as section acme with this process as its id.

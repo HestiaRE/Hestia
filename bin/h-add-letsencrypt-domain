@@ -211,14 +211,21 @@ le_conf_load "$USER_DATA/ssl/le.conf"
 
 # The challenge per name, LE takes one for each: HTTP-01 where the name points here, DNS-01 through the provider
 # account of its zone for a wildcard and wherever HTTP-01 cannot reach this box. An array, not a word list: a
-# wildcard would glob against the current directory.
+# wildcard would glob against the current directory. Wildcards first: a name one label below a kept one is covered,
+# and Let's Encrypt refuses an order that names both.
 declare -A le_proto
 le_dns_used=''
-mapfile -t le_names < <(tr ',' '\n' <<< "$domain,$aliases" | sed '/^$/d' | sort -u)
+mapfile -t le_names < <(tr ',' '\n' <<< "$domain,$aliases" | sed '/^$/d' | sort -u | awk '/^\*\./ { print; next } { r = r $0 "\n" } END { printf "%s", r }')
 for name in "${le_names[@]}"; do
 	identifier=$name
 	if [[ "$identifier" = *[![:ascii:]]* ]]; then
 		identifier=$(idn2 --quiet "$identifier")
+	fi
+	# The domain stays: the CSR is issued in its name.
+	if [ "$name" != "$domain" ] && [[ "$identifier" != '*.'* ]] && [ -n "${le_proto["*.${identifier#*.}"]-}" ]; then
+		debug_log "DNS" "- $identifier is covered by *.${identifier#*.}, left out of the order"
+		aliases=$(tr ',' '\n' <<< "$aliases" | grep -vxF -- "$name" | paste -sd ',')
+		continue
 	fi
 	if [[ "$identifier" = '*.'* ]]; then
 		if dnsp_acme_zone "${identifier#\*.}"; then

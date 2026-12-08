@@ -117,6 +117,15 @@
       "note": "Driver for InterNetX AutoDNS, JSON API, key on stdin only (#1332)."
     },
     {
+      "path": "dns-providers/namesilo.sh",
+      "source_type": "eigenbau",
+      "upstream_path": null,
+      "upstream_ref": null,
+      "last_reconciled": "2026-12-08",
+      "divergence": null,
+      "note": "Driver for NameSilo, API v1 JSON; GET only, so the URL with the key goes to curl on stdin (#1448)."
+    },
+    {
       "path": "dns-providers/porkbun.sh",
       "source_type": "eigenbau",
       "upstream_path": null,

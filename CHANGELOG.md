@@ -24,6 +24,9 @@ the releases of the command audit, into another.
   with several boxes the phpMyAdmin tells which one it is. It lives in the header file Debian ships under
   `/etc/phpmyadmin/` and never linked into phpMyAdmin's directory; HestiaRE adds the link. A header file of one's
   own at that place is left alone.
+- **NameSilo as DNS provider** (#1448), best effort. Its name servers publish a change only after minutes, so its
+  zones get no DNS-01: Let's Encrypt goes by HTTP-01 there and leaves a wildcard alias out, as the provider page
+  says. A TTL below one hour is raised to it, NameSilo refuses less.
 
 ### Changed
 
@@ -44,6 +47,9 @@ the releases of the command audit, into another.
 
 ### Fixed
 
+- **A domain with `www` and a wildcard alias got no Let's Encrypt certificate** (#1540). Both went into the order,
+  and Let's Encrypt refuses a name already covered by a wildcard of the same request. Such a name is left out now
+  while the wildcard stays in, and the renewal keeps it in a certificate that loses the wildcard.
 - **Webmail runs PHP only through `index.php`** (#1532). A Roundcube plugin file or a Tachyon library, setup or
   include file called directly ran in the webmail pool; every scanner hit left a PHP fatal error in the panel FPM log
   and turned the smoke red. Any other `.php` now answers 404, on both webmail listeners and on the panel's

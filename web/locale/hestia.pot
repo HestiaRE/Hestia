@@ -3807,6 +3807,10 @@ msgid "Lower case letters, digits, - and _, up to 32 characters."
 msgstr ""
 
 #: web/templates/pages/list_dns_providers.php
+msgid "NameSilo: a key from the API Manager of the account. Its name servers answer a change only after minutes, so its zones get no DNS-01: Let's Encrypt goes by HTTP-01 alone and leaves a wildcard alias out. A TTL below one hour is raised to it."
+msgstr ""
+
+#: web/templates/pages/list_dns_providers.php
 msgid "No provider account yet. Without one every zone lists its records to enter by hand."
 msgstr ""
 

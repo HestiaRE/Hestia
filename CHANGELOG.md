@@ -13,7 +13,11 @@ the releases of the command audit, into another.
 
 ## Unreleased
 
-_Nothing yet._
+### Changed
+
+- **Customer PHP no longer restricts the OPcache API** (#1545). Each customer runs an own PHP-FPM master with an own
+  OPcache since v0.41, so `opcache_*` from a customer's site reaches only its own scripts. `opcache.restrict_api` broke
+  apps that call `opcache_invalidate()` without checking, FileRun's install among them.
 
 ## v0.43 (2026-12-08)
 

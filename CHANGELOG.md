@@ -13,102 +13,66 @@ the releases of the command audit, into another.
 
 ## Unreleased
 
+_Nothing yet._
+
+## v0.43 (2026-12-08)
+
+The panel takes its own logos and an accent color, NameSilo joins as a DNS provider, and updates start from v0.35.
+
 ### Added
 
-- **Branding on the white label page** (#1536). The two panel logos (login pages and browser tab, top bar) are
-  uploaded there as SVG or PNG and survive updates, since they live in `web/images/custom/`, which no update ships.
-  An accent color replaces the green of every theme: green, orange, violet, blue, yellow or beige
-  (`THEME_ACCENT`); on light and dark it also draws the line under the top bar, green included. The global theme and
-  its all-users switch moved there from the server settings.
-- **phpMyAdmin shows the accent** (#1538): a light tint on the navigation and the bar beside it in full color, so
-  with several boxes the phpMyAdmin tells which one it is. It lives in the header file Debian ships under
-  `/etc/phpmyadmin/` and never linked into phpMyAdmin's directory; HestiaRE adds the link. A header file of one's
-  own at that place is left alone.
+- **Branding on the white label page** (#1536, #1538). The two panel logos (login pages and browser tab, top bar)
+  are uploaded there as SVG or PNG and survive updates in `web/images/custom/`. An accent color replaces the green
+  of every theme: green, orange, violet, blue, yellow or beige (`THEME_ACCENT`), phpMyAdmin included, so with
+  several boxes each one tells which it is. The global theme and its all-users switch moved there from the server
+  settings.
 - **NameSilo as DNS provider** (#1448), best effort. Its name servers publish a change only after minutes, so its
-  zones get no DNS-01: Let's Encrypt goes by HTTP-01 there and leaves a wildcard alias out, as the provider page
-  says. A TTL below one hour is raised to it, NameSilo refuses less.
+  zones get no DNS-01: Let's Encrypt goes by HTTP-01 there and leaves a wildcard alias out. A TTL below one hour is
+  raised to it.
 
 ### Changed
 
 - **The panel's brand tokens are `--brand-accent*`** (#1536), formerly `--brand-green*`. A custom theme under
   `web/css/src/themes/custom/` that set `--brand-green` has to rename it, and one meant to be dark has to be named
   `dark-…` to get the dark accent shades.
-- **Updates start from v0.35** (#1534). A box below it is reinstalled. The manifests `0.31.json` to `0.35.json`,
-  their patches and the 12 update functions only they named are gone with it; a box that already has the old files
-  keeps them unread. The exim template drops `local_delivery`, which no router has used since delivery moved to LMTP
-  and which only the 0.33 patch still needed (#1365).
+- **Updates start from v0.35** (#1534). A box below it is reinstalled. The exim template drops `local_delivery`,
+  which no router has used since delivery moved to LMTP (#1365).
 
 ### Removed
 
-- **The light-green theme** (#1536), whose only change was a darker green. The update moves a box or user on it to
-  `light`. `h-update-white-label-logo` goes as well: it copied custom logos over the shipped ones, which the next
-  update put back. Of the files it read from `web/images/custom/`, `logo.svg` and `logo-header.svg` keep working;
-  `logo.png`, `favicon.png` and `favicon.ico` no longer do, the browser tab takes the login logo.
+- **The light-green theme** (#1536); the update moves a box or user on it to `light`. `h-update-white-label-logo`
+  goes too. Of the custom logo files, `logo.svg` and `logo-header.svg` keep working; `logo.png`, `favicon.png` and
+  `favicon.ico` no longer do, the browser tab takes the login logo.
 
 ### Fixed
 
-- **A domain with `www` and a wildcard alias got no Let's Encrypt certificate** (#1540). Both went into the order,
-  and Let's Encrypt refuses a name already covered by a wildcard of the same request. Such a name is left out now
-  while the wildcard stays in, and the renewal keeps it in a certificate that loses the wildcard.
-- **Webmail runs PHP only through `index.php`** (#1532). A Roundcube plugin file or a Tachyon library, setup or
-  include file called directly ran in the webmail pool; every scanner hit left a PHP fatal error in the panel FPM log
-  and turned the smoke red. Any other `.php` now answers 404, on both webmail listeners and on the panel's
-  `/webmail` route, and Tachyon's `app/` is denied as its own `.htaccess` does under apache.
+- **A domain with `www` and a wildcard alias got no Let's Encrypt certificate** (#1540). Let's Encrypt refuses a
+  name a wildcard of the same order covers; such a name is left out now, and a renewal that loses the wildcard
+  keeps it.
+- **Webmail runs PHP only through `index.php`** (#1532). A Roundcube plugin or Tachyon library file called
+  directly ran in the webmail pool, and every scanner hit left a fatal error in the panel FPM log. Any other `.php`
+  answers 404, and Tachyon's `app/` is denied.
 
 ## v0.42 (2026-12-05)
 
 A customer can have a secondary user for an agency, Porkbun joins as a DNS provider, and a v6 ban takes the /64.
 
-### Added
-
-- **A secondary user per customer** (#1518/#1519/#1520/#1521/#1522/#1523). One second login `<user>_<name>` on the
-  customer's uid, for an agency: SFTP into the customer's home without a login shell, SSH keys of its own in a
-  root-owned file under `/etc/ssh/hestia-alias-keys/`, and a panel login with its own password and 2FA into the
-  customer's session. It cannot change the customer's password or contact address, manage itself or clear the login
-  history. Only for the role user and at most one. The admin adds it on the edit-user page, the customer where
-  `POLICY_USER_EDIT_DETAILS` allows; tar and restic backups carry it, and a restore under a new name
-  renames it. Commands: `h-add-user-alias`, `h-delete-user-alias`, `h-change-user-alias-password`,
-  `h-list-user-alias`, and `alias` as the last argument of the SSH key and 2FA commands.
-- **Porkbun as a DNS provider** (#1447). API key and secret, with the permissions read and dns. Everything the
-  AutoDNS account does works the same except the main IP and the www include, which Porkbun has no concept of: www
-  gets records of its own. A sync that fails half way stops and says how many changes went out.
-
-### Security
-
-- **A `.fcgi` or `.cgi` in a docroot went out as source** (#1511). Since v0.41 apache runs no CGI, so such a script
-  was served as text, credentials and all. apache denies both server-wide now; a `<Files>` section in `.htaccess`
-  can grant one.
-
-### Changed
-
-- **A v6 ban takes the attacker's /64** (#1500), unless the box or a whitelisted address lives in it; ULA,
-  link-local, NAT64 and Teredo keep the address. `FIREWALL_IPV6_BAN_PREFIX=128` bans the address alone.
-
-### Fixed
-
-- **FTP backups never left an Ubuntu 26.04 box** (#1515, upstream #6085). AppArmor denied the ftp client the
-  archives; it runs as `hestia` now, with the backup folder allowed.
-- **`h-add-domain` left a new domain on 503** (#1515, upstream #6071): the customer's PHP master took the new pool
-  only at the next PHP restart.
-- **`h-delete-sys-ip` took the provider's addresses off the interface** (#1500) and deleted hand-written stanzas;
-  only what `h-add-sys-ip` configured leaves now.
-- **A host leasing its v6 by DHCPv6 could not renew it** (#1500): the firewall dropped the server's link-local reply.
-- **ULA was registered as a system IP** (#1500), and new domains got an AAAA nobody can reach.
-- **On Debian 12 an unban next to another ban stayed live** (#1514): nft 1.0.6 merged the two into one range.
-- **both -> apache-only refused for every protected or Let's Encrypt domain** (#1511).
-- Smaller ones: a ban on `fe80::`, multicast, mapped or `::` (#1500), the v0.41 update hint that missed an operator
-  ScriptAlias (#1511), and the snapshot list's unescaped file type (#1515).
+- **Added:** a secondary user per customer (#1518-#1523), one second login on the customer's uid for SFTP, SSH keys
+  and the panel with its own password and 2FA, carried by backups; Porkbun as a DNS provider (#1447).
+- **Security:** a `.fcgi` or `.cgi` in a docroot went out as source since v0.41; apache denies both server-wide
+  (#1511).
+- **Changed:** a v6 ban takes the attacker's /64 unless the box or a whitelisted address lives in it
+  (`FIREWALL_IPV6_BAN_PREFIX`, #1500).
+- **Fixed:** FTP backups on Ubuntu 26.04 (#1515, upstream #6085), `h-add-domain` leaving a new domain on 503 (#1515,
+  upstream #6071), `h-delete-sys-ip` taking the provider's addresses off the interface, DHCPv6 renewal and ULA as a
+  system IP (#1500), a Debian 12 unban next to another ban (#1514), both -> apache-only with protected domains
+  (#1511), and smaller ones.
 
 ## v0.41 (2026-11-28)
 
-Customers are separated on PHP: an own FPM master each, every .htaccess handler bound to the own pool, and no CGI.
-
-- **Security:** every customer runs an own PHP-FPM master per version (#1503), so no two share an OPcache or APCu;
-  a .htaccess handler can no longer reach another customer's pool (#1501, needs apache 2.4.63); apache runs no CGI
-  (#1498); OPcache checks permission and root, its API is closed to scripts, and /tmp is out of every pool (#1501);
-  a .htaccess `Require` protects .php again, and password protection holds on apache in both (#1497/#1499).
-- **Changed:** customer pools live under `/etc/php/<ver>/fpm/users/<user>/`, each master with its own OPcache and
-  about 17 MB idle (#1503). Fixed: the update plan listed every old Tachyon pin entry (#1505).
+Customers are separated on PHP: an own FPM master per customer and version (#1503), every .htaccess handler bound to
+the own pool (#1501), no CGI (#1498), OPcache locked down (#1501), and .htaccess `Require` and password protection
+holding again (#1497/#1499).
 
 ## v0.40 (2026-11-25)
 

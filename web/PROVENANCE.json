@@ -5,7 +5,7 @@
     "upstream_branch": "upstream/hestiacp",
     "upstream_ref": "b78dc4b7d",
     "upstream_ref_date": "2026-12-01",
-    "last_updated": "2026-12-05",
+    "last_updated": "2026-12-08",
     "divergence_method": "churn = (added+removed)/(upstream_lines+our_lines)*100 from `git diff --numstat`. RAW - overstates semantic divergence. Triage, not truth. BINARY files are measured by byte identity instead (pct 0 or 100, method \"bytes\"): a line diff on a binary reports nothing at all - git numstat prints \"-\" - which silently read as 0% churn and typed a differing font or image as verbatim.",
     "source_type_values": {
       "verbatim": "Upstream file we track closely (churn <=3%). Mechanical: reseeded from the measured pct on every recompute, never set by hand.",
@@ -15,10 +15,10 @@
     "third_party_note": "Third-party vendored code is tracked in VENDORED.json, not here; those paths are excluded to keep the two manifests disjoint.",
     "aggregate": {
       "upstream_mapped_files": 298,
-      "eigenbau_files": 61,
+      "eigenbau_files": 65,
       "weighted_pct": 35,
       "weighted_pct_note": "text files only - binary entries are byte-compared, not line-counted",
-      "files_total": 359,
+      "files_total": 363,
       "files_mapped": 298
     },
     "recompute_rule": "Reseed before every minor release: recompute against the current upstream/hestiacp snapshot and let source_type follow the fresh pct. verbatim/derived is a bucketing of the measured number, so it goes stale exactly when the number does - it drifted 80 entries out of step once (#551). eigenbau is the one curated value and a recompute never touches it. Byte-compared entries carry no pct at all - there is no percentage to have: the reseed reads their `identical` flag, text entries their pct."
@@ -653,14 +653,14 @@
       "source_type": "derived",
       "upstream_path": "web/css/src/themes/dark.css",
       "upstream_ref": "b78dc4b7d",
-      "last_reconciled": "2026-11-06",
+      "last_reconciled": "2026-12-08",
       "divergence": {
         "upstream_lines": 854,
         "our_lines": 854,
-        "added": 48,
-        "removed": 48,
+        "added": 49,
+        "removed": 49,
         "pct": 5,
-        "measured_at": "2026-11-06"
+        "measured_at": "2026-12-08"
       },
       "note": ""
     },
@@ -1308,14 +1308,14 @@
       "source_type": "derived",
       "upstream_path": "web/edit/server/index.php",
       "upstream_ref": "b78dc4b7d",
-      "last_reconciled": "2026-11-25",
+      "last_reconciled": "2026-12-08",
       "divergence": {
         "upstream_lines": 2012,
-        "our_lines": 1600,
-        "added": 452,
-        "removed": 864,
-        "pct": 36,
-        "measured_at": "2026-11-25"
+        "our_lines": 1557,
+        "added": 449,
+        "removed": 904,
+        "pct": 37,
+        "measured_at": "2026-12-08"
       },
       "note": ""
     },
@@ -1484,14 +1484,14 @@
       "source_type": "derived",
       "upstream_path": "web/edit/server/whitelabel/index.php",
       "upstream_ref": "b78dc4b7d",
-      "last_reconciled": "2026-11-06",
+      "last_reconciled": "2026-12-08",
       "divergence": {
         "upstream_lines": 111,
-        "our_lines": 128,
-        "added": 30,
-        "removed": 13,
-        "pct": 17,
-        "measured_at": "2026-11-06"
+        "our_lines": 197,
+        "added": 101,
+        "removed": 15,
+        "pct": 37,
+        "measured_at": "2026-12-08"
       },
       "note": ""
     },
@@ -1875,14 +1875,14 @@
       "source_type": "derived",
       "upstream_path": "web/inc/main.php",
       "upstream_ref": "b78dc4b7d",
-      "last_reconciled": "2026-12-05",
+      "last_reconciled": "2026-12-08",
       "divergence": {
         "upstream_lines": 645,
-        "our_lines": 851,
-        "added": 357,
+        "our_lines": 866,
+        "added": 372,
         "removed": 151,
-        "pct": 33,
-        "measured_at": "2026-12-05"
+        "pct": 34,
+        "measured_at": "2026-12-08"
       },
       "note": ""
     },
@@ -2974,15 +2974,15 @@
       "source_type": "derived",
       "upstream_path": "web/locale/de/LC_MESSAGES/hestiacp.mo",
       "upstream_ref": "c684e21",
-      "last_reconciled": "2026-12-05",
+      "last_reconciled": "2026-12-08",
       "divergence": {
         "upstream_lines": 253,
-        "our_lines": 266,
+        "our_lines": 264,
         "added": 253,
         "removed": 253,
         "pct": 100,
         "method": "binary: byte compare",
-        "measured_at": "2026-12-05"
+        "measured_at": "2026-12-08"
       },
       "note": "Compiled from hestia.po beside it by .gitea/tools/i18n.sh (#1160): the msgids follow this panel, the translations started from upstream's catalogue. Pinned to that ref because a newer upstream shows its continuing translation work, not a divergence of ours."
     },
@@ -3052,14 +3052,14 @@
       "source_type": "derived",
       "upstream_path": "web/locale/hestiacp.pot",
       "upstream_ref": "b78dc4b7d",
-      "last_reconciled": "2026-12-05",
+      "last_reconciled": "2026-12-08",
       "divergence": {
         "upstream_lines": 5103,
-        "our_lines": 5031,
-        "added": 3450,
-        "removed": 3522,
-        "pct": 68,
-        "measured_at": "2026-12-05"
+        "our_lines": 5076,
+        "added": 3510,
+        "removed": 3537,
+        "pct": 69,
+        "measured_at": "2026-12-08"
       },
       "note": "Generated by .gitea/tools/i18n.sh from the panel code (#1160). Not in the tarball."
     },
@@ -3084,15 +3084,15 @@
       "source_type": "derived",
       "upstream_path": "web/locale/nl/LC_MESSAGES/hestiacp.mo",
       "upstream_ref": "c684e21",
-      "last_reconciled": "2026-11-25",
+      "last_reconciled": "2026-12-08",
       "divergence": {
         "upstream_lines": 238,
-        "our_lines": 231,
+        "our_lines": 224,
         "added": 238,
         "removed": 238,
         "pct": 100,
         "method": "binary: byte compare",
-        "measured_at": "2026-11-25"
+        "measured_at": "2026-12-08"
       },
       "note": "Compiled from hestia.po beside it by .gitea/tools/i18n.sh (#1160): the msgids follow this panel, the translations started from upstream's catalogue. Pinned to that ref because a newer upstream shows its continuing translation work, not a divergence of ours."
     },
@@ -3110,15 +3110,15 @@
       "source_type": "derived",
       "upstream_path": "web/locale/pt/LC_MESSAGES/hestiacp.mo",
       "upstream_ref": "c684e21",
-      "last_reconciled": "2026-11-25",
+      "last_reconciled": "2026-12-08",
       "divergence": {
         "upstream_lines": 232,
-        "our_lines": 221,
+        "our_lines": 222,
         "added": 232,
         "removed": 232,
         "pct": 100,
         "method": "binary: byte compare",
-        "measured_at": "2026-11-25"
+        "measured_at": "2026-12-08"
       },
       "note": "Compiled from hestia.po beside it by .gitea/tools/i18n.sh (#1160): the msgids follow this panel, the translations started from upstream's catalogue. Pinned to that ref because a newer upstream shows its continuing translation work, not a divergence of ours."
     },
@@ -3136,15 +3136,15 @@
       "source_type": "derived",
       "upstream_path": "web/locale/ru/LC_MESSAGES/hestiacp.mo",
       "upstream_ref": "c684e21",
-      "last_reconciled": "2026-11-25",
+      "last_reconciled": "2026-12-08",
       "divergence": {
         "upstream_lines": 227,
-        "our_lines": 215,
+        "our_lines": 218,
         "added": 227,
         "removed": 227,
         "pct": 100,
         "method": "binary: byte compare",
-        "measured_at": "2026-11-25"
+        "measured_at": "2026-12-08"
       },
       "note": "Compiled from hestia.po beside it by .gitea/tools/i18n.sh (#1160): the msgids follow this panel, the translations started from upstream's catalogue. Pinned to that ref because a newer upstream shows its continuing translation work, not a divergence of ours."
     },
@@ -3598,14 +3598,14 @@
       "source_type": "derived",
       "upstream_path": "web/templates/includes/css.php",
       "upstream_ref": "b78dc4b7d",
-      "last_reconciled": "2026-11-06",
+      "last_reconciled": "2026-12-08",
       "divergence": {
         "upstream_lines": 25,
-        "our_lines": 23,
-        "added": 9,
+        "our_lines": 37,
+        "added": 23,
         "removed": 11,
-        "pct": 41,
-        "measured_at": "2026-11-06"
+        "pct": 54,
+        "measured_at": "2026-12-08"
       },
       "note": ""
     },
@@ -4098,14 +4098,14 @@
       "source_type": "derived",
       "upstream_path": "web/templates/pages/edit_server.php",
       "upstream_ref": "b78dc4b7d",
-      "last_reconciled": "2026-12-05",
+      "last_reconciled": "2026-12-08",
       "divergence": {
         "upstream_lines": 1567,
-        "our_lines": 1433,
-        "added": 290,
-        "removed": 424,
-        "pct": 23,
-        "measured_at": "2026-12-05"
+        "our_lines": 1408,
+        "added": 288,
+        "removed": 447,
+        "pct": 24,
+        "measured_at": "2026-12-08"
       },
       "note": ""
     },
@@ -4258,14 +4258,14 @@
       "source_type": "derived",
       "upstream_path": "web/templates/pages/edit_whitelabel.php",
       "upstream_ref": "b78dc4b7d",
-      "last_reconciled": "2026-11-06",
+      "last_reconciled": "2026-12-08",
       "divergence": {
         "upstream_lines": 153,
-        "our_lines": 153,
-        "added": 19,
-        "removed": 19,
-        "pct": 12,
-        "measured_at": "2026-11-06"
+        "our_lines": 193,
+        "added": 74,
+        "removed": 34,
+        "pct": 31,
+        "measured_at": "2026-12-08"
       },
       "note": ""
     },
@@ -4835,14 +4835,14 @@
       "source_type": "derived",
       "upstream_path": "web/templates/pages/list_weblog.php",
       "upstream_ref": "b78dc4b7d",
-      "last_reconciled": "2026-11-06",
+      "last_reconciled": "2026-12-08",
       "divergence": {
         "upstream_lines": 100,
-        "our_lines": 108,
+        "our_lines": 107,
         "added": 24,
-        "removed": 16,
+        "removed": 17,
         "pct": 19,
-        "measured_at": "2026-11-06"
+        "measured_at": "2026-12-08"
       },
       "note": ""
     },

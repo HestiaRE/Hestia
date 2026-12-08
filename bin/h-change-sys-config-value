@@ -67,6 +67,10 @@ sort "$HESTIA/conf/hestia.conf" -o "$updconf" \
 if ! grep -qxF "$key='$value'" "$HESTIA/conf/hestia.conf"; then
 	check_result "$E_UPDATE" "hestia.conf was not written: $key"
 fi
+# phpMyAdmin cannot read hestia.conf, so its copy of the accent is written here; the key itself stays changed.
+if [ "$key" = THEME_ACCENT ]; then
+	"$BIN/h-update-sys-pma-accent" || echo "[ ! ] phpMyAdmin keeps its previous color"
+fi
 
 $BIN/h-log-action "system" "Info" "System" "System configuration value changed (Key: $key, Value: $value)."
 log_event "$OK" "$ARGUMENTS"

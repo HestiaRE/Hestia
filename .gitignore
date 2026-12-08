@@ -36,3 +36,6 @@ web/css/src/themes/custom/
 .claude/
 CLAUDE.local.md
 tests/
+
+# Instance data: panel logos uploaded through h-change-sys-logo (never shipped)
+web/images/custom/

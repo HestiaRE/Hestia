@@ -696,7 +696,8 @@ msgstr "Vous n'avez pas accès à cette sauvegarde."
 #: web/edit/server/mariadb/index.php web/edit/server/mysql/index.php
 #: web/edit/server/nginx/index.php web/edit/server/php/index.php
 #: web/edit/server/postgresql/index.php web/edit/server/proftpd/index.php
-#: web/edit/server/ssh/index.php web/edit/user/index.php web/edit/web/index.php
+#: web/edit/server/ssh/index.php web/edit/server/whitelabel/index.php
+#: web/edit/user/index.php web/edit/web/index.php
 msgid "Changes have been saved."
 msgstr "Les changements ont été enregistrés."
 
@@ -737,6 +738,43 @@ msgstr "Le délai d'attente de la session inactive ne peut pas être inférieur 
 #: web/edit/server/index.php
 msgid "Repository can not be empty"
 msgstr "Le dépôt ne peut pas être vide"
+
+#: web/edit/server/whitelabel/index.php
+msgid "Beige"
+msgstr ""
+
+#: web/edit/server/whitelabel/index.php
+msgid "Blue"
+msgstr ""
+
+#: web/edit/server/whitelabel/index.php
+msgid "Green"
+msgstr ""
+
+#: web/edit/server/whitelabel/index.php
+msgid "Header Logo"
+msgstr ""
+
+#: web/edit/server/whitelabel/index.php
+msgid "Login Logo"
+msgstr ""
+
+#: web/edit/server/whitelabel/index.php
+msgid "Orange"
+msgstr ""
+
+#: web/edit/server/whitelabel/index.php
+#, php-format
+msgid "The upload failed (code %s)."
+msgstr ""
+
+#: web/edit/server/whitelabel/index.php
+msgid "Violet"
+msgstr ""
+
+#: web/edit/server/whitelabel/index.php
+msgid "Yellow"
+msgstr ""
 
 #: web/edit/user/index.php
 msgid "A secondary user cannot change the contact address."
@@ -2739,10 +2777,6 @@ msgstr "Envoyer le journal d'installation de la mise à jour par e-mail"
 msgid "Set as default language for all users"
 msgstr "Définir comme langue par défaut pour tous les utilisateurs"
 
-#: web/templates/pages/edit_server.php
-msgid "Set as selected theme for all users"
-msgstr "Définir comme thème sélectionné pour tous les utilisateurs"
-
 #: web/templates/pages/edit_server.php web/templates/pages/list_backup.php
 #: web/templates/pages/list_backup_incremental.php
 msgid "Snapshots"
@@ -2767,10 +2801,6 @@ msgstr "Version PHP du système"
 #: web/templates/pages/edit_server.php
 msgid "System Protection"
 msgstr "Protection du système"
-
-#: web/templates/pages/edit_server.php web/templates/pages/edit_user.php
-msgid "Theme"
-msgstr "Thème"
 
 #: web/templates/pages/edit_server.php
 msgid "Time Zone"
@@ -2963,6 +2993,10 @@ msgstr ""
 #: web/templates/pages/edit_user.php
 msgid "The account is missing; rebuilding the user restores it."
 msgstr ""
+
+#: web/templates/pages/edit_user.php web/templates/pages/edit_whitelabel.php
+msgid "Theme"
+msgstr "Thème"
 
 #: web/templates/pages/edit_user.php
 msgid "This removes the companion account and deletes every container, image and volume of this customer. Turning Docker back on later creates an empty companion; nothing comes back. Their docker domains revert to normal vhosts."
@@ -3205,8 +3239,20 @@ msgid "off"
 msgstr "désactivé"
 
 #: web/templates/pages/edit_whitelabel.php
+msgid "Accent Color"
+msgstr ""
+
+#: web/templates/pages/edit_whitelabel.php
+msgid "Appearance"
+msgstr ""
+
+#: web/templates/pages/edit_whitelabel.php
 msgid "Application Name"
 msgstr "Nom de l’application"
+
+#: web/templates/pages/edit_whitelabel.php
+msgid "Back to the shipped logo"
+msgstr ""
 
 #: web/templates/pages/edit_whitelabel.php
 msgid "Custom Logo"
@@ -3225,16 +3271,16 @@ msgid "Hide link to Documentation"
 msgstr "Cacher le lien vers la documentation"
 
 #: web/templates/pages/edit_whitelabel.php
-msgid "Reset Logo"
-msgstr "Réinitialiser le logo"
-
-#: web/templates/pages/edit_whitelabel.php
 msgid "Sender Email Address"
 msgstr "Adresse mail de l'expéditeur"
 
 #: web/templates/pages/edit_whitelabel.php
 msgid "Sender Name"
 msgstr "Nom de l'expéditeur"
+
+#: web/templates/pages/edit_whitelabel.php
+msgid "Set as selected theme for all users"
+msgstr "Définir comme thème sélectionné pour tous les utilisateurs"
 
 #: web/templates/pages/edit_whitelabel.php
 msgid "Supported variables"
@@ -3245,17 +3291,12 @@ msgid "Title"
 msgstr "Titre"
 
 #: web/templates/pages/edit_whitelabel.php
-msgid "Update logo"
-msgstr "Mettre à jour le logo"
-
-#: web/templates/pages/edit_whitelabel.php
-#, php-format
-msgid "Upload the files to %s"
-msgstr "Télécharger les fichiers vers %s"
-
-#: web/templates/pages/edit_whitelabel.php
 msgid "White Label Options"
 msgstr "Options de marque blanche"
+
+#: web/templates/pages/edit_whitelabel.php
+msgid "or"
+msgstr ""
 
 #: web/templates/pages/generate_ssl.php
 msgid "City / Locality"
@@ -3831,6 +3872,10 @@ msgstr ""
 
 #: web/templates/pages/list_dns_providers.php
 msgid "Lower case letters, digits, - and _, up to 32 characters."
+msgstr ""
+
+#: web/templates/pages/list_dns_providers.php
+msgid "NameSilo: a key from the API Manager of the account. Its name servers answer a change only after minutes, so its zones get no DNS-01: Let's Encrypt goes by HTTP-01 alone and leaves a wildcard alias out. A TTL below one hour is raised to it."
 msgstr ""
 
 #: web/templates/pages/list_dns_providers.php

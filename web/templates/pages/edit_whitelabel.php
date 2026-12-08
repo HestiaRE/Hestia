@@ -24,6 +24,7 @@
 		id="main-form"
 		name="v_configure_server"
 		method="post"
+		enctype="multipart/form-data"
 	>
 		<input type="hidden" name="token" value="<?= tohtml($_SESSION["token"]) ?>">
 		<input type="hidden" name="save" value="save">
@@ -112,40 +113,79 @@
 					</div>
 				</div>
 			</details>
-			<!-- Custom Logo options section -->
+			<!-- Appearance section -->
 			<details class="box-collapse u-mb10">
 				<summary class="box-collapse-header">
-					<i class="fas fa-gear u-mr15"></i>
-					<?= tohtml(_("Custom Logo")) ?>
+					<i class="fas fa-palette u-mr15"></i>
+					<?= tohtml(_("Appearance")) ?>
 				</summary>
 				<div class="box-collapse-content">
 					<div class="u-mb10">
-						<label for="v_custom_logo" class="form-label">
-							<?= tohtml(_("Custom Logo")) ?>
+						<label for="v_theme" class="form-label">
+							<?= tohtml(_("Theme")) ?>
+						</label>
+						<select class="form-select" name="v_theme" id="v_theme">
+							<?php foreach ($themes as $value) { ?>
+								<option value="<?= tohtml($value) ?>" <?= $value === $v_theme ? "selected" : "" ?>>
+									<?= tohtml($value) ?>
+								</option>
+							<?php } ?>
+						</select>
+					</div>
+					<div class="form-check u-mb20">
+						<input
+							class="form-check-input"
+							type="checkbox"
+							name="v_policy_user_change_theme"
+							id="v_policy_user_change_theme"
+							<?= tohtml($_SESSION["POLICY_USER_CHANGE_THEME"] == "no" ? "checked" : "") ?>
+						>
+						<label for="v_policy_user_change_theme">
+							<?= tohtml(_("Set as selected theme for all users")) ?>
 						</label>
 					</div>
 					<div class="u-mb10">
-						<p class="u-mb10"><?= tohtml(sprintf(_("Upload the files to %s"), "/usr/local/hestia/web/images/custom/")) ?></p>
-						<ul>
-							<li><code>logo.svg</code> <small>(108px x 120px)</small></li>
-							<li><code>logo.png</code> <small>(108px x 120px)</small></li>
-							<li><code>logo-header.svg</code> <small>(72px x 29px)</small></li>
-							<li><code>favicon.png</code> <small>(64px x 64px)</small></li>
-							<li><code>favicon.ico</code> <small>(16px x 16px)</small></li>
-						</ul>
-					</div>
-					<div class="u-mb10">
-						<input type="checkbox" id="v_update_logo" name="v_update_logo" value="yes">
-						<label for="v_update_logo" class="form-label">
-							<?= tohtml(_("Update logo")) ?>
+						<label for="v_theme_accent" class="form-label">
+							<?= tohtml(_("Accent Color")) ?>
 						</label>
+						<select class="form-select" name="v_theme_accent" id="v_theme_accent">
+							<?php foreach ($accents as $value => $label) { ?>
+								<option value="<?= tohtml($value) ?>" <?= $value === $v_theme_accent ? "selected" : "" ?>>
+									<?= tohtml($label) ?>
+								</option>
+							<?php } ?>
+						</select>
 					</div>
-					<div class="u-mb10">
-						<input type="checkbox" id="v_reset_logo" name="v_reset_logo" value="yes">
-						<label for="v_reset_logo" class="form-label">
-							<?= tohtml(_("Reset Logo")) ?>
-						</label>
-					</div>
+				</div>
+			</details>
+			<!-- Logo section -->
+			<details class="box-collapse u-mb10">
+				<summary class="box-collapse-header">
+					<i class="fas fa-image u-mr15"></i>
+					<?= tohtml(_("Custom Logo")) ?>
+				</summary>
+				<div class="box-collapse-content">
+					<?php foreach ($logo_slots as $slot => $logo) { ?>
+						<div class="u-mb20">
+							<label for="v_logo_<?= $slot ?>" class="form-label">
+								<?= tohtml($logo["label"]) ?>
+								<span class="optional">(SVG <?= tohtml(_("or")) ?> PNG, <?= tohtml($logo["size"]) ?>)</span>
+							</label>
+							<p class="u-mb10">
+								<img src="<?= tohtml(brand_logo($logo["file"])) ?>" alt="" width="<?= $logo["width"] ?>" height="<?= $logo["height"] ?>" class="whitelabel-logo-preview whitelabel-logo-preview-<?= $slot ?>">
+							</p>
+							<input type="file" class="form-control u-mb10" name="v_logo_<?= $slot ?>" id="v_logo_<?= $slot ?>" accept=".svg,.png,image/svg+xml,image/png">
+							<?php if ($logo["custom"]) { ?>
+								<div class="form-check">
+									<input class="form-check-input" type="checkbox" name="v_logo_<?= $slot ?>_reset" id="v_logo_<?= $slot ?>_reset" value="yes">
+									<label for="v_logo_<?= $slot ?>_reset">
+										<?= tohtml(_("Back to the shipped logo")) ?>
+									</label>
+								</div>
+							<?php } ?>
+						</div>
+					<?php } ?>
+				</div>
 			</details>
 		</div>
 	</form>

@@ -91,9 +91,6 @@ foreach ($language as $lang) {
 }
 asort($languages);
 
-// List themes
-$theme = cli_json("h-list-sys-themes json");
-
 $v_release_branch = $_SESSION["RELEASE_BRANCH"];
 
 // List smtp relay settings
@@ -401,19 +398,6 @@ if (!empty($_POST["save"])) {
 			if (empty($_SESSION["error_msg"])) {
 				$_SESSION["LANGUAGE"] = $_POST["v_language"];
 			}
-		}
-	}
-
-	// Update theme
-	if (empty($_SESSION["error_msg"])) {
-		if ($_POST["v_theme"] != $_SESSION["THEME"]) {
-			exec(
-				HESTIA_CMD . "h-change-sys-config-value THEME " . quoteshellarg($_POST["v_theme"]),
-				$output,
-				$return_var,
-			);
-			check_return_code($return_var, $output);
-			unset($output);
 		}
 	}
 
@@ -1293,33 +1277,6 @@ if (!empty($_POST["save"])) {
 				);
 				check_return_code($return_var, $output);
 				unset($output);
-			}
-		}
-	}
-
-	// Change POLICY_USER_CHANGE_THEME
-	if (empty($_SESSION["error_msg"])) {
-		if (empty($_POST["v_policy_user_change_theme"])) {
-			$_POST["v_policy_user_change_theme"] = "";
-		}
-		if ($_POST["v_policy_user_change_theme"] == "on") {
-			$_POST["v_policy_user_change_theme"] = "no";
-		} else {
-			$_POST["v_policy_user_change_theme"] = "yes";
-		}
-		if ($_POST["v_policy_user_change_theme"] != $_SESSION["POLICY_USER_CHANGE_THEME"]) {
-			exec(
-				HESTIA_CMD .
-					"h-change-sys-config-value POLICY_USER_CHANGE_THEME " .
-					quoteshellarg($_POST["v_policy_user_change_theme"]),
-				$output,
-				$return_var,
-			);
-			check_return_code($return_var, $output);
-			unset($output);
-			if ($_POST["v_policy_user_change_theme"]) {
-				unset($_SESSION["userTheme"]);
-				$require_refresh = true;
 			}
 		}
 	}

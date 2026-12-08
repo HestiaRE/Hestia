@@ -1,0 +1,138 @@
+{
+  "version": "0.43",
+  "entries": [
+    {
+      "id": "webmail-roundcube-entry",
+      "description": "The Roundcube listener runs PHP through index.php alone: any other .php, such as a plugin file called directly, answers 404 instead of a PHP fatal error in the panel FPM log, which the smoke counts. Takes effect when the update starts the panel again",
+      "conditions": [
+        { "type": "path_exists", "path": "/etc/caddy/webmail-roundcube.conf" },
+        { "type": "file_differs", "source": "share/panel-caddy/webmail-roundcube.conf", "target": "/etc/caddy/webmail-roundcube.conf" }
+      ],
+      "action": { "type": "file_copy", "source": "share/panel-caddy/webmail-roundcube.conf", "target": "/etc/caddy/webmail-roundcube.conf" },
+      "paths": ["/etc/caddy/webmail-roundcube.conf"],
+      "reversible": true
+    },
+    {
+      "id": "webmail-roundcube-panel-route",
+      "description": "The Roundcube route on the panel port (:8083/webmail) runs PHP through index.php alone, as the Roundcube listener does: it serves the same docroot from the same pool. Takes effect when the update starts the panel again",
+      "conditions": [
+        { "type": "path_exists", "path": "/etc/caddy/apps/webmail.conf" },
+        { "type": "file_differs", "source": "share/panel-caddy/apps/webmail.tpl", "target": "/etc/caddy/apps/webmail.conf" }
+      ],
+      "action": { "type": "file_copy", "source": "share/panel-caddy/apps/webmail.tpl", "target": "/etc/caddy/apps/webmail.conf" },
+      "paths": ["/etc/caddy/apps/webmail.conf"],
+      "reversible": true
+    },
+    {
+      "id": "webmail-tachyon-entry",
+      "description": "The Tachyon listener runs PHP through index.php alone and denies tachyon/v/<version>/app as Tachyon's own .htaccess does: library files, setup.php and include.php no longer run when called directly. Takes effect when the update starts the panel again",
+      "conditions": [
+        { "type": "path_exists", "path": "/etc/caddy/webmail-tachyon.conf" },
+        { "type": "file_differs", "source": "share/panel-caddy/webmail-tachyon.conf", "target": "/etc/caddy/webmail-tachyon.conf" }
+      ],
+      "action": { "type": "file_copy", "source": "share/panel-caddy/webmail-tachyon.conf", "target": "/etc/caddy/webmail-tachyon.conf" },
+      "paths": ["/etc/caddy/webmail-tachyon.conf"],
+      "reversible": true
+    },
+    {
+      "id": "sieve-lda-comment-23",
+      "description": "The Sieve variant of 15-lda.conf for dovecot 2.3 says that exim delivers over LMTP, not through dovecot-lda. A comment only, but h-add-sys-sieve compares the file byte for byte, so without this copy every box would read as Sieve not installed and the next repair would reinstall it. dovecot restarts once",
+      "conditions": [
+        { "type": "key_is", "name": "IMAP_SYSTEM", "value": "dovecot" },
+        { "type": "file_contains", "path": "/etc/dovecot/conf.d/15-lda.conf", "value": "# Sieve variant, deployed by h-add-sys-sieve." },
+        { "type": "file_contains", "path": "/etc/dovecot/conf.d/15-lda.conf", "value": "mail_plugins = $mail_plugins quota sieve" },
+        { "type": "file_differs", "source": "share/dovecot/2.3/sieve/15-lda.conf", "target": "/etc/dovecot/conf.d/15-lda.conf" }
+      ],
+      "action": { "type": "function_call", "function": "sieve_lda_conf_apply" },
+      "paths": ["/etc/dovecot/conf.d/15-lda.conf"],
+      "reversible": false
+    },
+    {
+      "id": "sieve-lda-comment-24",
+      "description": "The Sieve variant of 15-lda.conf for dovecot 2.4 says that exim delivers over LMTP, not through dovecot-lda. A comment only, but h-add-sys-sieve compares the file byte for byte, so without this copy every box would read as Sieve not installed and the next repair would reinstall it. dovecot restarts once",
+      "conditions": [
+        { "type": "key_is", "name": "IMAP_SYSTEM", "value": "dovecot" },
+        { "type": "file_contains", "path": "/etc/dovecot/conf.d/15-lda.conf", "value": "# Sieve variant, deployed by h-add-sys-sieve." },
+        { "type": "file_contains", "path": "/etc/dovecot/conf.d/15-lda.conf", "value": "  mail_plugins {" },
+        { "type": "file_differs", "source": "share/dovecot/2.4/sieve/15-lda.conf", "target": "/etc/dovecot/conf.d/15-lda.conf" }
+      ],
+      "action": { "type": "function_call", "function": "sieve_lda_conf_apply" },
+      "paths": ["/etc/dovecot/conf.d/15-lda.conf"],
+      "reversible": false
+    },
+    {
+      "id": "exim-local-delivery",
+      "description": "The exim template loses the local_delivery transport, which no router has used since every mailbox mail goes to dovecot over LMTP, and the catch-all's file_transport line that still named it. Nothing delivers differently. Patched into a file the operator may have edited",
+      "conditions": [
+        { "type": "key_is", "name": "MAIL_SYSTEM", "value": "exim4" },
+        { "type": "file_patch_pending", "source": "share/updates/patches/0.43/exim-local-delivery.patch", "target": "/etc/exim4/exim4.conf.template" }
+      ],
+      "action": { "type": "function_call", "function": "exim_local_delivery_off_apply" },
+      "paths": ["/etc/exim4/exim4.conf.template"],
+      "reversible": false
+    },
+    {
+      "id": "light-green-theme-off",
+      "description": "The light-green theme is gone: its only difference was a darker green, and the accent choice covers that. The global theme and every user theme on light-green move to light, and the file leaves the theme list",
+      "conditions": [
+        { "type": "path_exists", "path": "/usr/local/hestia/web/css/src/themes/light-green.css" }
+      ],
+      "action": { "type": "function_call", "function": "light_green_theme_off_apply" },
+      "paths": ["/etc/hestia/conf/hestia.conf", "/etc/hestia/users", "/usr/local/hestia/web/css/src/themes/light-green.css"],
+      "reversible": false
+    },
+    {
+      "id": "panel-logo-csp",
+      "description": "An uploaded panel logo may be an SVG. The panel Caddy sends a Content-Security-Policy for /images/custom/, so such a file opened directly runs no script in the panel's origin. Edited in place, since the site carries the panel port; Caddy restarts with the update",
+      "conditions": [
+        { "type": "file_lacks", "path": "/etc/caddy/hestia.conf", "value": "header /images/custom/" }
+      ],
+      "action": { "type": "function_call", "function": "panel_logo_csp_apply" },
+      "paths": ["/etc/caddy/hestia.conf"],
+      "reversible": false
+    },
+    {
+      "id": "pma-accent",
+      "description": "phpMyAdmin's navigation takes the panel accent, so a customer with several boxes sees which one they are in. phpMyAdmin reads its custom header from its own directory, where Debian ships no link to the /etc file it does ship; h-update-sys-pma-accent writes the style and the link, and every later accent change calls it again",
+      "conditions": [
+        {
+          "type": "path_exists",
+          "path": "/usr/share/phpmyadmin/index.php"
+        },
+        {
+          "type": "path_absent",
+          "path": "/usr/share/phpmyadmin/config.header.inc.php"
+        }
+      ],
+      "action": {
+        "type": "function_call",
+        "function": "pma_accent_apply"
+      },
+      "paths": [
+        "/etc/phpmyadmin/config.header.inc.php",
+        "/usr/share/phpmyadmin/config.header.inc.php"
+      ],
+      "reversible": false
+    },
+    {
+      "id": "white-label-logo-command-off",
+      "description": "h-update-white-label-logo goes: the panel takes an uploaded logo from web/images/custom/ directly, and that is where the command read from, so a logo placed for it keeps showing",
+      "conditions": [
+        { "type": "path_exists", "path": "/usr/local/hestia/bin/h-update-white-label-logo" }
+      ],
+      "action": { "type": "path_delete", "path": "/usr/local/hestia/bin/h-update-white-label-logo" },
+      "paths": ["/usr/local/hestia/bin/h-update-white-label-logo"],
+      "reversible": false
+    },
+    {
+      "id": "white-label-logo-defaults-off",
+      "description": "web/images/default/ goes with h-update-white-label-logo, the only reader of these copies of the shipped logos",
+      "conditions": [
+        { "type": "path_exists", "path": "/usr/local/hestia/web/images/default" }
+      ],
+      "action": { "type": "path_delete", "path": "/usr/local/hestia/web/images/default" },
+      "paths": ["/usr/local/hestia/web/images/default"],
+      "reversible": false
+    }
+  ]
+}

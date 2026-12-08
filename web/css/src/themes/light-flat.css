@@ -12,6 +12,7 @@
 	/* Top Bar */
 	--top-bar-background: var(--brand-anthracite);
 	--top-bar-box-shadow: none;
+	--top-bar-border-bottom: 1px solid #fff;
 }
 
 /* Top bar
@@ -69,10 +70,10 @@
 
 .units-table-cell {
 	& a {
-		color: var(--brand-green);
+		color: var(--brand-accent);
 
 		&:hover {
-			color: var(--brand-green);
+			color: var(--brand-accent);
 		}
 	}
 }
@@ -115,15 +116,15 @@
 
 .button {
 	box-shadow: none;
-	background: linear-gradient(to bottom, rgb(235 246 238 / 100%) 0%, rgb(223 241 228 / 100%) 100%);
+	background: linear-gradient(to bottom, color-mix(in srgb, var(--brand-accent) 9%, #fff) 0%, color-mix(in srgb, var(--brand-accent) 15%, #fff) 100%);
 
 	&:hover {
-		color: var(--brand-green-dark);
+		color: var(--brand-accent-dark);
 		box-shadow: none;
 		background: linear-gradient(
 			to bottom,
-			rgb(241 250 243 / 100%) 0%,
-			rgb(227 245 232 / 100%) 100%
+			color-mix(in srgb, var(--brand-accent) 6%, #fff) 0%,
+			color-mix(in srgb, var(--brand-accent) 12%, #fff) 100%
 		);
 	}
 
@@ -131,8 +132,8 @@
 		box-shadow: none;
 		background: linear-gradient(
 			to bottom,
-			rgb(210 240 218 / 100%) 0%,
-			rgb(194 234 204 / 100%) 100%
+			color-mix(in srgb, var(--brand-accent) 20%, #fff) 0%,
+			color-mix(in srgb, var(--brand-accent) 27%, #fff) 100%
 		);
 	}
 }

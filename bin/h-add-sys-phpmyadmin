@@ -117,6 +117,7 @@ fi
 cp -f "$HESTIA/share/panel-php/pool.d/phpmyadmin.conf" /etc/php/hestia/fpm/pool.d/phpmyadmin.conf
 systemctl reload hestia-php 2> /dev/null || systemctl restart hestia-php 2> /dev/null || true
 $BIN/h-change-sys-db-alias pma "${DB_PMA_ALIAS:-phpmyadmin}" > /dev/null 2>&1 || true
+$BIN/h-update-sys-pma-accent || echo "[ ! ] phpMyAdmin navigation keeps its own color"
 
 $BIN/h-log-action "system" "Info" "Plugins" "phpMyAdmin installed (OS package)."
 log_event "$OK" "$ARGUMENTS"

@@ -5,7 +5,7 @@
     "upstream_branch": "upstream/hestiacp",
     "upstream_ref": "b78dc4b7d",
     "upstream_ref_date": "2026-12-01",
-    "last_updated": "2026-12-05",
+    "last_updated": "2026-12-08",
     "divergence_method": "churn = (added+removed)/(upstream_lines+our_lines)*100, from `git diff --numstat` between the two blobs. RAW: includes the mechanical v-*->h-* rename + path churn (install/->share/, CONF_DIR), so it OVERSTATES semantic divergence. Triage, not truth. BINARY files are measured by byte identity instead (pct 0 or 100, method \"bytes\"): a line diff on a binary reports nothing at all - git numstat prints \"-\" - which silently read as 0% churn and typed a differing font or image as verbatim.",
     "source_type_values": {
       "verbatim": "Upstream file we track closely (churn <=3%). Mechanical: reseeded from the measured pct on every recompute, never set by hand.",
@@ -19,12 +19,12 @@
       "bin/v-delete-user-wp-cli": "Upstream #5787, the delete for the per-user copy above; moot without it."
     },
     "aggregate": {
-      "upstream_mapped_files": 400,
-      "eigenbau_files": 155,
+      "upstream_mapped_files": 399,
+      "eigenbau_files": 157,
       "weighted_pct": 49,
       "weighted_pct_note": "text files only - binary entries are byte-compared, not line-counted",
-      "files_total": 555,
-      "files_mapped": 400
+      "files_total": 556,
+      "files_mapped": 399
     },
     "recompute_rule": "Reseed before every minor release: recompute against the current upstream/hestiacp snapshot and let source_type follow the fresh pct. verbatim/derived is a bucketing of the measured number, so it goes stale exactly when the number does - it drifted 80 entries out of step once (#551). eigenbau is the one curated value and a recompute never touches it. Byte-compared entries carry no pct at all - there is no percentage to have: the reseed reads their `identical` flag, text entries their pct."
   },
@@ -317,14 +317,14 @@
       "source_type": "derived",
       "upstream_path": "bin/v-add-letsencrypt-domain",
       "upstream_ref": "b78dc4b7d",
-      "last_reconciled": "2026-12-05",
+      "last_reconciled": "2026-12-08",
       "divergence": {
         "upstream_lines": 696,
-        "our_lines": 629,
-        "added": 297,
-        "removed": 364,
-        "pct": 49,
-        "measured_at": "2026-12-05"
+        "our_lines": 636,
+        "added": 305,
+        "removed": 365,
+        "pct": 50,
+        "measured_at": "2026-12-08"
       },
       "note": ""
     },
@@ -1735,14 +1735,14 @@
       "source_type": "derived",
       "upstream_path": "bin/v-change-sys-config-value",
       "upstream_ref": "b78dc4b7d",
-      "last_reconciled": "2026-11-06",
+      "last_reconciled": "2026-12-08",
       "divergence": {
         "upstream_lines": 69,
-        "our_lines": 74,
-        "added": 51,
+        "our_lines": 78,
+        "added": 55,
         "removed": 46,
-        "pct": 67,
-        "measured_at": "2026-11-06"
+        "pct": 68,
+        "measured_at": "2026-12-08"
       },
       "note": ""
     },
@@ -1907,6 +1907,15 @@
       "upstream_path": null,
       "upstream_ref": null,
       "last_reconciled": "2026-09-26",
+      "divergence": null,
+      "note": ""
+    },
+    {
+      "path": "h-change-sys-logo",
+      "source_type": "eigenbau",
+      "upstream_path": null,
+      "upstream_ref": null,
+      "last_reconciled": "2026-12-06",
       "divergence": null,
       "note": ""
     },
@@ -7164,14 +7173,14 @@
       "source_type": "derived",
       "upstream_path": "bin/v-update-letsencrypt-ssl",
       "upstream_ref": "b78dc4b7d",
-      "last_reconciled": "2026-11-23",
+      "last_reconciled": "2026-12-08",
       "divergence": {
         "upstream_lines": 210,
-        "our_lines": 180,
-        "added": 70,
+        "our_lines": 182,
+        "added": 72,
         "removed": 100,
         "pct": 43,
-        "measured_at": "2026-11-23"
+        "measured_at": "2026-12-08"
       },
       "note": ""
     },
@@ -7303,6 +7312,15 @@
         "pct": 60,
         "measured_at": "2026-11-06"
       },
+      "note": ""
+    },
+    {
+      "path": "h-update-sys-pma-accent",
+      "source_type": "eigenbau",
+      "upstream_path": null,
+      "upstream_ref": null,
+      "last_reconciled": "2026-12-07",
+      "divergence": null,
       "note": ""
     },
     {
@@ -7703,22 +7721,6 @@
         "added": 8,
         "removed": 33,
         "pct": 30,
-        "measured_at": "2026-11-06"
-      },
-      "note": ""
-    },
-    {
-      "path": "h-update-white-label-logo",
-      "source_type": "derived",
-      "upstream_path": "bin/v-update-white-label-logo",
-      "upstream_ref": "b78dc4b7d",
-      "last_reconciled": "2026-11-06",
-      "divergence": {
-        "upstream_lines": 67,
-        "our_lines": 42,
-        "added": 27,
-        "removed": 52,
-        "pct": 72,
         "measured_at": "2026-11-06"
       },
       "note": ""

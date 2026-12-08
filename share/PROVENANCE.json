@@ -5,7 +5,7 @@
     "upstream_branch": "upstream/hestiacp",
     "upstream_ref": "b78dc4b7d",
     "upstream_ref_date": "2026-12-01",
-    "last_updated": "2026-12-05",
+    "last_updated": "2026-12-08",
     "divergence_method": "churn = (added+removed)/(upstream_lines+our_lines)*100 from `git diff --numstat`. RAW - overstates semantic divergence. Triage, not truth. BINARY files are measured by byte identity instead (pct 0 or 100, method \"bytes\"): a line diff on a binary reports nothing at all - git numstat prints \"-\" - which silently read as 0% churn and typed a differing font or image as verbatim.",
     "source_type_values": {
       "verbatim": "Upstream file we track closely (churn <=3%). Mechanical: reseeded from the measured pct on every recompute, never set by hand.",
@@ -16,10 +16,10 @@
     "reorg_note": "#119 dissolved upstream install/deb/ into share/; paths do not line up 1:1. Matches are exact-path first, then unique basename; unmatched files are marked eigenbau with a note and need manual origin confirmation. Best-effort, not authoritative.",
     "aggregate": {
       "upstream_mapped_files": 78,
-      "eigenbau_files": 185,
+      "eigenbau_files": 175,
       "weighted_pct": 11,
       "weighted_pct_note": "text files only - binary entries are byte-compared, not line-counted",
-      "files_total": 263,
+      "files_total": 253,
       "files_mapped": 78
     },
     "recompute_rule": "Reseed before every minor release: recompute against the current upstream/hestiacp snapshot and let source_type follow the fresh pct. verbatim/derived is a bucketing of the measured number, so it goes stale exactly when the number does - it drifted 80 entries out of step once (#551). eigenbau is the one curated value and a recompute never touches it. Byte-compared entries carry no pct at all - there is no percentage to have: the reseed reads their `identical` flag, text entries their pct."
@@ -973,14 +973,14 @@
       "source_type": "derived",
       "upstream_path": "install/deb/exim/exim4.conf.template",
       "upstream_ref": "b78dc4b7d",
-      "last_reconciled": "2026-11-25",
+      "last_reconciled": "2026-12-08",
       "divergence": {
         "upstream_lines": 508,
-        "our_lines": 772,
-        "added": 389,
-        "removed": 125,
+        "our_lines": 743,
+        "added": 372,
+        "removed": 137,
         "pct": 40,
-        "measured_at": "2026-11-25"
+        "measured_at": "2026-12-08"
       },
       "note": "exact install/deb path"
     },
@@ -2286,51 +2286,6 @@
       "note": ""
     },
     {
-      "path": "updates/0.31.json",
-      "source_type": "eigenbau",
-      "upstream_path": null,
-      "upstream_ref": null,
-      "last_reconciled": "2026-11-07",
-      "divergence": null,
-      "note": "HestiaRE-native: the v0.31 update manifest. Upstream has no update path of this shape."
-    },
-    {
-      "path": "updates/0.32.json",
-      "source_type": "eigenbau",
-      "upstream_path": null,
-      "upstream_ref": null,
-      "last_reconciled": "2026-11-10",
-      "divergence": null,
-      "note": "HestiaRE-native: the v0.32 update manifest. Upstream has no update path of this shape."
-    },
-    {
-      "path": "updates/0.33.json",
-      "source_type": "eigenbau",
-      "upstream_path": null,
-      "upstream_ref": null,
-      "last_reconciled": "2026-11-14",
-      "divergence": null,
-      "note": "HestiaRE-native: the v0.33 update manifest. Upstream has no update path of this shape."
-    },
-    {
-      "path": "updates/0.34.json",
-      "source_type": "eigenbau",
-      "upstream_path": null,
-      "upstream_ref": null,
-      "last_reconciled": "2026-11-14",
-      "divergence": null,
-      "note": "HestiaRE-native: the v0.34 update manifest. Upstream has no update path of this shape."
-    },
-    {
-      "path": "updates/0.35.json",
-      "source_type": "eigenbau",
-      "upstream_path": null,
-      "upstream_ref": null,
-      "last_reconciled": "2026-11-17",
-      "divergence": null,
-      "note": "HestiaRE-native: the v0.35 update manifest. Upstream has no update path of this shape."
-    },
-    {
       "path": "updates/0.36.json",
       "source_type": "eigenbau",
       "upstream_path": null,
@@ -2376,6 +2331,15 @@
       "note": "HestiaRE-native: the v0.42 update manifest."
     },
     {
+      "path": "updates/0.43.json",
+      "source_type": "eigenbau",
+      "upstream_path": null,
+      "upstream_ref": null,
+      "last_reconciled": "2026-12-08",
+      "divergence": null,
+      "note": "HestiaRE-native: the v0.43 update manifest."
+    },
+    {
       "path": "updates/README.md",
       "source_type": "eigenbau",
       "upstream_path": null,
@@ -2383,51 +2347,6 @@
       "last_reconciled": "2026-09-13",
       "divergence": null,
       "note": ""
-    },
-    {
-      "path": "updates/patches/0.33/exim-forward-errors.patch",
-      "source_type": "eigenbau",
-      "upstream_path": null,
-      "upstream_ref": null,
-      "last_reconciled": "2026-11-14",
-      "divergence": null,
-      "note": "HestiaRE-native (#1336): patch an update applies to a box's exim template, which the operator may have edited."
-    },
-    {
-      "path": "updates/patches/0.35/exim-quota-status.patch",
-      "source_type": "eigenbau",
-      "upstream_path": null,
-      "upstream_ref": null,
-      "last_reconciled": "2026-11-17",
-      "divergence": null,
-      "note": "HestiaRE-native (#1337): patch an update applies to a box's exim template, which the operator may have edited."
-    },
-    {
-      "path": "updates/patches/0.35/exim-ratelimit-inbound.patch",
-      "source_type": "eigenbau",
-      "upstream_path": null,
-      "upstream_ref": null,
-      "last_reconciled": "2026-11-17",
-      "divergence": null,
-      "note": "HestiaRE-native (#1366): patch an update applies to a box's exim template, which the operator may have edited."
-    },
-    {
-      "path": "updates/patches/0.35/exim-sieve-forward.patch",
-      "source_type": "eigenbau",
-      "upstream_path": null,
-      "upstream_ref": null,
-      "last_reconciled": "2026-11-17",
-      "divergence": null,
-      "note": "HestiaRE-native (#1337): patch an update applies to a box's exim template, which the operator may have edited."
-    },
-    {
-      "path": "updates/patches/0.35/exim-sieve-only.patch",
-      "source_type": "eigenbau",
-      "upstream_path": null,
-      "upstream_ref": null,
-      "last_reconciled": "2026-11-17",
-      "divergence": null,
-      "note": "HestiaRE-native (#1337): patch an update applies to a box's exim template, which the operator may have edited."
     },
     {
       "path": "updates/patches/0.39/exim-authresults-rspamd.patch",
@@ -2455,6 +2374,15 @@
       "last_reconciled": "2026-11-28",
       "divergence": null,
       "note": "HestiaRE-native (#1501): sums of the PHP profiles v0.40 shipped, so the update tells an edited profile from a shipped one."
+    },
+    {
+      "path": "updates/patches/0.43/exim-local-delivery.patch",
+      "source_type": "eigenbau",
+      "upstream_path": null,
+      "upstream_ref": null,
+      "last_reconciled": "2026-12-08",
+      "divergence": null,
+      "note": "HestiaRE-native (#1534): drops the local_delivery transport no router uses since delivery moved to LMTP."
     },
     {
       "path": "upstream/sync-upstream.sh",

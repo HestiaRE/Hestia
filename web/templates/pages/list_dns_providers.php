@@ -104,7 +104,7 @@ $dns_state_labels = [
 		</div>
 	<?php } ?>
 
-	<?php $provider_names = ["autodns" => "InterNetX AutoDNS", "porkbun" => "Porkbun"]; ?>
+	<?php $provider_names = ["autodns" => "InterNetX AutoDNS", "namesilo" => "NameSilo", "porkbun" => "Porkbun"]; ?>
 	<form method="post" action="/list/dns/?providers=1" class="form-container" x-data="{ provider: <?= tohtml(json_encode((string) (reset($drivers) ?: ""), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_THROW_ON_ERROR)) ?> }">
 		<input type="hidden" name="token" value="<?= tohtml($_SESSION["token"]) ?>">
 		<h2 class="u-mb10"><?= tohtml(_("Add Account")) ?></h2>
@@ -131,6 +131,7 @@ $dns_state_labels = [
 				</button>
 			</div>
 			<small class="hint" x-show="provider === 'autodns'"><?= tohtml(_("InterNetX: a key from User management > API with the rights DNS zone query, 0202002 (zone stream) and DNS zone update (bulk). Leave DNS zone update itself off.")) ?></small>
+			<small class="hint" x-cloak x-show="provider === 'namesilo'"><?= tohtml(_("NameSilo: a key from the API Manager of the account. Its name servers answer a change only after minutes, so its zones get no DNS-01: Let's Encrypt goes by HTTP-01 alone and leaves a wildcard alias out. A TTL below one hour is raised to it.")) ?></small>
 			<small class="hint" x-cloak x-show="provider === 'porkbun'"><?= tohtml(_("Porkbun: a key from Account > API Access with the permissions read and dns. API access has to be on for the domains, per domain or with Opt In All Domains.")) ?></small>
 		</div>
 		<div class="u-mb10" x-cloak x-show="provider === 'porkbun'">

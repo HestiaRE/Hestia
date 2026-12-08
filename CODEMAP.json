@@ -172,6 +172,7 @@
         "include/dns-provider.sh",
         "include/dns-compare.php",
         "include/dns-providers/autodns.sh",
+        "include/dns-providers/namesilo.sh",
         "include/dns-providers/porkbun.sh"
       ],
       "language": "bash",
@@ -1087,6 +1088,7 @@
         "include/dns-provider.sh",
         "include/dns-compare.php",
         "include/dns-providers/autodns.sh",
+        "include/dns-providers/namesilo.sh",
         "include/dns-providers/porkbun.sh",
         "bin/h-list-dns-zones",
         "bin/h-list-dns-zone",

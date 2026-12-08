@@ -5,7 +5,7 @@
     "upstream_branch": "upstream/hestiacp",
     "upstream_ref": "b78dc4b7d",
     "upstream_ref_date": "2026-12-01",
-    "last_updated": "2026-12-05",
+    "last_updated": "2026-12-08",
     "divergence_method": "churn = (added+removed)/(upstream_lines+our_lines)*100, from a line diff between the two blobs. RAW: includes the mechanical v-*->h-* rename + path churn (install/->share/, CONF_DIR, func/->include/), so it OVERSTATES semantic divergence. Triage, not truth. BINARY files are measured by byte identity instead (pct 0 or 100, method \"bytes\"): a line diff on a binary reports nothing at all - git numstat prints \"-\" - which silently read as 0% churn and typed a differing font or image as verbatim.",
     "source_type_values": {
       "verbatim": "Upstream file we track closely (churn <=3%). Mechanical: reseeded from the measured pct on every recompute, never set by hand.",
@@ -20,10 +20,10 @@
     },
     "aggregate": {
       "upstream_mapped_files": 9,
-      "eigenbau_files": 32,
+      "eigenbau_files": 33,
       "weighted_pct": 63,
       "weighted_pct_note": "text files only - binary entries are byte-compared, not line-counted",
-      "files_total": 41,
+      "files_total": 42,
       "files_mapped": 9
     },
     "scope": "include",
@@ -295,14 +295,14 @@
       "source_type": "derived",
       "upstream_path": "func/main.sh",
       "upstream_ref": "b78dc4b7d",
-      "last_reconciled": "2026-12-05",
+      "last_reconciled": "2026-12-08",
       "divergence": {
         "upstream_lines": 2618,
-        "our_lines": 3424,
-        "added": 2136,
+        "our_lines": 3423,
+        "added": 2135,
         "removed": 1330,
         "pct": 57,
-        "measured_at": "2026-12-05"
+        "measured_at": "2026-12-08"
       },
       "note": "Carries the HestiaRE input hardening (single-eval object parser, source_conf, validator char classes) and the BIN/SBIN/CONF_DIR anchors."
     },

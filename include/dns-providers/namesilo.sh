@@ -18,16 +18,21 @@ DNSP_NAMESILO_ACME=no
 # key is refused, 2 for any other failure, the provider's text in DNSP_ERROR. Globals, not stdout: a $() would lose
 # DNSP_ERROR.
 dnsp_namesilo_req() {
-	local out code json rcode text
+	local out code json rcode text try
 	# The key is spliced into curl's config: anything but letters and digits could end its quoted URL.
 	[[ "$DNSP_KEY" =~ ^[A-Za-z0-9]+$ ]] || {
 		DNSP_ERROR='key refused: a NameSilo key is letters and digits only'
 		return 1
 	}
-	dnsp_throttle 0.3
-	out=$(printf 'url = "%s/%s?version=1&type=json&key=%s%s"\n' "$DNSP_NAMESILO_URL" "$1" "$DNSP_KEY" "${2:+&$2}" \
-		| curl -sS --connect-timeout 5 -m 30 -K - -A "HestiaRE/${VERSION:-0}" -w '\n%{http_code}' 2>&1)
-	code=${out##*$'\n'}
+	# No limit showed at 40 calls in a row and no answer names one, so a 429 waits a fixed 5 s, once.
+	for try in 1 2; do
+		dnsp_throttle 0.3
+		out=$(printf 'url = "%s/%s?version=1&type=json&key=%s%s"\n' "$DNSP_NAMESILO_URL" "$1" "$DNSP_KEY" "${2:+&$2}" \
+			| curl -sS --connect-timeout 5 -m 30 -K - -A "HestiaRE/${VERSION:-0}" -w '\n%{http_code}' 2>&1)
+		code=${out##*$'\n'}
+		[ "$code" = 429 ] && [ "$try" = 1 ] || break
+		sleep 5
+	done
 	json=${out%$'\n'*}
 	DNSP_BODY=''
 	read -r rcode text < <(jq -r '[(.reply.code // "-" | tostring), (.reply.detail // "")] | join(" ")' <<< "$json" 2> /dev/null)
@@ -65,8 +70,15 @@ dnsp_namesilo_zones() {
 		# A name that is no host name would end up in file names, arguments and the table columns.
 		jq -r '.reply.domains // [] | if type == "array" then .[] else . end | [(.domain | ascii_downcase), "-"]
 			| select(.[0] | test("^[a-z0-9_]([a-z0-9_.-]*[a-z0-9])?$")) | join("\t")' <<< "$DNSP_BODY"
-		total=$(jq -r '.reply.pager.total // 0' <<< "$DNSP_BODY")
-		[[ "$total" =~ ^[0-9]+$ ]] && [ $((page * 500)) -lt "$total" ] || return 0
+		total=$(jq -r '.reply.pager.total // empty' <<< "$DNSP_BODY")
+		# Without the pager a full page would end the list in silence, so only a short one may.
+		if ! [[ "$total" =~ ^[0-9]+$ ]]; then
+			[ "$(jq -r '.reply.domains // [] | if type == "array" then length else 1 end' <<< "$DNSP_BODY")" -lt 500 ] \
+				&& return 0
+			DNSP_ERROR="listDomains page $page came without its pager, the zone list would be cut short"
+			return 2
+		fi
+		[ $((page * 500)) -lt "$total" ] || return 0
 		page=$((page + 1))
 	done
 }
@@ -75,7 +87,7 @@ dnsp_namesilo_zones() {
 # record relative to the zone (@ for the apex), stores a value as sent (a target with or without its final dot, a TXT
 # unquoted, a quote part of the text), keeps the priority apart as distance and joins SRV and CAA with colons.
 dnsp_namesilo_records() {
-	dnsp_namesilo_req dnsListRecords "domain=$1" || return
+	dnsp_namesilo_req dnsListRecords "domain=$(jq -rn --arg z "$1" '$z | @uri')" || return
 	jq -r --arg z "$1" --arg ns "$DNSP_NAMESILO_NS" '
 		def abs: ascii_downcase | rtrimstr(".") + ".";
 		def ctl: "[[:cntrl:]]";
@@ -100,7 +112,7 @@ dnsp_namesilo_records() {
 # between. The first failure stops the run, and DNSP_ERROR says how many changes went out before it.
 dnsp_namesilo_change() {
 	local ops line op query n=0 total rc
-	dnsp_namesilo_req dnsListRecords "domain=$1" || return
+	dnsp_namesilo_req dnsListRecords "domain=$(jq -rn --arg z "$1" '$z | @uri')" || return
 	ops=$(jq -R -n -r --arg z "$1" --argjson cur "$DNSP_BODY" --argjson min "$DNSP_NAMESILO_TTL_MIN" '
 		[inputs | select(length > 0) | split("\t")
 			| {op: .[0], rel: .[1], type: .[2], prio: .[3], ttl: .[4], value: .[5]}] as $l
@@ -112,7 +124,7 @@ dnsp_namesilo_change() {
 		def rank: if .op == "rem" and (.type == "CNAME" or (.rel | IN($alone[]))) then 0 elif .op == "add" then 1 else 2 end;
 		$l | sort_by(rank)[]
 		| if .op == "rem" then (rec(.) | .record_id // "" | tostring) as $id
-				| if $id == "" then "missing\t\(.rel) \(.type) \(.value)" else "rem\tdomain=\($z)&rrid=\($id | @uri)" end
+				| if $id == "" then "missing\t\(.rel) \(.type) \(.value)" else "rem\tdomain=\($z | @uri)&rrid=\($id | @uri)" end
 			else "add\t" + ([["domain", $z], ["rrtype", .type], ["rrhost", (if .rel == "@" then "" else .rel end)],
 				["rrvalue", (if .type == "SRV" then (.value | split(" ") | join(":"))
 					elif .type == "CAA" then (.value | capture("^(?<f>[0-9]+) +(?<t>[A-Za-z]+) +\"?(?<v>.*?)\"?$")

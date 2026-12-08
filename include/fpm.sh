@@ -73,16 +73,20 @@ customer_fpm_foreign_sockets() {
 	echo "${held# }"
 }
 
-# customer_fpm_test USER VERSION: write the customer's [global] for VERSION and test it with all their pools there.
+# customer_fpm_test USER VERSION: write the customer's [global] for VERSION and test it with all their pools there, and
+# with the admin's ini of the customer as the unit reads it. PHP starts despite a broken ini line, so that is a warning.
 customer_fpm_test() {
-	local user="$1" ver="$2" global new out
+	local user="$1" ver="$2" global new out scan
 	global="/etc/php/$ver/fpm/users/$user.conf"
 	new=$(sed -e "s|%version%|$ver|g" -e "s|%user%|$user|g" "$CUSTOMER_FPM_GLOBAL_SRC") || return 1
 	[ -f "$global" ] && [ "$(< "$global")" = "$new" ] || { printf '%s\n' "$new" > "$global" && chmod 644 "$global"; }
-	if ! out=$("/usr/sbin/php-fpm$ver" -t --fpm-config "$global" 2>&1); then
+	scan=$(sed -n 's/^Environment=PHP_INI_SCAN_DIR=//p' "/etc/systemd/system/hestia-php$ver-fpm@.service" 2> /dev/null)
+	if ! out=$(PHP_INI_SCAN_DIR="${scan//%i/$user}" "/usr/sbin/php-fpm$ver" -t --fpm-config "$global" 2>&1); then
 		echo "Error: the PHP $ver master of $user fails its test, left as it runs: $(grep -m1 -iE 'error' <<< "$out")" >&2
 		return 1
 	fi
+	grep -E "$CONF_DIR/users/$user/php/" <<< "$out" | sed "s/^/Warning: PHP $ver of $user: /" | head -n 5 >&2
+	return 0
 }
 
 # customer_fpm_sync USER VERSION [ensure]: bring the customer's master of VERSION in line with their pools on disk.

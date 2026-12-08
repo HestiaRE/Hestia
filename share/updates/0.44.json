@@ -8,6 +8,14 @@
       "action": { "type": "function_call", "function": "opcache_isolation_apply" },
       "paths": [],
       "reversible": false
+    },
+    {
+      "id": "customer-fpm-ini",
+      "description": "Every customer PHP master reads the admin's ini files of the customer: /etc/hestia/users/<user>/php/*.ini for all its versions, then php/<version>/*.ini, after the version's conf.d. The unit of each version changes, and the running masters of that version restart once, a reload would keep the old environment.",
+      "conditions": [{ "type": "customer_fpm_unit_behind" }],
+      "action": { "type": "function_call", "function": "customer_fpm_unit_apply" },
+      "paths": [],
+      "reversible": false
     }
   ]
 }

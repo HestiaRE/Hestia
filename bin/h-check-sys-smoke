@@ -1326,9 +1326,8 @@ check_apache_fpm_pinning() {
 	fi
 }
 
-# Every customer PHP version shares one OPcache among its pools; these three keep a script out of the others' cached
-# files and off the cache API. Read from the FPM binary, with disable_functions as the control that it read the FPM ini
-# and not the CLI one. Not covered: a value a request sets through PHP_ADMIN_VALUE, which FPM honours (stage 2).
+# The OPcache drop-in of every customer PHP version: a cached script only for a user who may read it, inside its root.
+# Read from the FPM binary, with disable_functions as the control that it read the FPM ini and not the CLI one. Not covered: a value a request sets through PHP_ADMIN_VALUE, which FPM honours (stage 2).
 check_opcache_isolation() {
 	local list v i gaps='' n=0
 	list=$("$BIN/h-list-sys-php" plain 2> /dev/null)

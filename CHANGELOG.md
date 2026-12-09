@@ -20,8 +20,15 @@ the releases of the command audit, into another.
   php.ini and without a pool template; a pool's `php_admin_value` still wins. `h-restart-web-backend yes "" <user>`
   loads a change and names a broken line. The files travel in the backup: restic restores them, a tar archive only to
   `php-restored/`, for the admin to check, since the customer can edit the archive.
+- **Dark red as a panel accent** (#1547), beside green, orange, violet, blue, yellow and beige; phpMyAdmin follows it.
+  On the dark themes it is lighter, a dark red would not read there.
 
 ### Changed
+
+- **White Label is Branding now** (#1547): the page under Server settings, at `/edit/server/branding/`. The old
+  address redirects.
+- **The shipped application name is Hestia Control** (#1547) instead of Hestia Control Panel, for fresh installs. An
+  existing box keeps its name until it is changed on the Branding page.
 
 - **Customer PHP no longer restricts the OPcache API** (#1545). Each customer runs an own PHP-FPM master with an own
   OPcache since v0.41, so `opcache_*` from a customer's site reaches only its own scripts. `opcache.restrict_api` broke

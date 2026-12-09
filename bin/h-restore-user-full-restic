@@ -100,6 +100,8 @@ if [ -f "$tmpdir/hestia/backup-excludes.conf" ]; then
 		"$USER_DATA/backup-excludes.conf" backup_excludes \
 		|| echo "Warning: the archived backup-excludes.conf carries no usable keys and was skipped"
 fi
+# Active again, unlike from a tar archive: this package is not the customer's to edit.
+user_php_ini_copy "$tmpdir/hestia/php" "$USER_DATA/php" || echo "Warning: the archived PHP ini could not be restored"
 
 # Without it every chown below matches nothing and the home stays owned by the old uid.
 if ! restore_passwd_read "$tmpdir/pam/passwd"; then

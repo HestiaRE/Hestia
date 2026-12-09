@@ -195,6 +195,23 @@ upd_cond_apache_cgi_present() {
 	upd_cond_package_installed libapache2-mod-fcgid || upd_cond_package_installed apache2-suexec-custom
 }
 
+# customer_fpm_unit_behind: an installed version's customer master unit differs from the tree's template. A version
+# without the unit is fpm_per_customer_behind's.
+upd_cond_customer_fpm_unit_behind() {
+	local out v f
+	out=$("$UPDATE_ROOT/bin/h-list-sys-php" plain 2> /dev/null) || {
+		echo "update: customer_fpm_unit_behind could not ask h-list-sys-php" >&2
+		return 2
+	}
+	while read -r v; do
+		[ -n "$v" ] || continue
+		f="/etc/systemd/system/hestia-php$v-fpm@.service"
+		[ -f "$f" ] || continue
+		[ "$(< "$f")" = "$(sed "s|%version%|$v|g" "$UPDATE_ROOT/share/php-fpm/hestia-php-fpm@.service")" ] || return 0
+	done <<< "$out"
+	return 1
+}
+
 # fpm_per_customer_behind: a domain or file manager pool of a customer still in a version master's pool.d, an installed
 # version without the customer master unit, or a customer's pool dir whose master is not enabled. Pools are found from
 # the records, so an operator's own pool in pool.d stays where it is and keeps none of this true. Not covered: a master
@@ -506,7 +523,7 @@ UPDATE_CALLABLE=(proc_hardening_apply customer_php_limit_apply panel_session_cle
 	nginx_early_data_off_apply exim_null_sender_domain_apply dovecot_mail_compress_apply
 	php_meta_off_apply backup_export_protect_apply opcache_isolation_apply web_isolation_apply fpm_per_customer_apply
 	apache_cgi_off_apply apache_nocgi_apply exim_local_delivery_off_apply sieve_lda_conf_apply light_green_theme_off_apply
-	panel_logo_csp_apply pma_accent_apply)
+	panel_logo_csp_apply pma_accent_apply customer_fpm_unit_apply)
 
 upd_act_key_set() {
 	[ "$(upd_key_value "$1")" = "$2" ] && return 0
@@ -622,7 +639,7 @@ upd_condition() {
 		docker_map_drift | mysql_wildcard_grants | backup_export_adopted | web_isolation_behind | php_ini_missing)
 			"upd_cond_$t" "$@"
 			;;
-		fpm_per_customer_behind | apache_cgi_present)
+		fpm_per_customer_behind | apache_cgi_present | customer_fpm_unit_behind)
 			"upd_cond_$t" "$@"
 			;;
 		*)
@@ -1208,6 +1225,34 @@ apache_nocgi_apply() {
 		rm -f "$t"
 		echo "Warning: apache2 did not reload, $t stays out until the next update: journalctl -u apache2" >&2
 	fi
+	return 0
+}
+
+# customer_fpm_unit_apply: every version's template unit as the tree has it, and every running master of a version whose
+# unit changed restarted: a reload keeps the environment of the old start. One failure does not stop the others.
+customer_fpm_unit_apply() {
+	# shellcheck source=/usr/local/hestia/include/fpm.sh
+	source "$HESTIA/include/fpm.sh"
+	local v u changed='' units='' failed=''
+	for v in $("$BIN/h-list-sys-php" plain 2> /dev/null); do
+		[ -f "/etc/systemd/system/hestia-php$v-fpm@.service" ] || continue
+		customer_fpm_unit_write "$v"
+		case $? in
+			0) changed="$changed $v" ;;
+			2) echo "Warning: PHP $v: the customer master unit could not be written, the next update tries again" >&2 ;;
+		esac
+	done
+	[ -n "$changed" ] || return 0
+	systemctl daemon-reload
+	for v in $changed; do
+		for u in $(customer_fpm_users "$v"); do
+			systemctl is-active --quiet "$(customer_fpm_unit "$v" "$u")" && units="$units $(customer_fpm_unit "$v" "$u")"
+		done
+	done
+	for u in $units; do
+		systemctl restart "$u" > /dev/null 2>&1 || failed="$failed $u"
+	done
+	[ -z "$failed" ] || echo "Warning: did not come back after the unit change:$failed, journalctl -u <unit>" >&2
 	return 0
 }
 

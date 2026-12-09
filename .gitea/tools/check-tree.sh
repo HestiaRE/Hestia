@@ -206,14 +206,15 @@ check_manifest_status_link() {
 }
 
 # A shipped file or pin reaches an installed box only through an entry in a manifest above the last public release:
-# the entries at or below the update bound are not read. Watched is every pin_differs name and file_differs or
-# file_copy source any manifest has named, including one since removed from the tree: dropping it must not drop what
-# it shipped from the watch. Not covered: a file no manifest has named yet, and a change that ships by a rebuild
+# the entries at or below the update bound are not read. Watched is every pin_differs name and file_differs, file_copy
+# or php_ini_missing source any manifest has named, including one since removed from the tree: dropping it must not
+# drop what it shipped from the watch. Not covered: a file no manifest has named yet, and a change that ships by a rebuild
 # instead of an entry.
 check_update_entries_follow_changes() {
 	local tag m v pin s now was old all c f n=0 changed=0 miss=''
 	local pin_q='.. | objects | select(.type == "pin_differs") | .name // empty'
-	local src_q='.. | objects | select(.type == "file_differs" or .type == "file_copy") | .source // empty'
+	local src_q='.. | objects | select(.type == "file_differs" or .type == "file_copy" or .type == "php_ini_missing")
+		| .source // empty'
 	# The version and its companions (tachyon_sha256, tachyon_plugins) without their $comment keys: pin_differs
 	# compares the version alone, so a companion that moves without it never reaches a box.
 	local pins_q='.software_versions | with_entries(select(.key == $k or (.key | startswith($k + "_"))))

@@ -74,6 +74,11 @@ if [ -n "$_alias" ] && [ -f "$USER_ALIAS_KEYS/$_alias" ] && [ ! -L "$USER_ALIAS_
 		|| check_result "$E_NOTEXIST" "can't copy the SSH keys of the secondary user $_alias"
 fi
 
+if [ -d "$USER_DATA/php" ]; then
+	echo -e "$(date "+%F %T") php" | tee -a $BACKUP/$user/$user.log
+	user_php_ini_copy "$USER_DATA/php" "$tmpdir/hestia/php" || check_result "$E_NOTEXIST" "can't copy the PHP ini of $user"
+fi
+
 if [ -e "$USER_DATA/backup-excludes.conf" ]; then
 	echo -e "$(date "+%F %T") backup-excludes.conf" | tee -a $BACKUP/$user/$user.log
 	cp -r $USER_DATA/backup-excludes.conf $tmpdir/hestia/

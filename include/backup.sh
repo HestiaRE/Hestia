@@ -314,11 +314,28 @@ record_del_field() {
 BACKUP_CONTAINER='hestia'
 
 # BACKUP_USER_DATA_CORE: data-dir entries that travel in NEITHER direction, rebuilt per object
-# (web|mail|db|cron.conf, mail), box-local (backup.conf, dns-move.conf, notes-restored.conf), gone (dns), or secret
-# (restic.conf, auth.log).
+# (web|mail|db|cron.conf, mail), box-local (backup.conf, dns-move.conf, notes-restored.conf, php-restored), gone (dns),
+# or secret (restic.conf, auth.log).
 BACKUP_USER_DATA_CORE='web.conf mail.conf db.conf cron.conf mail backup.conf dns-move.conf notes-restored.conf dns.conf dns
-restic.conf auth.log'
+restic.conf auth.log php-restored'
 BACKUP_USER_DATA_CORE=${BACKUP_USER_DATA_CORE//$'\n'/ }
+# user_php_ini_copy SRC DEST: the admin's PHP ini of a customer (the record dir's php/), regular *.ini files only, at
+# the top or in a version dir. DEST is replaced, but left alone without SRC: an older snapshot has none. rc 1 when a
+# file could not be copied.
+user_php_ini_copy() {
+	local src="$1" dest="$2" f rel d
+	[ -d "$src" ] && [ ! -L "$src" ] || return 0
+	rm -rf "${dest:?}"
+	while IFS= read -r -d '' f; do
+		rel=${f#"$src"/}
+		[[ "$rel" =~ ^([0-9]+\.[0-9]+/)?[A-Za-z0-9._-]+\.ini$ ]] || continue
+		d=$dest
+		[[ "$rel" == */* ]] && d="$dest/${rel%/*}"
+		mkdir -p "$d" && cp "$f" "$dest/$rel" && chmod 644 "$dest/$rel" || return 1
+	done < <(find "$src" -mindepth 1 -maxdepth 2 -type f -name '*.ini' -print0 2> /dev/null)
+	return 0
+}
+
 # What the container says about the ARCHIVE rather than about the customer: written into hestia/ by
 # the backup side, read by probe and restore, never copied into $USER_DATA. .gitea/tools/check-tree.sh
 # holds this against what the writers actually emit, because a hand-kept list is how the last two leaked.

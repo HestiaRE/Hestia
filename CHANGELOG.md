@@ -13,6 +13,14 @@ the releases of the command audit, into another.
 
 ## Unreleased
 
+### Added
+
+- **Own PHP ini values per customer and version** (#1548). Files the admin puts in `/etc/hestia/users/<user>/php/`
+  apply to every PHP version of the customer, those in `php/<version>/` to that version only, on top of the global
+  php.ini and without a pool template; a pool's `php_admin_value` still wins. `h-restart-web-backend yes "" <user>`
+  loads a change and names a broken line. The files travel in the backup: restic restores them, a tar archive only to
+  `php-restored/`, for the admin to check, since the customer can edit the archive.
+
 ### Changed
 
 - **Customer PHP no longer restricts the OPcache API** (#1545). Each customer runs an own PHP-FPM master with an own

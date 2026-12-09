@@ -176,6 +176,7 @@ $accent_labels = [
 	"blue" => _("Blue"),
 	"yellow" => _("Yellow"),
 	"beige" => _("Beige"),
+	"darkred" => _("Dark Red"),
 ];
 $registry = json_decode((string) @file_get_contents($_SERVER["HESTIA"] . "/share/hestia/sys-keys.json"), true);
 $accents = [];

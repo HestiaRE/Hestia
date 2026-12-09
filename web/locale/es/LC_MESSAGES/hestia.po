@@ -732,6 +732,10 @@ msgid "Blue"
 msgstr ""
 
 #: web/edit/server/branding/index.php
+msgid "Dark Red"
+msgstr ""
+
+#: web/edit/server/branding/index.php
 msgid "Green"
 msgstr ""
 

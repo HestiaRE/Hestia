@@ -690,13 +690,13 @@ msgstr "Sie haben keinen Zugriff auf dieses Backup."
 #: web/edit/backup/exclusions/index.php web/edit/cron/index.php
 #: web/edit/db/index.php web/edit/firewall/index.php web/edit/ip/index.php
 #: web/edit/mail/index.php web/edit/package/index.php
-#: web/edit/server/apache2/index.php web/edit/server/clamav-daemon/index.php
-#: web/edit/server/dovecot/index.php web/edit/server/exim4/index.php
-#: web/edit/server/fail2ban/index.php web/edit/server/index.php
-#: web/edit/server/mariadb/index.php web/edit/server/mysql/index.php
-#: web/edit/server/nginx/index.php web/edit/server/php/index.php
-#: web/edit/server/postgresql/index.php web/edit/server/proftpd/index.php
-#: web/edit/server/ssh/index.php web/edit/server/whitelabel/index.php
+#: web/edit/server/apache2/index.php web/edit/server/branding/index.php
+#: web/edit/server/clamav-daemon/index.php web/edit/server/dovecot/index.php
+#: web/edit/server/exim4/index.php web/edit/server/fail2ban/index.php
+#: web/edit/server/index.php web/edit/server/mariadb/index.php
+#: web/edit/server/mysql/index.php web/edit/server/nginx/index.php
+#: web/edit/server/php/index.php web/edit/server/postgresql/index.php
+#: web/edit/server/proftpd/index.php web/edit/server/ssh/index.php
 #: web/edit/user/index.php web/edit/web/index.php
 msgid "Changes have been saved."
 msgstr "Die Änderungen wurden gespeichert."
@@ -723,6 +723,43 @@ msgstr "Die Markierungsschwelle für Spam muss zwischen %s und %s liegen."
 msgid "Spam reject threshold must be between %s and %s."
 msgstr "Die Ablehnungsschwelle für Spam muss zwischen %s und %s liegen."
 
+#: web/edit/server/branding/index.php
+msgid "Beige"
+msgstr "Beige"
+
+#: web/edit/server/branding/index.php
+msgid "Blue"
+msgstr "Blau"
+
+#: web/edit/server/branding/index.php
+msgid "Green"
+msgstr "Grün"
+
+#: web/edit/server/branding/index.php
+msgid "Header Logo"
+msgstr "Logo in der Kopfleiste"
+
+#: web/edit/server/branding/index.php
+msgid "Login Logo"
+msgstr "Logo der Anmeldeseite"
+
+#: web/edit/server/branding/index.php
+msgid "Orange"
+msgstr "Orange"
+
+#: web/edit/server/branding/index.php
+#, php-format
+msgid "The upload failed (code %s)."
+msgstr "Der Upload ist fehlgeschlagen (Code %s)."
+
+#: web/edit/server/branding/index.php
+msgid "Violet"
+msgstr "Violett"
+
+#: web/edit/server/branding/index.php
+msgid "Yellow"
+msgstr "Gelb"
+
 #: web/edit/server/cron/index.php
 msgid "Info (read-only mode): Crontab can only be edited via SSH."
 msgstr "Info (schreibgeschützter Modus): Crontab kann nur über SSH bearbeitet werden."
@@ -738,43 +775,6 @@ msgstr "Das Zeitlimit für inaktive Sitzungen darf nicht weniger als 1 Minute be
 #: web/edit/server/index.php
 msgid "Repository can not be empty"
 msgstr "Das Repository darf nicht leer sein"
-
-#: web/edit/server/whitelabel/index.php
-msgid "Beige"
-msgstr "Beige"
-
-#: web/edit/server/whitelabel/index.php
-msgid "Blue"
-msgstr "Blau"
-
-#: web/edit/server/whitelabel/index.php
-msgid "Green"
-msgstr "Grün"
-
-#: web/edit/server/whitelabel/index.php
-msgid "Header Logo"
-msgstr "Logo in der Kopfleiste"
-
-#: web/edit/server/whitelabel/index.php
-msgid "Login Logo"
-msgstr "Logo der Anmeldeseite"
-
-#: web/edit/server/whitelabel/index.php
-msgid "Orange"
-msgstr "Orange"
-
-#: web/edit/server/whitelabel/index.php
-#, php-format
-msgid "The upload failed (code %s)."
-msgstr "Der Upload ist fehlgeschlagen (Code %s)."
-
-#: web/edit/server/whitelabel/index.php
-msgid "Violet"
-msgstr "Violett"
-
-#: web/edit/server/whitelabel/index.php
-msgid "Yellow"
-msgstr "Gelb"
 
 #: web/edit/user/index.php
 msgid "A secondary user cannot change the contact address."
@@ -1469,10 +1469,11 @@ msgstr "Aug"
 #: web/templates/pages/add_mail_acc.php web/templates/pages/add_package.php
 #: web/templates/pages/add_user.php web/templates/pages/add_web.php
 #: web/templates/pages/edit_backup_exclusions.php
-#: web/templates/pages/edit_cron.php web/templates/pages/edit_db.php
-#: web/templates/pages/edit_firewall.php web/templates/pages/edit_ip.php
-#: web/templates/pages/edit_mail.php web/templates/pages/edit_mail_acc.php
-#: web/templates/pages/edit_package.php web/templates/pages/edit_server.php
+#: web/templates/pages/edit_branding.php web/templates/pages/edit_cron.php
+#: web/templates/pages/edit_db.php web/templates/pages/edit_firewall.php
+#: web/templates/pages/edit_ip.php web/templates/pages/edit_mail.php
+#: web/templates/pages/edit_mail_acc.php web/templates/pages/edit_package.php
+#: web/templates/pages/edit_server.php
 #: web/templates/pages/edit_server_dovecot.php
 #: web/templates/pages/edit_server_httpd.php
 #: web/templates/pages/edit_server_mysql.php
@@ -1481,7 +1482,6 @@ msgstr "Aug"
 #: web/templates/pages/edit_server_php.php
 #: web/templates/pages/edit_server_service.php
 #: web/templates/pages/edit_user.php web/templates/pages/edit_web.php
-#: web/templates/pages/edit_whitelabel.php
 #: web/templates/pages/list_backup_detail.php
 #: web/templates/pages/list_backup_detail_incremental.php
 #: web/templates/pages/list_backup_exclusions.php
@@ -1651,10 +1651,11 @@ msgstr "Samstag"
 #: web/templates/pages/add_package.php web/templates/pages/add_user.php
 #: web/templates/pages/add_web.php
 #: web/templates/pages/edit_backup_exclusions.php
-#: web/templates/pages/edit_cron.php web/templates/pages/edit_db.php
-#: web/templates/pages/edit_firewall.php web/templates/pages/edit_ip.php
-#: web/templates/pages/edit_mail.php web/templates/pages/edit_mail_acc.php
-#: web/templates/pages/edit_package.php web/templates/pages/edit_server.php
+#: web/templates/pages/edit_branding.php web/templates/pages/edit_cron.php
+#: web/templates/pages/edit_db.php web/templates/pages/edit_firewall.php
+#: web/templates/pages/edit_ip.php web/templates/pages/edit_mail.php
+#: web/templates/pages/edit_mail_acc.php web/templates/pages/edit_package.php
+#: web/templates/pages/edit_server.php
 #: web/templates/pages/edit_server_dovecot.php
 #: web/templates/pages/edit_server_httpd.php
 #: web/templates/pages/edit_server_mysql.php
@@ -1663,7 +1664,6 @@ msgstr "Samstag"
 #: web/templates/pages/edit_server_php.php
 #: web/templates/pages/edit_server_service.php
 #: web/templates/pages/edit_user.php web/templates/pages/edit_web.php
-#: web/templates/pages/edit_whitelabel.php
 #: web/templates/pages/list_dns_zone.php
 msgid "Save"
 msgstr "Speichern"
@@ -1848,7 +1848,7 @@ msgid "More info"
 msgstr "Weitere Informationen"
 
 #: web/templates/pages/add_firewall_ipset.php
-#: web/templates/pages/edit_server.php web/templates/pages/edit_whitelabel.php
+#: web/templates/pages/edit_branding.php web/templates/pages/edit_server.php
 msgid "No"
 msgstr "Nein"
 
@@ -1857,7 +1857,7 @@ msgid "URL, script or file"
 msgstr "URL, Skript oder Datei"
 
 #: web/templates/pages/add_firewall_ipset.php
-#: web/templates/pages/edit_server.php web/templates/pages/edit_whitelabel.php
+#: web/templates/pages/edit_branding.php web/templates/pages/edit_server.php
 msgid "Yes"
 msgstr "Ja"
 
@@ -2227,6 +2227,74 @@ msgstr "Geben Sie den vollständigen Datenbanknamen ein, einen pro Zeile. Um all
 msgid "User Directory"
 msgstr "Benutzerverzeichnis"
 
+#: web/templates/pages/edit_branding.php
+msgid "Accent Color"
+msgstr "Kontrastfarbe"
+
+#: web/templates/pages/edit_branding.php
+msgid "Appearance"
+msgstr "Darstellung"
+
+#: web/templates/pages/edit_branding.php
+msgid "Application Name"
+msgstr "Anwendungsname"
+
+#: web/templates/pages/edit_branding.php
+msgid "Back to the shipped logo"
+msgstr "Zurück zum mitgelieferten Logo"
+
+#: web/templates/pages/edit_branding.php web/templates/pages/edit_server.php
+msgid "Branding"
+msgstr "Branding"
+
+#: web/templates/pages/edit_branding.php
+msgid "Custom Logo"
+msgstr "Benutzerdefiniertes Logo"
+
+#: web/templates/pages/edit_branding.php web/templates/pages/edit_server.php
+msgid "Default"
+msgstr "Standard"
+
+#: web/templates/pages/edit_branding.php
+msgid "Email Subject"
+msgstr "E-Mail Betreff"
+
+#: web/templates/pages/edit_branding.php
+msgid "General"
+msgstr "Allgemein"
+
+#: web/templates/pages/edit_branding.php
+msgid "Hide link to Documentation"
+msgstr "Link zur Dokumentation ausblenden"
+
+#: web/templates/pages/edit_branding.php
+msgid "Sender Email Address"
+msgstr "E-Mail Adresse des Absenders"
+
+#: web/templates/pages/edit_branding.php
+msgid "Sender Name"
+msgstr "Name des Absenders"
+
+#: web/templates/pages/edit_branding.php
+msgid "Set as selected theme for all users"
+msgstr "Für alle Benutzer als ausgewähltes Theme festlegen"
+
+#: web/templates/pages/edit_branding.php
+msgid "Supported variables"
+msgstr "Unterstützte Variablen"
+
+#: web/templates/pages/edit_branding.php web/templates/pages/edit_user.php
+msgid "Theme"
+msgstr "Aussehen"
+
+#: web/templates/pages/edit_branding.php
+msgid "Title"
+msgstr "Titel"
+
+#: web/templates/pages/edit_branding.php
+msgid "or"
+msgstr "oder"
+
 #: web/templates/pages/edit_cron.php web/templates/pages/list_cron.php
 msgid "Edit Cron Job"
 msgstr "Cronjob bearbeiten"
@@ -2576,10 +2644,6 @@ msgstr "Server konfigurieren"
 msgid "Current Number of Databases"
 msgstr "Aktuelle Anzahl der Datenbanken"
 
-#: web/templates/pages/edit_server.php web/templates/pages/edit_whitelabel.php
-msgid "Default"
-msgstr "Standard"
-
 #: web/templates/pages/edit_server.php
 msgid "Default Language"
 msgstr "Standardsprache"
@@ -2831,10 +2895,6 @@ msgid "Webmail Alias"
 msgstr "Webmail-Alias"
 
 #: web/templates/pages/edit_server.php
-msgid "White Label"
-msgstr "White Label"
-
-#: web/templates/pages/edit_server.php
 msgid "empty = follow the package limit"
 msgstr "leer = Limit des Pakets"
 
@@ -2993,10 +3053,6 @@ msgstr "Zweituser"
 #: web/templates/pages/edit_user.php
 msgid "The account is missing; rebuilding the user restores it."
 msgstr "Das Konto fehlt; Neugenerieren des Benutzers stellt es wieder her."
-
-#: web/templates/pages/edit_user.php web/templates/pages/edit_whitelabel.php
-msgid "Theme"
-msgstr "Aussehen"
 
 #: web/templates/pages/edit_user.php
 msgid "This removes the companion account and deletes every container, image and volume of this customer. Turning Docker back on later creates an empty companion; nothing comes back. Their docker domains revert to normal vhosts."
@@ -3237,66 +3293,6 @@ msgstr "WordPress"
 #: web/templates/pages/edit_web.php
 msgid "off"
 msgstr "aus"
-
-#: web/templates/pages/edit_whitelabel.php
-msgid "Accent Color"
-msgstr "Kontrastfarbe"
-
-#: web/templates/pages/edit_whitelabel.php
-msgid "Appearance"
-msgstr "Darstellung"
-
-#: web/templates/pages/edit_whitelabel.php
-msgid "Application Name"
-msgstr "Anwendungsname"
-
-#: web/templates/pages/edit_whitelabel.php
-msgid "Back to the shipped logo"
-msgstr "Zurück zum mitgelieferten Logo"
-
-#: web/templates/pages/edit_whitelabel.php
-msgid "Custom Logo"
-msgstr "Benutzerdefiniertes Logo"
-
-#: web/templates/pages/edit_whitelabel.php
-msgid "Email Subject"
-msgstr "E-Mail Betreff"
-
-#: web/templates/pages/edit_whitelabel.php
-msgid "General"
-msgstr "Allgemein"
-
-#: web/templates/pages/edit_whitelabel.php
-msgid "Hide link to Documentation"
-msgstr "Link zur Dokumentation ausblenden"
-
-#: web/templates/pages/edit_whitelabel.php
-msgid "Sender Email Address"
-msgstr "E-Mail Adresse des Absenders"
-
-#: web/templates/pages/edit_whitelabel.php
-msgid "Sender Name"
-msgstr "Name des Absenders"
-
-#: web/templates/pages/edit_whitelabel.php
-msgid "Set as selected theme for all users"
-msgstr "Für alle Benutzer als ausgewähltes Theme festlegen"
-
-#: web/templates/pages/edit_whitelabel.php
-msgid "Supported variables"
-msgstr "Unterstützte Variablen"
-
-#: web/templates/pages/edit_whitelabel.php
-msgid "Title"
-msgstr "Titel"
-
-#: web/templates/pages/edit_whitelabel.php
-msgid "White Label Options"
-msgstr "White Label Optionen"
-
-#: web/templates/pages/edit_whitelabel.php
-msgid "or"
-msgstr "oder"
 
 #: web/templates/pages/generate_ssl.php
 msgid "City / Locality"

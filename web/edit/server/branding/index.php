@@ -190,7 +190,7 @@ foreach ($logo_slots as $slot => $logo) {
 	$logo_slots[$slot]["custom"] = str_starts_with(brand_logo($logo["file"]), "/images/custom/");
 }
 // Render page
-render_page($user, $TAB, "edit_whitelabel");
+render_page($user, $TAB, "edit_branding");
 
 // Flush session messages
 unset($_SESSION["error_msg"]);

@@ -1480,7 +1480,7 @@
       "note": ""
     },
     {
-      "path": "edit/server/whitelabel/index.php",
+      "path": "edit/server/branding/index.php",
       "source_type": "derived",
       "upstream_path": "web/edit/server/whitelabel/index.php",
       "upstream_ref": "b78dc4b7d",
@@ -4254,7 +4254,7 @@
       "note": "Dropped dead vsftpd branch (FTP_SYSTEM only proftpd)."
     },
     {
-      "path": "templates/pages/edit_whitelabel.php",
+      "path": "templates/pages/edit_branding.php",
       "source_type": "derived",
       "upstream_path": "web/templates/pages/edit_whitelabel.php",
       "upstream_ref": "b78dc4b7d",

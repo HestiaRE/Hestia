@@ -690,13 +690,13 @@ msgstr "U heeft geen toegang tot deze back-up."
 #: web/edit/backup/exclusions/index.php web/edit/cron/index.php
 #: web/edit/db/index.php web/edit/firewall/index.php web/edit/ip/index.php
 #: web/edit/mail/index.php web/edit/package/index.php
-#: web/edit/server/apache2/index.php web/edit/server/clamav-daemon/index.php
-#: web/edit/server/dovecot/index.php web/edit/server/exim4/index.php
-#: web/edit/server/fail2ban/index.php web/edit/server/index.php
-#: web/edit/server/mariadb/index.php web/edit/server/mysql/index.php
-#: web/edit/server/nginx/index.php web/edit/server/php/index.php
-#: web/edit/server/postgresql/index.php web/edit/server/proftpd/index.php
-#: web/edit/server/ssh/index.php web/edit/server/whitelabel/index.php
+#: web/edit/server/apache2/index.php web/edit/server/branding/index.php
+#: web/edit/server/clamav-daemon/index.php web/edit/server/dovecot/index.php
+#: web/edit/server/exim4/index.php web/edit/server/fail2ban/index.php
+#: web/edit/server/index.php web/edit/server/mariadb/index.php
+#: web/edit/server/mysql/index.php web/edit/server/nginx/index.php
+#: web/edit/server/php/index.php web/edit/server/postgresql/index.php
+#: web/edit/server/proftpd/index.php web/edit/server/ssh/index.php
 #: web/edit/user/index.php web/edit/web/index.php
 msgid "Changes have been saved."
 msgstr "Wijzigingen zijn opgeslagen."
@@ -723,6 +723,43 @@ msgstr "De drempel voor spammarkering moet tussen %s en %s liggen."
 msgid "Spam reject threshold must be between %s and %s."
 msgstr "De drempel voor spamweigering moet tussen %s en %s liggen."
 
+#: web/edit/server/branding/index.php
+msgid "Beige"
+msgstr ""
+
+#: web/edit/server/branding/index.php
+msgid "Blue"
+msgstr ""
+
+#: web/edit/server/branding/index.php
+msgid "Green"
+msgstr ""
+
+#: web/edit/server/branding/index.php
+msgid "Header Logo"
+msgstr ""
+
+#: web/edit/server/branding/index.php
+msgid "Login Logo"
+msgstr ""
+
+#: web/edit/server/branding/index.php
+msgid "Orange"
+msgstr ""
+
+#: web/edit/server/branding/index.php
+#, php-format
+msgid "The upload failed (code %s)."
+msgstr ""
+
+#: web/edit/server/branding/index.php
+msgid "Violet"
+msgstr ""
+
+#: web/edit/server/branding/index.php
+msgid "Yellow"
+msgstr ""
+
 #: web/edit/server/cron/index.php
 msgid "Info (read-only mode): Crontab can only be edited via SSH."
 msgstr "Info (modus alleen-lezen): Crontab kan alleen worden bewerkt via SSH."
@@ -738,43 +775,6 @@ msgstr "Time-out voor inactieve sessie mag niet korter zijn dan 1 minuut."
 #: web/edit/server/index.php
 msgid "Repository can not be empty"
 msgstr "Repository kan niet leeg zijn"
-
-#: web/edit/server/whitelabel/index.php
-msgid "Beige"
-msgstr ""
-
-#: web/edit/server/whitelabel/index.php
-msgid "Blue"
-msgstr ""
-
-#: web/edit/server/whitelabel/index.php
-msgid "Green"
-msgstr ""
-
-#: web/edit/server/whitelabel/index.php
-msgid "Header Logo"
-msgstr ""
-
-#: web/edit/server/whitelabel/index.php
-msgid "Login Logo"
-msgstr ""
-
-#: web/edit/server/whitelabel/index.php
-msgid "Orange"
-msgstr ""
-
-#: web/edit/server/whitelabel/index.php
-#, php-format
-msgid "The upload failed (code %s)."
-msgstr ""
-
-#: web/edit/server/whitelabel/index.php
-msgid "Violet"
-msgstr ""
-
-#: web/edit/server/whitelabel/index.php
-msgid "Yellow"
-msgstr ""
 
 #: web/edit/user/index.php
 msgid "A secondary user cannot change the contact address."
@@ -1469,10 +1469,11 @@ msgstr "Aug"
 #: web/templates/pages/add_mail_acc.php web/templates/pages/add_package.php
 #: web/templates/pages/add_user.php web/templates/pages/add_web.php
 #: web/templates/pages/edit_backup_exclusions.php
-#: web/templates/pages/edit_cron.php web/templates/pages/edit_db.php
-#: web/templates/pages/edit_firewall.php web/templates/pages/edit_ip.php
-#: web/templates/pages/edit_mail.php web/templates/pages/edit_mail_acc.php
-#: web/templates/pages/edit_package.php web/templates/pages/edit_server.php
+#: web/templates/pages/edit_branding.php web/templates/pages/edit_cron.php
+#: web/templates/pages/edit_db.php web/templates/pages/edit_firewall.php
+#: web/templates/pages/edit_ip.php web/templates/pages/edit_mail.php
+#: web/templates/pages/edit_mail_acc.php web/templates/pages/edit_package.php
+#: web/templates/pages/edit_server.php
 #: web/templates/pages/edit_server_dovecot.php
 #: web/templates/pages/edit_server_httpd.php
 #: web/templates/pages/edit_server_mysql.php
@@ -1481,7 +1482,6 @@ msgstr "Aug"
 #: web/templates/pages/edit_server_php.php
 #: web/templates/pages/edit_server_service.php
 #: web/templates/pages/edit_user.php web/templates/pages/edit_web.php
-#: web/templates/pages/edit_whitelabel.php
 #: web/templates/pages/list_backup_detail.php
 #: web/templates/pages/list_backup_detail_incremental.php
 #: web/templates/pages/list_backup_exclusions.php
@@ -1651,10 +1651,11 @@ msgstr "Zaterdag"
 #: web/templates/pages/add_package.php web/templates/pages/add_user.php
 #: web/templates/pages/add_web.php
 #: web/templates/pages/edit_backup_exclusions.php
-#: web/templates/pages/edit_cron.php web/templates/pages/edit_db.php
-#: web/templates/pages/edit_firewall.php web/templates/pages/edit_ip.php
-#: web/templates/pages/edit_mail.php web/templates/pages/edit_mail_acc.php
-#: web/templates/pages/edit_package.php web/templates/pages/edit_server.php
+#: web/templates/pages/edit_branding.php web/templates/pages/edit_cron.php
+#: web/templates/pages/edit_db.php web/templates/pages/edit_firewall.php
+#: web/templates/pages/edit_ip.php web/templates/pages/edit_mail.php
+#: web/templates/pages/edit_mail_acc.php web/templates/pages/edit_package.php
+#: web/templates/pages/edit_server.php
 #: web/templates/pages/edit_server_dovecot.php
 #: web/templates/pages/edit_server_httpd.php
 #: web/templates/pages/edit_server_mysql.php
@@ -1663,7 +1664,6 @@ msgstr "Zaterdag"
 #: web/templates/pages/edit_server_php.php
 #: web/templates/pages/edit_server_service.php
 #: web/templates/pages/edit_user.php web/templates/pages/edit_web.php
-#: web/templates/pages/edit_whitelabel.php
 #: web/templates/pages/list_dns_zone.php
 msgid "Save"
 msgstr "Opslaan"
@@ -1848,7 +1848,7 @@ msgid "More info"
 msgstr "Meer informatie"
 
 #: web/templates/pages/add_firewall_ipset.php
-#: web/templates/pages/edit_server.php web/templates/pages/edit_whitelabel.php
+#: web/templates/pages/edit_branding.php web/templates/pages/edit_server.php
 msgid "No"
 msgstr "Nee"
 
@@ -1857,7 +1857,7 @@ msgid "URL, script or file"
 msgstr "URL, script of bestand"
 
 #: web/templates/pages/add_firewall_ipset.php
-#: web/templates/pages/edit_server.php web/templates/pages/edit_whitelabel.php
+#: web/templates/pages/edit_branding.php web/templates/pages/edit_server.php
 msgid "Yes"
 msgstr "Ja"
 
@@ -2227,6 +2227,74 @@ msgstr "Typ de volledige databasenaam één per regel. Om alle databases uit te 
 msgid "User Directory"
 msgstr "Gebruikersdirectory"
 
+#: web/templates/pages/edit_branding.php
+msgid "Accent Color"
+msgstr ""
+
+#: web/templates/pages/edit_branding.php
+msgid "Appearance"
+msgstr ""
+
+#: web/templates/pages/edit_branding.php
+msgid "Application Name"
+msgstr "Applicatienaam"
+
+#: web/templates/pages/edit_branding.php
+msgid "Back to the shipped logo"
+msgstr ""
+
+#: web/templates/pages/edit_branding.php web/templates/pages/edit_server.php
+msgid "Branding"
+msgstr ""
+
+#: web/templates/pages/edit_branding.php
+msgid "Custom Logo"
+msgstr "Eigen logo"
+
+#: web/templates/pages/edit_branding.php web/templates/pages/edit_server.php
+msgid "Default"
+msgstr "Standaard"
+
+#: web/templates/pages/edit_branding.php
+msgid "Email Subject"
+msgstr "Email onderwerp"
+
+#: web/templates/pages/edit_branding.php
+msgid "General"
+msgstr "Algemeen"
+
+#: web/templates/pages/edit_branding.php
+msgid "Hide link to Documentation"
+msgstr "Verberg link naar documentatie"
+
+#: web/templates/pages/edit_branding.php
+msgid "Sender Email Address"
+msgstr "E-mailadres van afzender"
+
+#: web/templates/pages/edit_branding.php
+msgid "Sender Name"
+msgstr "Afzendernaam"
+
+#: web/templates/pages/edit_branding.php
+msgid "Set as selected theme for all users"
+msgstr "Stel in als standaard thema voor alle gebruikers"
+
+#: web/templates/pages/edit_branding.php
+msgid "Supported variables"
+msgstr "Ondersteunde variabelen"
+
+#: web/templates/pages/edit_branding.php web/templates/pages/edit_user.php
+msgid "Theme"
+msgstr "Thema"
+
+#: web/templates/pages/edit_branding.php
+msgid "Title"
+msgstr "Titel"
+
+#: web/templates/pages/edit_branding.php
+msgid "or"
+msgstr ""
+
 #: web/templates/pages/edit_cron.php web/templates/pages/list_cron.php
 msgid "Edit Cron Job"
 msgstr "Cronjob bewerken"
@@ -2576,10 +2644,6 @@ msgstr "Server configureren"
 msgid "Current Number of Databases"
 msgstr "Huidige aantal Databases"
 
-#: web/templates/pages/edit_server.php web/templates/pages/edit_whitelabel.php
-msgid "Default"
-msgstr "Standaard"
-
 #: web/templates/pages/edit_server.php
 msgid "Default Language"
 msgstr "Standaard Taal"
@@ -2831,10 +2895,6 @@ msgid "Webmail Alias"
 msgstr "Webmail Alias"
 
 #: web/templates/pages/edit_server.php
-msgid "White Label"
-msgstr "White label"
-
-#: web/templates/pages/edit_server.php
 msgid "empty = follow the package limit"
 msgstr "leeg = pakketlimiet volgen"
 
@@ -2993,10 +3053,6 @@ msgstr ""
 #: web/templates/pages/edit_user.php
 msgid "The account is missing; rebuilding the user restores it."
 msgstr ""
-
-#: web/templates/pages/edit_user.php web/templates/pages/edit_whitelabel.php
-msgid "Theme"
-msgstr "Thema"
 
 #: web/templates/pages/edit_user.php
 msgid "This removes the companion account and deletes every container, image and volume of this customer. Turning Docker back on later creates an empty companion; nothing comes back. Their docker domains revert to normal vhosts."
@@ -3237,66 +3293,6 @@ msgstr "WordPress"
 #: web/templates/pages/edit_web.php
 msgid "off"
 msgstr "uit"
-
-#: web/templates/pages/edit_whitelabel.php
-msgid "Accent Color"
-msgstr ""
-
-#: web/templates/pages/edit_whitelabel.php
-msgid "Appearance"
-msgstr ""
-
-#: web/templates/pages/edit_whitelabel.php
-msgid "Application Name"
-msgstr "Applicatienaam"
-
-#: web/templates/pages/edit_whitelabel.php
-msgid "Back to the shipped logo"
-msgstr ""
-
-#: web/templates/pages/edit_whitelabel.php
-msgid "Custom Logo"
-msgstr "Eigen logo"
-
-#: web/templates/pages/edit_whitelabel.php
-msgid "Email Subject"
-msgstr "Email onderwerp"
-
-#: web/templates/pages/edit_whitelabel.php
-msgid "General"
-msgstr "Algemeen"
-
-#: web/templates/pages/edit_whitelabel.php
-msgid "Hide link to Documentation"
-msgstr "Verberg link naar documentatie"
-
-#: web/templates/pages/edit_whitelabel.php
-msgid "Sender Email Address"
-msgstr "E-mailadres van afzender"
-
-#: web/templates/pages/edit_whitelabel.php
-msgid "Sender Name"
-msgstr "Afzendernaam"
-
-#: web/templates/pages/edit_whitelabel.php
-msgid "Set as selected theme for all users"
-msgstr "Stel in als standaard thema voor alle gebruikers"
-
-#: web/templates/pages/edit_whitelabel.php
-msgid "Supported variables"
-msgstr "Ondersteunde variabelen"
-
-#: web/templates/pages/edit_whitelabel.php
-msgid "Title"
-msgstr "Titel"
-
-#: web/templates/pages/edit_whitelabel.php
-msgid "White Label Options"
-msgstr "White Label-instellingen"
-
-#: web/templates/pages/edit_whitelabel.php
-msgid "or"
-msgstr ""
 
 #: web/templates/pages/generate_ssl.php
 msgid "City / Locality"

@@ -16,6 +16,16 @@
       "action": { "type": "function_call", "function": "customer_fpm_unit_apply" },
       "paths": [],
       "reversible": false
+    },
+    {
+      "id": "branding-page-template",
+      "description": "The white label page is Branding now, at /edit/server/branding/ with the template edit_branding.php; the old template has no reader left, and whitelabel/ only redirects",
+      "conditions": [
+        { "type": "path_exists", "path": "/usr/local/hestia/web/templates/pages/edit_whitelabel.php" }
+      ],
+      "action": { "type": "path_delete", "path": "/usr/local/hestia/web/templates/pages/edit_whitelabel.php" },
+      "paths": ["/usr/local/hestia/web/templates/pages/edit_whitelabel.php"],
+      "reversible": false
     }
   ]
 }

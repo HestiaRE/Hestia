@@ -4870,10 +4870,6 @@ msgid "CPU"
 msgstr "Prozessor"
 
 #: web/templates/pages/list_server_info.php
-msgid "Hestia Control Panel"
-msgstr "Hestia Systemsteuerung"
-
-#: web/templates/pages/list_server_info.php
 msgid "RAM"
 msgstr "Arbeitsspeicher"
 

@@ -29,7 +29,6 @@ the releases of the command audit, into another.
   address redirects.
 - **The shipped application name is Hestia Control** (#1547) instead of Hestia Control Panel, for fresh installs. An
   existing box keeps its name until it is changed on the Branding page.
-
 - **Customer PHP no longer restricts the OPcache API** (#1545). Each customer runs an own PHP-FPM master with an own
   OPcache since v0.41, so `opcache_*` from a customer's site reaches only its own scripts. `opcache.restrict_api` broke
   apps that call `opcache_invalidate()` without checking, FileRun's install among them.

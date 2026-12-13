@@ -1514,6 +1514,15 @@
       "note": ""
     },
     {
+      "path": "edit/server/whitelabel/index.php",
+      "source_type": "eigenbau",
+      "upstream_path": null,
+      "upstream_ref": null,
+      "last_reconciled": "2026-12-13",
+      "divergence": null,
+      "note": "redirect to edit/server/branding/, which carries upstream's page from this path"
+    },
+    {
       "path": "edit/user/index.php",
       "source_type": "derived",
       "upstream_path": "web/edit/user/index.php",

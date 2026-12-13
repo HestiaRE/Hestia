@@ -2305,14 +2305,14 @@
 }
 
 /* The header logo is drawn for the top bar, so its preview stands on the top bar's background. */
-.whitelabel-logo-preview {
+.branding-logo-preview {
 	object-fit: contain;
 	padding: 6px;
 	box-sizing: content-box;
 	border-radius: var(--border-radius-base);
 }
 
-.whitelabel-logo-preview-header {
+.branding-logo-preview-header {
 	background: var(--top-bar-background);
 }
 

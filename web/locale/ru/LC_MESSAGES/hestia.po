@@ -690,13 +690,13 @@ msgstr "У вас нет доступа к этой резервной копи�
 #: web/edit/backup/exclusions/index.php web/edit/cron/index.php
 #: web/edit/db/index.php web/edit/firewall/index.php web/edit/ip/index.php
 #: web/edit/mail/index.php web/edit/package/index.php
-#: web/edit/server/apache2/index.php web/edit/server/clamav-daemon/index.php
-#: web/edit/server/dovecot/index.php web/edit/server/exim4/index.php
-#: web/edit/server/fail2ban/index.php web/edit/server/index.php
-#: web/edit/server/mariadb/index.php web/edit/server/mysql/index.php
-#: web/edit/server/nginx/index.php web/edit/server/php/index.php
-#: web/edit/server/postgresql/index.php web/edit/server/proftpd/index.php
-#: web/edit/server/ssh/index.php web/edit/server/whitelabel/index.php
+#: web/edit/server/apache2/index.php web/edit/server/branding/index.php
+#: web/edit/server/clamav-daemon/index.php web/edit/server/dovecot/index.php
+#: web/edit/server/exim4/index.php web/edit/server/fail2ban/index.php
+#: web/edit/server/index.php web/edit/server/mariadb/index.php
+#: web/edit/server/mysql/index.php web/edit/server/nginx/index.php
+#: web/edit/server/php/index.php web/edit/server/postgresql/index.php
+#: web/edit/server/proftpd/index.php web/edit/server/ssh/index.php
 #: web/edit/user/index.php web/edit/web/index.php
 msgid "Changes have been saved."
 msgstr "Изменения были сохранены."
@@ -723,6 +723,47 @@ msgstr "Порог пометки спама должен быть от %s до 
 msgid "Spam reject threshold must be between %s and %s."
 msgstr "Порог отклонения спама должен быть от %s до %s."
 
+#: web/edit/server/branding/index.php
+msgid "Beige"
+msgstr ""
+
+#: web/edit/server/branding/index.php
+msgid "Blue"
+msgstr ""
+
+#: web/edit/server/branding/index.php
+msgid "Dark Red"
+msgstr ""
+
+#: web/edit/server/branding/index.php
+msgid "Green"
+msgstr ""
+
+#: web/edit/server/branding/index.php
+msgid "Header Logo"
+msgstr ""
+
+#: web/edit/server/branding/index.php
+msgid "Login Logo"
+msgstr ""
+
+#: web/edit/server/branding/index.php
+msgid "Orange"
+msgstr ""
+
+#: web/edit/server/branding/index.php
+#, php-format
+msgid "The upload failed (code %s)."
+msgstr ""
+
+#: web/edit/server/branding/index.php
+msgid "Violet"
+msgstr ""
+
+#: web/edit/server/branding/index.php
+msgid "Yellow"
+msgstr ""
+
 #: web/edit/server/cron/index.php
 msgid "Info (read-only mode): Crontab can only be edited via SSH."
 msgstr "Информация (режим только для чтения): Таблицу заданий Cron можно редактировать только через SSH."
@@ -738,43 +779,6 @@ msgstr "Тайм-аут неактивного сеанса не может бы
 #: web/edit/server/index.php
 msgid "Repository can not be empty"
 msgstr "Хранилище не может быть пустым"
-
-#: web/edit/server/whitelabel/index.php
-msgid "Beige"
-msgstr ""
-
-#: web/edit/server/whitelabel/index.php
-msgid "Blue"
-msgstr ""
-
-#: web/edit/server/whitelabel/index.php
-msgid "Green"
-msgstr ""
-
-#: web/edit/server/whitelabel/index.php
-msgid "Header Logo"
-msgstr ""
-
-#: web/edit/server/whitelabel/index.php
-msgid "Login Logo"
-msgstr ""
-
-#: web/edit/server/whitelabel/index.php
-msgid "Orange"
-msgstr ""
-
-#: web/edit/server/whitelabel/index.php
-#, php-format
-msgid "The upload failed (code %s)."
-msgstr ""
-
-#: web/edit/server/whitelabel/index.php
-msgid "Violet"
-msgstr ""
-
-#: web/edit/server/whitelabel/index.php
-msgid "Yellow"
-msgstr ""
 
 #: web/edit/user/index.php
 msgid "A secondary user cannot change the contact address."
@@ -1475,10 +1479,11 @@ msgstr "Авг"
 #: web/templates/pages/add_mail_acc.php web/templates/pages/add_package.php
 #: web/templates/pages/add_user.php web/templates/pages/add_web.php
 #: web/templates/pages/edit_backup_exclusions.php
-#: web/templates/pages/edit_cron.php web/templates/pages/edit_db.php
-#: web/templates/pages/edit_firewall.php web/templates/pages/edit_ip.php
-#: web/templates/pages/edit_mail.php web/templates/pages/edit_mail_acc.php
-#: web/templates/pages/edit_package.php web/templates/pages/edit_server.php
+#: web/templates/pages/edit_branding.php web/templates/pages/edit_cron.php
+#: web/templates/pages/edit_db.php web/templates/pages/edit_firewall.php
+#: web/templates/pages/edit_ip.php web/templates/pages/edit_mail.php
+#: web/templates/pages/edit_mail_acc.php web/templates/pages/edit_package.php
+#: web/templates/pages/edit_server.php
 #: web/templates/pages/edit_server_dovecot.php
 #: web/templates/pages/edit_server_httpd.php
 #: web/templates/pages/edit_server_mysql.php
@@ -1487,7 +1492,6 @@ msgstr "Авг"
 #: web/templates/pages/edit_server_php.php
 #: web/templates/pages/edit_server_service.php
 #: web/templates/pages/edit_user.php web/templates/pages/edit_web.php
-#: web/templates/pages/edit_whitelabel.php
 #: web/templates/pages/list_backup_detail.php
 #: web/templates/pages/list_backup_detail_incremental.php
 #: web/templates/pages/list_backup_exclusions.php
@@ -1657,10 +1661,11 @@ msgstr "суббота"
 #: web/templates/pages/add_package.php web/templates/pages/add_user.php
 #: web/templates/pages/add_web.php
 #: web/templates/pages/edit_backup_exclusions.php
-#: web/templates/pages/edit_cron.php web/templates/pages/edit_db.php
-#: web/templates/pages/edit_firewall.php web/templates/pages/edit_ip.php
-#: web/templates/pages/edit_mail.php web/templates/pages/edit_mail_acc.php
-#: web/templates/pages/edit_package.php web/templates/pages/edit_server.php
+#: web/templates/pages/edit_branding.php web/templates/pages/edit_cron.php
+#: web/templates/pages/edit_db.php web/templates/pages/edit_firewall.php
+#: web/templates/pages/edit_ip.php web/templates/pages/edit_mail.php
+#: web/templates/pages/edit_mail_acc.php web/templates/pages/edit_package.php
+#: web/templates/pages/edit_server.php
 #: web/templates/pages/edit_server_dovecot.php
 #: web/templates/pages/edit_server_httpd.php
 #: web/templates/pages/edit_server_mysql.php
@@ -1669,7 +1674,6 @@ msgstr "суббота"
 #: web/templates/pages/edit_server_php.php
 #: web/templates/pages/edit_server_service.php
 #: web/templates/pages/edit_user.php web/templates/pages/edit_web.php
-#: web/templates/pages/edit_whitelabel.php
 #: web/templates/pages/list_dns_zone.php
 msgid "Save"
 msgstr "Сохранить"
@@ -1854,7 +1858,7 @@ msgid "More info"
 msgstr "Подробнее"
 
 #: web/templates/pages/add_firewall_ipset.php
-#: web/templates/pages/edit_server.php web/templates/pages/edit_whitelabel.php
+#: web/templates/pages/edit_branding.php web/templates/pages/edit_server.php
 msgid "No"
 msgstr "Нет"
 
@@ -1863,7 +1867,7 @@ msgid "URL, script or file"
 msgstr "URL, скрипт или файл"
 
 #: web/templates/pages/add_firewall_ipset.php
-#: web/templates/pages/edit_server.php web/templates/pages/edit_whitelabel.php
+#: web/templates/pages/edit_branding.php web/templates/pages/edit_server.php
 msgid "Yes"
 msgstr "Да"
 
@@ -2241,6 +2245,74 @@ msgstr "Введите полное имя базы данных (по одно�
 msgid "User Directory"
 msgstr "Каталог пользователя"
 
+#: web/templates/pages/edit_branding.php
+msgid "Accent Color"
+msgstr ""
+
+#: web/templates/pages/edit_branding.php
+msgid "Appearance"
+msgstr ""
+
+#: web/templates/pages/edit_branding.php
+msgid "Application Name"
+msgstr "Имя приложения"
+
+#: web/templates/pages/edit_branding.php
+msgid "Back to the shipped logo"
+msgstr ""
+
+#: web/templates/pages/edit_branding.php web/templates/pages/edit_server.php
+msgid "Branding"
+msgstr ""
+
+#: web/templates/pages/edit_branding.php
+msgid "Custom Logo"
+msgstr "Пользовательский логотип"
+
+#: web/templates/pages/edit_branding.php web/templates/pages/edit_server.php
+msgid "Default"
+msgstr "По умолчанию"
+
+#: web/templates/pages/edit_branding.php
+msgid "Email Subject"
+msgstr "Тема электронного письма"
+
+#: web/templates/pages/edit_branding.php
+msgid "General"
+msgstr "Общий"
+
+#: web/templates/pages/edit_branding.php
+msgid "Hide link to Documentation"
+msgstr "Скрыть ссылку на документацию"
+
+#: web/templates/pages/edit_branding.php
+msgid "Sender Email Address"
+msgstr "Адрес электронной почты отправителя"
+
+#: web/templates/pages/edit_branding.php
+msgid "Sender Name"
+msgstr "Имя отправителя"
+
+#: web/templates/pages/edit_branding.php
+msgid "Set as selected theme for all users"
+msgstr "Установить тему для всех пользователей"
+
+#: web/templates/pages/edit_branding.php
+msgid "Supported variables"
+msgstr "Поддерживаемые переменные"
+
+#: web/templates/pages/edit_branding.php web/templates/pages/edit_user.php
+msgid "Theme"
+msgstr "Тема оформления"
+
+#: web/templates/pages/edit_branding.php
+msgid "Title"
+msgstr "Заголовок"
+
+#: web/templates/pages/edit_branding.php
+msgid "or"
+msgstr ""
+
 #: web/templates/pages/edit_cron.php web/templates/pages/list_cron.php
 msgid "Edit Cron Job"
 msgstr "Изменить задание Cron"
@@ -2590,10 +2662,6 @@ msgstr "Настроить сервер"
 msgid "Current Number of Databases"
 msgstr "Текущее количество баз данных"
 
-#: web/templates/pages/edit_server.php web/templates/pages/edit_whitelabel.php
-msgid "Default"
-msgstr "По умолчанию"
-
 #: web/templates/pages/edit_server.php
 msgid "Default Language"
 msgstr "Язык по умолчанию"
@@ -2845,10 +2913,6 @@ msgid "Webmail Alias"
 msgstr "Алиас для Webmail"
 
 #: web/templates/pages/edit_server.php
-msgid "White Label"
-msgstr "Белая этикетка"
-
-#: web/templates/pages/edit_server.php
 msgid "empty = follow the package limit"
 msgstr "пусто = по лимиту пакета"
 
@@ -3007,10 +3071,6 @@ msgstr ""
 #: web/templates/pages/edit_user.php
 msgid "The account is missing; rebuilding the user restores it."
 msgstr ""
-
-#: web/templates/pages/edit_user.php web/templates/pages/edit_whitelabel.php
-msgid "Theme"
-msgstr "Тема оформления"
 
 #: web/templates/pages/edit_user.php
 msgid "This removes the companion account and deletes every container, image and volume of this customer. Turning Docker back on later creates an empty companion; nothing comes back. Their docker domains revert to normal vhosts."
@@ -3251,66 +3311,6 @@ msgstr "WordPress"
 #: web/templates/pages/edit_web.php
 msgid "off"
 msgstr "выкл."
-
-#: web/templates/pages/edit_whitelabel.php
-msgid "Accent Color"
-msgstr ""
-
-#: web/templates/pages/edit_whitelabel.php
-msgid "Appearance"
-msgstr ""
-
-#: web/templates/pages/edit_whitelabel.php
-msgid "Application Name"
-msgstr "Имя приложения"
-
-#: web/templates/pages/edit_whitelabel.php
-msgid "Back to the shipped logo"
-msgstr ""
-
-#: web/templates/pages/edit_whitelabel.php
-msgid "Custom Logo"
-msgstr "Пользовательский логотип"
-
-#: web/templates/pages/edit_whitelabel.php
-msgid "Email Subject"
-msgstr "Тема электронного письма"
-
-#: web/templates/pages/edit_whitelabel.php
-msgid "General"
-msgstr "Общий"
-
-#: web/templates/pages/edit_whitelabel.php
-msgid "Hide link to Documentation"
-msgstr "Скрыть ссылку на документацию"
-
-#: web/templates/pages/edit_whitelabel.php
-msgid "Sender Email Address"
-msgstr "Адрес электронной почты отправителя"
-
-#: web/templates/pages/edit_whitelabel.php
-msgid "Sender Name"
-msgstr "Имя отправителя"
-
-#: web/templates/pages/edit_whitelabel.php
-msgid "Set as selected theme for all users"
-msgstr "Установить тему для всех пользователей"
-
-#: web/templates/pages/edit_whitelabel.php
-msgid "Supported variables"
-msgstr "Поддерживаемые переменные"
-
-#: web/templates/pages/edit_whitelabel.php
-msgid "Title"
-msgstr "Заголовок"
-
-#: web/templates/pages/edit_whitelabel.php
-msgid "White Label Options"
-msgstr "Настройки \"Белой Этикетки\""
-
-#: web/templates/pages/edit_whitelabel.php
-msgid "or"
-msgstr ""
 
 #: web/templates/pages/generate_ssl.php
 msgid "City / Locality"
@@ -4936,10 +4936,6 @@ msgstr "Результаты поиска"
 #: web/templates/pages/list_services.php
 msgid "CPU"
 msgstr "Процессор"
-
-#: web/templates/pages/list_server_info.php
-msgid "Hestia Control Panel"
-msgstr "Панель управления Hestia"
 
 #: web/templates/pages/list_server_info.php
 msgid "RAM"

@@ -545,6 +545,24 @@
       "note": ""
     },
     {
+      "path": "css/src/accents/darkred-dark.css",
+      "source_type": "eigenbau",
+      "upstream_path": null,
+      "upstream_ref": null,
+      "last_reconciled": "2026-12-09",
+      "divergence": null,
+      "note": ""
+    },
+    {
+      "path": "css/src/accents/darkred.css",
+      "source_type": "eigenbau",
+      "upstream_path": null,
+      "upstream_ref": null,
+      "last_reconciled": "2026-12-09",
+      "divergence": null,
+      "note": ""
+    },
+    {
       "path": "css/src/accents/orange-dark.css",
       "source_type": "eigenbau",
       "upstream_path": null,
@@ -1480,7 +1498,7 @@
       "note": ""
     },
     {
-      "path": "edit/server/whitelabel/index.php",
+      "path": "edit/server/branding/index.php",
       "source_type": "derived",
       "upstream_path": "web/edit/server/whitelabel/index.php",
       "upstream_ref": "b78dc4b7d",
@@ -1494,6 +1512,15 @@
         "measured_at": "2026-12-08"
       },
       "note": ""
+    },
+    {
+      "path": "edit/server/whitelabel/index.php",
+      "source_type": "eigenbau",
+      "upstream_path": null,
+      "upstream_ref": null,
+      "last_reconciled": "2026-12-13",
+      "divergence": null,
+      "note": "redirect to edit/server/branding/, which carries upstream's page from this path"
     },
     {
       "path": "edit/user/index.php",
@@ -4254,7 +4281,7 @@
       "note": "Dropped dead vsftpd branch (FTP_SYSTEM only proftpd)."
     },
     {
-      "path": "templates/pages/edit_whitelabel.php",
+      "path": "templates/pages/edit_branding.php",
       "source_type": "derived",
       "upstream_path": "web/templates/pages/edit_whitelabel.php",
       "upstream_ref": "b78dc4b7d",

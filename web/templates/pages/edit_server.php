@@ -8,8 +8,8 @@
 			<a href="/list/ip/" class="button button-secondary">
 				<i class="fas fa-ethernet icon-blue"></i><?= tohtml(_("Network")) ?>
 			</a>
-			<a href="/edit/server/whitelabel/" class="button button-secondary">
-				<i class="fas fa-paint-brush icon-blue"></i><?= tohtml(_("White Label")) ?>
+			<a href="/edit/server/branding/" class="button button-secondary">
+				<i class="fas fa-paint-brush icon-blue"></i><?= tohtml(_("Branding")) ?>
 			</a>
 			<a href="/edit/server/hestia/" class="button button-secondary">
 				<i class="fas fa-clock icon-blue"></i><?= tohtml(_("Panel Cronjobs")) ?>

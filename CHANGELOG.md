@@ -51,6 +51,10 @@ the releases of the command audit, into another.
 
 ### Fixed
 
+- **A suspended account that the read-only policy lets in can only look** (#1546). The policy hid the panel's
+  buttons and nothing more, and SSH, SFTP and the file manager stayed open. The panel now refuses every change of
+  such a session, SSH and SFTP refuse a suspended account whatever the policy, and its file manager lists and
+  downloads without changing anything. The update closes accounts suspended before.
 - **An IDN domain no longer stops a restore** (#1559). Under `LC_ALL=C`, which the queue sets, `tar -t` lists every
   byte above ASCII as an octal escape, so `event-tänzerin.de` was read as `event-t\303\244nzerin.de`, its record was
   not found, and the restore ended with "no archived web record". The names are now listed under C.UTF-8; a name

@@ -71,27 +71,40 @@ sync_log() {
 }
 
 # row_only: the plan of the row RECORD TYPE alone. The include goes with www, and every www address with it; a CNAME
-# or ALIAS goes only along with a write of the row that replaces it. A www mirrored by the include takes the apex write.
+# or ALIAS goes only along with a write of the row that replaces it. A www mirrored by the include takes the apex write,
+# a name with no record of its own the write of the wildcard it answers through.
 row_only() {
-	local follows=''
+	local follows='' wild
 	[ -n "$record" ] || return 0
+	# The closest encloser's wildcard, as wildcard_for() in dns-compare.php; nothing when RECORD is a node itself.
+	wild=$(awk -F '\t' -v r="$record" 'function node(x, n) { if (x == "@") return 1
+			for (n in nm) if (n == x || substr(n, length(n) - length(x)) == "." x) return 1
+			return 0 }
+		{ nm[$1] = 1 } END { if (node(r)) exit; p = r
+			while ((i = index(p, ".")) > 0) { p = substr(p, i + 1); if (node(p)) { print "*." p; exit } }
+			print "*" }' <<< "$DNSP_ACTUAL")
 	# A www that answers through the include changes only with the apex: its row takes the apex write along.
 	if [ "$record" = 'www' ] && awk -F '\t' -v t="$rtype" '$1 == "www" && $2 == t && $6 == "include" { f = 1 }
 		END { exit !f }' <<< "$DNSP_ACTUAL"; then
 		follows=1
 	fi
-	DNSP_PLAN=$(awk -F '\t' -v r="$record" -v t="$rtype" -v fw="$follows" 'BEGIN { OFS = FS }
+	DNSP_PLAN=$(awk -F '\t' -v r="$record" -v t="$rtype" -v fw="$follows" -v wc="$wild" 'BEGIN { OFS = FS }
 		{ l[NR] = $0; op[NR] = $1; rr[NR] = $2; tt[NR] = $3 }
 		$1 == "include" { inc = 1 } END { for (i = 1; i <= NR; i++) {
 			cn[i] = rr[i] == r && op[i] == "rem" && (tt[i] == "CNAME" || tt[i] == "ALIAS")
 			own[i] = rr[i] == r && (tt[i] == t || tt[i] == "" || (inc && (tt[i] == "A" || tt[i] == "AAAA")))
 			apex[i] = fw && rr[i] == "@" && tt[i] == t && op[i] != "skip"
+			wild[i] = wc != "" && rr[i] == wc && tt[i] == t && op[i] != "skip"
 			if (own[i] && op[i] != "skip") any = 1 }
 		for (i = 1; i <= NR; i++) {
 			if (own[i] || (any && cn[i])) print l[i]
 			else if (apex[i] && !any) {
 				n = split(l[i], f, "\t")
 				if (f[7] == "") f[7] = "the apex, www follows it"
+				out = f[1]; for (j = 2; j <= (n < 7 ? 7 : n); j++) out = out OFS f[j]; print out
+			} else if (wild[i] && !any) {
+				n = split(l[i], f, "\t")
+				if (f[7] == "") f[7] = r " answers through this wildcard"
 				out = f[1]; for (j = 2; j <= (n < 7 ? 7 : n); j++) out = out OFS f[j]; print out
 			}
 		} }' <<< "$DNSP_PLAN")
@@ -170,7 +183,9 @@ if [ "$section" != 'orphan' ]; then
 		|| check_result "$E_NOTEXIST" "$user has no $section section $object in zone $zone"
 	if [ -n "$record" ]; then
 		dns_zone_rows "$zone" | dns_sections | awk -F '\t' -v u="$user" -v s="$section" -v o="$object" -v r="$record" \
-			-v t="$rtype" '$5 == u && $3 == s && tolower($4) == o && $6 == r && $7 == t { f = 1 } END { exit !f }' \
+			-v t="$rtype" -v b="$(dns_wild_base "$record")" '$5 == u && $3 == s && tolower($4) == o && $7 == t &&
+				($6 == r || (b != "" && $6 == b && (t == "A" || t == "AAAA") && s ~ /^(web|sub|alias)$/)) { f = 1 }
+				END { exit !f }' \
 			|| check_result "$E_NOTEXIST" "the $section section $object derives no $rtype row at $record"
 	fi
 fi

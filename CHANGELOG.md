@@ -40,9 +40,10 @@ the releases of the command audit, into another.
 
 - **A customer's own web server confs no longer end the restore** (#1553). A conf from the archive that needs what
   only the old box had (a `map` in `/etc/nginx/conf.d`, an include) failed the configtest box-wide, the restart after
-  the web part failed, and mail, databases and cron of that customer never came back. Now the restore tests the config
-  once per domain that brought own confs, parks the ones that break it in `$USER_DATA/web-restored/DOMAIN`, names
-  them with the server's complaint in the restore mail, and goes on. Fragments HestiaRE wrote (a redirect) go back in;
+  the web part failed, and mail, databases and cron of that customer never came back. Now the restore, tar or restic,
+  tests the config once per domain that brought own confs, parks the ones that break it in
+  `$USER_DATA/web-restored/DOMAIN` (box-local, never backed up), names each with the server's complaint in the restore
+  mail, and goes on. Fragments HestiaRE wrote (a redirect) go back in;
   if the test fails without the domain's confs as well, nothing is parked.
 
 ## v0.43 (2026-12-08)

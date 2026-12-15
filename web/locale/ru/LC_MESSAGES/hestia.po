@@ -922,6 +922,10 @@ msgid "%d of %d failed: %s"
 msgstr "%d из %d с ошибкой: %s"
 
 #: web/inc/main.php
+msgid "The account is suspended: it can be viewed, not changed."
+msgstr ""
+
+#: web/inc/main.php
 msgid "You are logged out, please log in again."
 msgstr "Вы вышли из системы. Пожалуйста, войдите снова."
 

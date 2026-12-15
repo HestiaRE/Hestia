@@ -916,6 +916,10 @@ msgid "%d of %d failed: %s"
 msgstr "%d sur %d en échec : %s"
 
 #: web/inc/main.php
+msgid "The account is suspended: it can be viewed, not changed."
+msgstr ""
+
+#: web/inc/main.php
 msgid "You are logged out, please log in again."
 msgstr "Vous êtes déconnecté, merci de vous reconnecter."
 

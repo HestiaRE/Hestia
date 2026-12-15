@@ -98,5 +98,6 @@ fm_refresh() { # RESTART
 }
 
 filemanager_refresh_apply() {
-	fm_refresh yes
+	fm_refresh yes || echo "Warning: the file manager was not renewed completely, run h-add-sys-filemanager" >&2
+	return 0
 }

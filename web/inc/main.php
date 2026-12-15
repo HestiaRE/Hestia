@@ -117,8 +117,7 @@ if (isset($_SESSION["user"])) {
 	// is off, so by then the headers are gone and the Location is never sent.
 	// The real account counts too, or a suspended admin keeps working through an impersonation.
 	// Looking AT a suspended customer is what POLICY_USER_VIEW_SUSPENDED covers, hence the effective
-	// account there. Both branches share that gate KNOWINGLY: the case it leaves open needs a
-	// suspended admin, mid-impersonation, on a box with the policy on. Decided, not overlooked.
+	// account there.
 	$suspended =
 		($real_data["SUSPENDED"] ?? "") === "yes" ||
 		(($eff_data["SUSPENDED"] ?? "") === "yes" && empty($_SESSION["look"]));
@@ -126,6 +125,13 @@ if (isset($_SESSION["user"])) {
 		destroy_sessions();
 		$_SESSION["error_msg"] = _("You are logged out, please log in again.");
 		header("Location: /login/");
+		exit();
+	}
+	// What the policy lets in may look, never change: the list pages only hide the buttons. Keep in step with
+	// h-suspend-user, which closes SSH/SFTP and makes the file manager read-only.
+	if ($suspended && !defined("NO_AUTH_REQUIRED") && !request_only_reads()) {
+		$_SESSION["error_msg"] = _("The account is suspended: it can be viewed, not changed.");
+		header("Location: /");
 		exit();
 	}
 
@@ -317,6 +323,27 @@ function cli_value($cmd)
  * a failed save with empty($_SESSION["error_msg"]), or use check_return_code_redirect where the
  * request should end. The name reads like "check and act"; it only notes.
  */
+// Every change the panel makes is a POST or a GET carrying the CSRF token, so a request that is neither only reads.
+// The token-carrying GETs below show something and change nothing; any other is taken as a change, so a new route is
+// refused until it is listed here. Not covered: a handler that changes something on a GET without the token.
+function request_only_reads(): bool
+{
+	$method = $_SERVER["REQUEST_METHOD"] ?? "GET";
+	if ($method !== "GET" && $method !== "HEAD") {
+		return false;
+	}
+	if (!isset($_GET["token"])) {
+		return true;
+	}
+	$path = (string) parse_url((string) ($_SERVER["REQUEST_URI"] ?? ""), PHP_URL_PATH);
+	foreach (["/edit/user/", "/search/", "/download/", "/list/log/", "/logout/"] as $read) {
+		if (str_starts_with($path, $read)) {
+			return true;
+		}
+	}
+	return false;
+}
+
 function check_return_code($return_var, $output)
 {
 	if ($return_var != 0) {

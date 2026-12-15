@@ -916,6 +916,10 @@ msgid "%d of %d failed: %s"
 msgstr "%d de %d fallaron: %s"
 
 #: web/inc/main.php
+msgid "The account is suspended: it can be viewed, not changed."
+msgstr ""
+
+#: web/inc/main.php
 msgid "You are logged out, please log in again."
 msgstr "Usted ha cerrado su sesión, por favor ingrese nuevamente."
 

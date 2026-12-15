@@ -34,4 +34,7 @@ security.limit_extensions = .php
 ; The shared code is one read-only copy for all customers, so the per-customer root
 ; cannot live in the app file - the pool hands it over and the app reads getenv('FM_ROOT').
 env[FM_ROOT] = /home/%user%
+; 1 for a suspended account the policy lets look: the app then refuses every change. Not yes/no, which FPM reads
+; as INI booleans: yes becomes 1, no an empty value it refuses.
+env[FM_READONLY] = %readonly%
 env[PATH] = /usr/local/bin:/usr/bin:/bin

@@ -13,105 +13,74 @@ the releases of the command audit, into another.
 
 ## Unreleased
 
+_Nothing yet._
+
+## v0.44 (2026-12-15)
+
+Tachyon 4.8.3 closes a run of webmail holes, a suspended customer can be let in to look and nothing more, and the
+admin sets PHP ini values per customer.
+
 ### Added
 
-- **Own PHP ini values per customer and version** (#1548). Files the admin puts in `/etc/hestia/users/<user>/php/`
-  apply to every PHP version of the customer, those in `php/<version>/` to that version only, on top of the global
-  php.ini and without a pool template; a pool's `php_admin_value` still wins. `h-restart-web-backend yes "" <user>`
-  loads a change and names a broken line. The files travel in the backup: restic restores them, a tar archive only to
-  `php-restored/`, for the admin to check, since the customer can edit the archive.
-- **Dark red as a panel accent** (#1547), beside green, orange, violet, blue, yellow and beige; phpMyAdmin follows it.
-  On the dark themes it is lighter, a dark red would not read there.
-- **OVHcloud as DNS provider** (#1446), in the regions Europe, Canada and US. The account takes the application key,
-  the application secret and a consumer key limited to `/domain/zone`; every change ends with the zone refresh, which
-  publishes it within seconds, so its zones take DNS-01 as well.
+- **Own PHP ini values per customer and version** (#1548). Files in `/etc/hestia/users/<user>/php/` apply to every
+  PHP version of the customer, those in `php/<version>/` to that version, on top of php.ini and without a pool
+  template. `h-restart-web-backend yes "" <user>` loads a change and names a broken line. Backups carry them; a tar
+  restore puts them aside in `php-restored/` for the admin to check, since the customer can edit the archive.
+- **OVHcloud as DNS provider** (#1446), Europe, Canada and US, with DNS-01: every change ends with the zone refresh.
+- **Dark red as a panel accent** (#1547), phpMyAdmin included.
+
+### Security
+
+- **Tachyon 4.8.3** (#1564). 4.8.1 to 4.8.3 are security releases: a sender name could run script in the reader's
+  session as soon as the mail was opened, plugin and core downloads checked neither certificate nor signature, and
+  gpg took options from the browser. The update installs it, and its failed-login log keeps the real client for
+  fail2ban.
+- **A suspended customer let in by the read-only policy can only look** (#1546). The policy hid the panel's buttons
+  and nothing more, and SSH, SFTP and the file manager stayed open. The panel now refuses every change of such a
+  session, SSH and SFTP refuse a suspended account whatever the policy, and its file manager only lists and
+  downloads. The update closes accounts suspended before.
 
 ### Changed
 
-- **A wildcard belongs to its domain** (#1555). A `*` A/AAAA the provider holds right below a web domain, sub or
-  alias of the box now shows in that domain's section, is checked against its address and is written with it, also
-  when it points at another box, and a move takes it along. It is never created where the provider has none; one of a
-  type the domain does not derive (an AAAA without v6) stays foreign. A wildcard meant to point elsewhere is kept as
-  an exception on `*` (or `*.NAME`).
-- **White Label is Branding now** (#1547): the page under Server settings, at `/edit/server/branding/`. The old
-  address redirects.
-- **The shipped application name is Hestia Control** (#1547) instead of Hestia Control Panel, for fresh installs. An
-  existing box keeps its name until it is changed on the Branding page.
-- **Customer PHP no longer restricts the OPcache API** (#1545). Each customer runs an own PHP-FPM master with an own
-  OPcache since v0.41, so `opcache_*` from a customer's site reaches only its own scripts. `opcache.restrict_api` broke
-  apps that call `opcache_invalidate()` without checking, FileRun's install among them.
-- **Server settings regrouped** (#1546). Version and release sit under Basic Options, the debug mode under Security >
-  System; incremental backups and the firewall plugins are subsections of Backups and Security. The policy for a
-  read-only login of suspended users is offered like the others instead of behind the preview switch.
+- **A wildcard belongs to its domain** (#1555). A `*` A/AAAA right below a web domain, sub or alias shows in that
+  domain's DNS section, is checked against its address, written with it and moved along. One meant to point
+  elsewhere stays as an exception on `*` (or `*.NAME`).
+- **Server settings regrouped** (#1546): version and release under Basic Options, debug mode under Security,
+  incremental backups and the firewall plugins as subsections. The read-only policy is offered like the others.
+- **White Label is Branding** (#1547), at `/edit/server/branding/`; the old address redirects. A fresh install is
+  named Hestia Control, an existing box keeps its name.
+- **Customer PHP no longer restricts the OPcache API** (#1545). Each customer has an own OPcache since v0.41, and
+  `opcache.restrict_api` broke apps that call `opcache_invalidate()` unchecked, FileRun's install among them.
 
 ### Removed
 
-- **The preview switch and its page** (#1546), which only gated that one policy, and the two update mail switches,
-  which no update ever read. Their keys stay in `hestia.conf`.
+- **The preview switch and its page** (#1546), and the two update mail switches, which no update ever read. Their
+  keys stay in `hestia.conf`.
 
 ### Fixed
 
-- **A suspended account that the read-only policy lets in can only look** (#1546). The policy hid the panel's
-  buttons and nothing more, and SSH, SFTP and the file manager stayed open. The panel now refuses every change of
-  such a session, SSH and SFTP refuse a suspended account whatever the policy, and its file manager lists and
-  downloads without changing anything. The update closes accounts suspended before.
-- **An IDN domain no longer stops a restore** (#1559). Under `LC_ALL=C`, which the queue sets, `tar -t` lists every
-  byte above ASCII as an octal escape, so `event-tänzerin.de` was read as `event-t\303\244nzerin.de`, its record was
-  not found, and the restore ended with "no archived web record". The names are now listed under C.UTF-8; a name
-  with an ASCII control character, a backslash or invalid UTF-8 stays escaped and is refused by name, as before.
-- **A DNS write no longer reads as failed when only its read-back stalled** (#1554). After the write the zone is read
-  again to verify it; when the provider took longer than the 20 s a request may take, the sync ended as "could not be
-  read" and a move through `h-change-web-domain-ip` reported the section "not written", though it was out. The read
-  now gets two more tries, and an AutoDNS read gives up after 10 s instead of 20; if all three fail, the message says
-  the zone was written and names the provider's error. `dns-sync.log` keeps that error and every failed try.
-- **A customer's own web server confs no longer end the restore** (#1553). A conf from the archive that needs what
-  only the old box had (a `map` in `/etc/nginx/conf.d`, an include) failed the configtest box-wide, the restart after
-  the web part failed, and mail, databases and cron of that customer never came back. Now the restore, tar or restic,
-  tests the config once per domain that brought own confs, parks the ones that break it in
-  `$USER_DATA/web-restored/DOMAIN` (box-local, never backed up), names each with the server's complaint in the restore
-  mail, and goes on. Fragments HestiaRE wrote (a redirect) go back in;
-  if the test fails without the domain's confs as well, nothing is parked.
-- **The file manager opens again from the panel** (#1562). Every `/fm/` request answered 403: Caddy ran the auth step
-  before the strip of inbound `X-Hestia-*` headers, which then deleted the customer name the auth step had just set.
-  The route keeps its written order now, and the update renders it anew on a box that has the file manager.
+- **The file manager opens again from the panel** (#1562). Every `/fm/` request answered 403: Caddy stripped the
+  customer name its auth step had just set.
+- **A customer's own web server confs no longer end the restore** (#1553). A conf that needs what only the old box
+  had failed the configtest box-wide, and mail, databases and cron of that customer never came back. Such confs are
+  parked in `$USER_DATA/web-restored/DOMAIN` with the server's complaint in the restore mail.
+- **An IDN domain no longer stops a restore** (#1559). Under `LC_ALL=C`, which the queue sets, `tar -t` escaped
+  every byte above ASCII, so `event-tänzerin.de` was not found in its own archive.
+- **A DNS write no longer reads as failed when only its read-back stalled** (#1554). The read-back gets two more
+  tries, and a message after all three says the zone was written and names the provider's error.
 
 ## v0.43 (2026-12-08)
 
 The panel takes its own logos and an accent color, NameSilo joins as a DNS provider, and updates start from v0.35.
 
-### Added
-
-- **Branding on the white label page** (#1536, #1538). The two panel logos (login pages and browser tab, top bar)
-  are uploaded there as SVG or PNG and survive updates in `web/images/custom/`. An accent color replaces the green
-  of every theme: green, orange, violet, blue, yellow or beige (`THEME_ACCENT`), phpMyAdmin included, so with
-  several boxes each one tells which it is. The global theme and its all-users switch moved there from the server
-  settings.
-- **NameSilo as DNS provider** (#1448), best effort. Its name servers publish a change only after minutes, so its
-  zones get no DNS-01: Let's Encrypt goes by HTTP-01 there and leaves a wildcard alias out. A TTL below one hour is
-  raised to it.
-
-### Changed
-
-- **The panel's brand tokens are `--brand-accent*`** (#1536), formerly `--brand-green*`. A custom theme under
-  `web/css/src/themes/custom/` that set `--brand-green` has to rename it, and one meant to be dark has to be named
-  `dark-…` to get the dark accent shades.
-- **Updates start from v0.35** (#1534). A box below it is reinstalled. The exim template drops `local_delivery`,
-  which no router has used since delivery moved to LMTP (#1365).
-
-### Removed
-
-- **The light-green theme** (#1536); the update moves a box or user on it to `light`. `h-update-white-label-logo`
-  goes too. Of the custom logo files, `logo.svg` and `logo-header.svg` keep working; `logo.png`, `favicon.png` and
-  `favicon.ico` no longer do, the browser tab takes the login logo.
-
-### Fixed
-
-- **A domain with `www` and a wildcard alias got no Let's Encrypt certificate** (#1540). Let's Encrypt refuses a
-  name a wildcard of the same order covers; such a name is left out now, and a renewal that loses the wildcard
-  keeps it.
-- **Webmail runs PHP only through `index.php`** (#1532). A Roundcube plugin or Tachyon library file called
-  directly ran in the webmail pool, and every scanner hit left a fatal error in the panel FPM log. Any other `.php`
-  answers 404, and Tachyon's `app/` is denied.
+- **Added:** logos (SVG or PNG) and an accent color per box, phpMyAdmin included, on the white label page (#1536,
+  #1538); NameSilo as a DNS provider without DNS-01, best effort (#1448).
+- **Changed:** brand tokens are `--brand-accent*` (a custom theme setting `--brand-green` renames it); updates start
+  from v0.35, a box below it is reinstalled (#1534).
+- **Removed:** the light-green theme (a box on it moves to `light`), `h-update-white-label-logo`, and the PNG/ICO
+  custom logo names (#1536).
+- **Fixed:** no Let's Encrypt certificate for a domain with `www` and a wildcard alias (#1540); webmail ran any
+  directly called `.php`, Tachyon's `app/` included (#1532).
 
 ## v0.42 (2026-12-05)
 

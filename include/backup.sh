@@ -518,6 +518,10 @@ backup_member_write() {
 	[ "${_st[0]}" -eq 0 ] && [ "${_st[1]}" -eq 0 ]
 }
 
+# backup_members ARCHIVE: the member list names are read from. C.UTF-8, because in C tar escapes every byte above ASCII
+# and an IDN then matches nothing unpacked; the default quoting stays, as it keeps a newline from splitting a name in two.
+backup_members() { LC_ALL=C.UTF-8 tar -tf "$1"; }
+
 # backup_probe ARCHIVE WORKDIR: describe an archive. Sets PROBE_* and extracts the record members
 # into WORKDIR, so the caller can read them without unpacking the archive again.
 backup_probe() {
@@ -531,7 +535,7 @@ backup_probe() {
 	PROBE_DIFF_BASE='' PROBE_DIFF_MEMBERS=''
 
 	[ -f "$_arc" ] || return 1
-	_members=$(tar -tf "$_arc" 2> /dev/null) || return 1
+	_members=$(backup_members "$_arc" 2> /dev/null) || return 1
 	[ -n "$_members" ] || return 1
 
 	# Feature detection, not a marker: no archive carries an origin line, so absence would decide. Vesta

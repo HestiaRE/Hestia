@@ -71,6 +71,9 @@ the releases of the command audit, into another.
   `$USER_DATA/web-restored/DOMAIN` (box-local, never backed up), names each with the server's complaint in the restore
   mail, and goes on. Fragments HestiaRE wrote (a redirect) go back in;
   if the test fails without the domain's confs as well, nothing is parked.
+- **The file manager opens again from the panel** (#1562). Every `/fm/` request answered 403: Caddy ran the auth step
+  before the strip of inbound `X-Hestia-*` headers, which then deleted the customer name the auth step had just set.
+  The route keeps its written order now, and the update renders it anew on a box that has the file manager.
 
 ## v0.43 (2026-12-08)
 

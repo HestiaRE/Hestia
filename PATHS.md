@@ -255,6 +255,10 @@ User home structure — unchanged from HestiaCP, bidirectional backup compatibil
 └── tmp/                  PHP session temp (`/home/*/tmp/sess_*`)
 ```
 
+A domain's own confs (`{nginx,apache2}[.ssl].conf_*` from a backup) that break the configtest on a restore, tar or
+restic, are parked in `/etc/hestia/users/<user>/web-restored/<domain>/` (#1553): box-local, never backed up, put back
+into `conf/web/<domain>/` by hand once what they need is in place.
+
 ### Server-side backup storage (`/backup`) — per-customer since #789
 
 ```

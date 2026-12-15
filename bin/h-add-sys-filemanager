@@ -16,7 +16,6 @@ source_conf "$HESTIA/conf/hestia.conf"
 # shellcheck source=/usr/local/hestia/include/filemanager.sh
 source "$HESTIA/include/filemanager.sh"
 
-ROUTE="/etc/caddy/apps/filemanager.conf"
 TMPFILES="/etc/tmpfiles.d/hestia-fm.conf"
 : "${FILE_MANAGER_PORT:=8092}"
 
@@ -32,7 +31,7 @@ TMPFILES="/etc/tmpfiles.d/hestia-fm.conf"
 front=$(fm_front)
 [ -n "$front" ] || check_result "$E_DISABLED" "the file manager needs a customer web server, this box has none"
 
-if [ -f "$FM_CODE_DIR/index.php" ] && [ -s "$FM_SECRET_FILE" ] && [ -f "$ROUTE" ]; then
+if [ -f "$FM_CODE_DIR/index.php" ] && [ -s "$FM_SECRET_FILE" ] && [ -f "$FM_ROUTE" ]; then
 	fm_refresh yes || check_result "$E_RESTART" "file manager refresh failed"
 	echo "INFO: file manager is already installed, code and listeners refreshed."
 	exit 0
@@ -57,13 +56,10 @@ fm_code_install || check_result "$E_NOTEXIST" "file manager code not installed"
 fm_refresh yes || check_result "$E_RESTART" "$front restart failed"
 
 # The route goes last: until it exists the module counts as not installed, so a re-run repeats every step.
-mkdir -p /etc/caddy/apps
-(umask 077 && fm_render "$HESTIA/share/panel-caddy/apps/filemanager.tpl" > "$ROUTE")
-chown root:caddy "$ROUTE"
-chmod 640 "$ROUTE"
+fm_route_write || check_result "$E_NOTEXIST" "file manager route not written"
 if ! $BIN/h-restart-service caddy > /dev/null 2>&1; then
 	# Without the route the panel comes back as it was.
-	rm -f "$ROUTE"
+	rm -f "$FM_ROUTE"
 	$BIN/h-restart-service caddy > /dev/null 2>&1
 	check_result "$E_RESTART" "caddy restart failed, file manager route withdrawn"
 fi

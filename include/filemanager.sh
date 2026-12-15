@@ -5,6 +5,7 @@
 FM_CODE_SRC="$HESTIA/share/filemanager/fm"
 FM_CODE_DIR="/usr/share/filemanager/fm"
 FM_SECRET_FILE="/etc/hestia/conf/.filemanager.key"
+FM_ROUTE="/etc/caddy/apps/filemanager.conf"
 
 # fm_render TEMPLATE [USER]: the template with port, secret and user filled in. Builtins only, so the secret
 # never shows in a process's argv.
@@ -95,6 +96,28 @@ fm_refresh() { # RESTART
 	done
 	[ "$1" = 'no' ] && return 0
 	"$BIN/h-restart-service" "$(fm_front)" > /dev/null 2>&1
+}
+
+# fm_route_write: the panel route, root:caddy 640 because it carries the secret.
+fm_route_write() {
+	mkdir -p /etc/caddy/apps || return 1
+	(umask 077 && fm_render "$HESTIA/share/panel-caddy/apps/filemanager.tpl" > "$FM_ROUTE") || return 1
+	chown root:caddy "$FM_ROUTE"
+	chmod 640 "$FM_ROUTE"
+}
+
+# filemanager_route_apply: the route of an installed file manager rendered anew; a Caddy that refuses it gets the
+# previous one back.
+filemanager_route_apply() {
+	local prev
+	[ -f "$FM_ROUTE" ] && [ -s "$FM_SECRET_FILE" ] || return 0
+	prev=$(< "$FM_ROUTE")
+	if ! fm_route_write || ! "$BIN/h-restart-service" caddy > /dev/null 2>&1; then
+		(umask 077 && printf '%s\n' "$prev" > "$FM_ROUTE")
+		"$BIN/h-restart-service" caddy > /dev/null 2>&1
+		echo "Warning: the file manager route was not renewed, run h-add-sys-filemanager" >&2
+	fi
+	return 0
 }
 
 filemanager_refresh_apply() {

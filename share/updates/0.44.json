@@ -2,6 +2,14 @@
   "version": "0.44",
   "entries": [
     {
+      "id": "filemanager-route-order",
+      "description": "The panel's file manager route keeps its written order inside route {}: in a bare handle Caddy ran forward_auth before the header strip, which deleted the customer name again, and every /fm/ request ended as 403",
+      "conditions": [{ "type": "file_lacks", "path": "/etc/caddy/apps/filemanager.conf", "value": "route {" }],
+      "action": { "type": "function_call", "function": "filemanager_route_apply" },
+      "paths": ["/etc/caddy/apps/filemanager.conf"],
+      "reversible": false
+    },
+    {
       "id": "opcache-isolation",
       "description": "Every customer PHP version gets the OPcache drop-in in its FPM conf.d, which validates permission and root. Without restrict_api since v0.44: each customer runs an own master with an own OPcache, so the cache API reaches only its own scripts, and an app calling opcache_invalidate() unchecked no longer fails. The drop-in is ours alone, so the copy is the state; a reload of the version master reaches the customer masters.",
       "conditions": [{ "type": "php_ini_missing", "source": "share/php-fpm/99-hestia-opcache-isolation.ini" }],

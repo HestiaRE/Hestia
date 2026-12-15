@@ -763,17 +763,19 @@ function kept_from(array $kept, string $type, array $move): ?string
 	return null;
 }
 
-// The old address of MOVE on the wildcard answering REL, null for none or for a wildcard the box derives and moves.
+// The old address of MOVE on the wildcard answering REL, null for none or for a wildcard this section derives and
+// moves. One of another section moves with that one, not with this.
 /**
  * @param array<string, string> $move
  * @param array<int|string, array{d: list<string>}> $results
  */
-function wildcard_from(string $rel, string $type, array $move, array $results): ?string
+function wildcard_from(string $rel, string $type, string $section, string $object, array $move, array $results): ?string
 {
 	global $actual;
 	$wc = wildcard_for($rel);
 	foreach ($results as $x) {
-		if ($x["d"][5] === $wc && $x["d"][6] === $type) {
+		$d = $x["d"];
+		if ($d[5] === $wc && $d[6] === $type && $d[2] === $section && strtolower($d[3]) === $object) {
 			return null;
 		}
 	}
@@ -1133,7 +1135,7 @@ function plan(array $results, string $section, string $object, string $delegatio
 			if ($move !== null) {
 				$from = moved_from($x, $move);
 				if ($from === null && $x["status"] === "wildcard" && $x["kept"] === null) {
-					$from = wildcard_from($rel, $type, $move, $results);
+					$from = wildcard_from($rel, $type, $section, $object, $move, $results);
 					if ($from !== null) {
 						$ops[$k][] = ["skip", $rel, $type, "", $ttl, $value,
 							"answered through a wildcard on $from the box does not derive: move it at the provider"];

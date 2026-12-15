@@ -719,6 +719,7 @@ if [ "$web" != 'no' ] && [ -n "$WEB_SYSTEM" ]; then
 		if [ ! -d "$HOMEDIR/$user/conf/web/$domain/" ]; then
 			mkdir -p $HOMEDIR/$user/conf/web/$domain/
 		fi
+		own_confs=()
 		for file in "$tmpdir/web/$domain/conf"/*; do
 			[ -e "$file" ] || continue
 			if [[ "$file" == *.ca ]] || [[ "$file" == *.crt ]] || [[ "$file" == *.key ]] || [[ "$file" == *.pem ]] || [[ "$file" == *.conf ]]; then
@@ -729,7 +730,7 @@ if [ "$web" != 'no' ] && [ -n "$WEB_SYSTEM" ]; then
 				continue
 			fi
 			filename=$(basename "$file")
-			cp -f "$file" "$HOMEDIR/$user/conf/web/$domain/$filename"
+			cp -f "$file" "$HOMEDIR/$user/conf/web/$domain/$filename" && own_confs+=("$filename")
 		done
 
 		# The rebuild reconciles the http3 quic fragment from the HTTP3 field through the gate.
@@ -816,6 +817,19 @@ if [ "$web" != 'no' ] && [ -n "$WEB_SYSTEM" ]; then
 
 		# Second rebuild so ftp users keep working.
 		rebuild_web_domain_conf
+
+		# After the unpack: an own conf may include a file from the domain's data.
+		if ! restore_web_own_confs "$domain" "${own_confs[@]}"; then
+			{
+				echo "Warning!: $domain: own web server confs from the archive broke the configtest, parked in" \
+					"$USER_DATA/web-restored/$domain: $RESTORE_PARKED"
+				sed 's/^/   /' <<< "$RESTORE_CONFTEST"
+				echo "   Put them back into $HOMEDIR/$user/conf/web/$domain once what they need is in place."
+			} | tee -a "$tmpdir/restore.log"
+			$BIN/h-log-action "$user" "Warning" "Backup" \
+				"Own web server confs of $domain parked in web-restored: $RESTORE_PARKED."
+			restore_failures="$restore_failures$(printf '\n  web domain %s: own confs parked (%s)' "$domain" "$RESTORE_PARKED")"
+		fi
 	done 3< <(printf '%s\n' "$domains")
 
 	# Deleting by name is right here: it drops any older entry for the customer before adding one.

@@ -189,6 +189,53 @@ restore_php_installed() {
 	return 1
 }
 
+# web_conftest: the configtest of each web server the model runs, their messages on stdout; fails if one fails.
+web_conftest() {
+	local rc=0
+	if [ "$WEB_SYSTEM" = nginx ] || [ "$PROXY_SYSTEM" = nginx ]; then
+		nginx -t 2>&1 || rc=1
+	fi
+	if [ "$WEB_SYSTEM" = apache2 ]; then
+		apache2ctl configtest 2>&1 || rc=1
+	fi
+	return $rc
+}
+
+# restore_web_own_confs DOMAIN FILE...: FILEs are what the archive brought into DOMAIN's conf dir. One that needs what
+# only the old box had (a map, an include) fails the configtest box-wide, and the restart after the web part would end
+# the whole restore. Fails when it parked any: those are in $USER_DATA/web-restored/DOMAIN, named in RESTORE_PARKED,
+# the server's complaint in RESTORE_CONFTEST. Decided by the test, not by name: the archive also carries fragments
+# HestiaRE wrote (a redirect) that no rebuild brings back, so each file goes back unless it breaks the test. Nothing is
+# parked when the test fails without them as well; then they are not the cause.
+restore_web_own_confs() {
+	local dir="$HOMEDIR/$user/conf/web/$1" park="$USER_DATA/web-restored/$1" f msg
+	shift
+	RESTORE_PARKED=''
+	RESTORE_CONFTEST=''
+	[ "$#" -gt 0 ] || return 0
+	msg=$(web_conftest) && return 0
+	mkdir -p "$park" || return 0
+	for f in "$@"; do
+		mv -f -- "$dir/$f" "$park/$f"
+	done
+	if ! web_conftest > /dev/null; then
+		for f in "$@"; do
+			mv -f -- "$park/$f" "$dir/$f"
+		done
+		rmdir "$park" 2> /dev/null
+		return 0
+	fi
+	for f in "$@"; do
+		mv -f -- "$park/$f" "$dir/$f"
+		web_conftest > /dev/null && continue
+		mv -f -- "$dir/$f" "$park/$f"
+		RESTORE_PARKED="${RESTORE_PARKED:+$RESTORE_PARKED }$f"
+	done
+	RESTORE_CONFTEST=$(grep -v -i -E 'syntax (is )?ok|test is successful|test failed|configtest. failed|error log may' \
+		<<< "$msg" | head -n 3)
+	return 1
+}
+
 # restore_web_fields_check RECVAR: switch off what an archived web record names outside the bounds the add commands
 # set, both in the record line RECVAR and in the parsed variables. Prints one line per switched-off part.
 # Needs $user and default_proxy_ext (include/domain.sh).

@@ -379,24 +379,31 @@ dnsp_acme_clear_locked() {
 	while IFS=$'\t' read -r zone account ref; do
 		[ -n "$zone" ] || continue
 		DNSP_ACME_ZONE="$zone $account $ref"
-		rows=$(awk -F '\t' -v z="$zone" -v a="$account" '$3 == z && $4 == a { print "rem\t" $6 "\tTXT\t\t\t" $7 }' \
-			<<< "$sel" | sort -u)
 		if ! dnsp_load "$account"; then
 			keep+=$(awk -F '\t' -v z="$zone" -v a="$account" '$3 == z && $4 == a' <<< "$sel")$'\n'
 			continue
 		fi
-		printf '%s\n' "$rows" > "$tmp"
-		dnsp_acme_log "$zone" "$(cut -f 2,6 <<< "$rows" | paste -sd ' ')"
-		dnsp_call change "$zone" "$ref" "$tmp" > /dev/null
-		rc=$?
-		# A rem matching nothing answers success as well, so the zone is read again.
-		[ "$rc" = 0 ] && dnsp_call records "$zone" "$ref" > "$tmp" || rc=2
+		# A rem names the value as stored, which a provider may keep quoted (OVH): the note's value finds it.
+		rc=0
+		dnsp_call records "$zone" "$ref" > "$tmp" || rc=2
+		rows=$(awk -F '\t' -v z="$zone" -v a="$account" '
+			NR == FNR { if ($2 == "TXT") h[$1 "\t" $5] = h[$1 "\t" $5] "\n" $7; next }
+			$3 == z && $4 == a && (($6 "\t" $7) in h) { n = split(substr(h[$6 "\t" $7], 2), r, "\n")
+				for (i = 1; i <= n; i++) print "rem\t" $6 "\tTXT\t\t\t" r[i] }' "$tmp" - <<< "$sel" | sort -u)
+		if [ "$rc" = 0 ] && [ -n "$rows" ]; then
+			printf '%s\n' "$rows" > "$tmp"
+			dnsp_acme_log "$zone" "$(cut -f 2,6 <<< "$rows" | paste -sd ' ')"
+			dnsp_call change "$zone" "$ref" "$tmp" > /dev/null
+			rc=$?
+			# A rem matching nothing answers success as well, so the zone is read again.
+			[ "$rc" = 0 ] && dnsp_call records "$zone" "$ref" > "$tmp" || rc=2
+		fi
 		if [ "$rc" != 0 ]; then
 			dnsp_acme_log "$zone" "result"$'\t'"not removed: $DNSP_ERROR"
 			keep+=$(awk -F '\t' -v z="$zone" -v a="$account" '$3 == z && $4 == a' <<< "$sel")$'\n'
 			continue
 		fi
-		left=$(awk -F '\t' -v z="$zone" -v a="$account" 'NR == FNR { if ($2 == "TXT") h[$1 "\t" $7] = 1; next }
+		left=$(awk -F '\t' -v z="$zone" -v a="$account" 'NR == FNR { if ($2 == "TXT") h[$1 "\t" $5] = 1; next }
 			$3 == z && $4 == a && (($6 "\t" $7) in h)' "$tmp" - <<< "$sel")
 		[ -z "$left" ] \
 			|| dnsp_acme_log "$zone" "result"$'\t'"not removed: $(cut -f 6 <<< "$left" | paste -sd ' ') still in the zone"

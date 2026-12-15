@@ -40,6 +40,14 @@ the releases of the command audit, into another.
 - **Customer PHP no longer restricts the OPcache API** (#1545). Each customer runs an own PHP-FPM master with an own
   OPcache since v0.41, so `opcache_*` from a customer's site reaches only its own scripts. `opcache.restrict_api` broke
   apps that call `opcache_invalidate()` without checking, FileRun's install among them.
+- **Server settings regrouped** (#1546). Version and release sit under Basic Options, the debug mode under Security >
+  System; incremental backups and the firewall plugins are subsections of Backups and Security. The policy for a
+  read-only login of suspended users is offered like the others instead of behind the preview switch.
+
+### Removed
+
+- **The preview switch and its page** (#1546), which only gated that one policy, and the two update mail switches,
+  which no update ever read. Their keys stay in `hestia.conf`.
 
 ### Fixed
 

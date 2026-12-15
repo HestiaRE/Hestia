@@ -46,7 +46,7 @@ the releases of the command audit, into another.
 - **An IDN domain no longer stops a restore** (#1559). Under `LC_ALL=C`, which the queue sets, `tar -t` lists every
   byte above ASCII as an octal escape, so `event-tänzerin.de` was read as `event-t\303\244nzerin.de`, its record was
   not found, and the restore ended with "no archived web record". The names are now listed under C.UTF-8; a name
-  with a control character, a backslash or invalid UTF-8 stays escaped and is refused by name, as before.
+  with an ASCII control character, a backslash or invalid UTF-8 stays escaped and is refused by name, as before.
 - **A DNS write no longer reads as failed when only its read-back stalled** (#1554). After the write the zone is read
   again to verify it; when the provider took longer than the 20 s a request may take, the sync ended as "could not be
   read" and a move through `h-change-web-domain-ip` reported the section "not written", though it was out. The read

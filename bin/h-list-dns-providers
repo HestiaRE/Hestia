@@ -47,7 +47,9 @@ json_list() {
 shell_list() {
 	printf 'ACCOUNT\tPROVIDER\tCONTEXT\tKEY\tSTATE\tZONES\tDATE\n'
 	printf -- '-------\t--------\t-------\t---\t-----\t-----\t----\n'
-	[ -z "$list" ] || cut -f 1-5,7,9 <<< "$list"
+	# A provider with regions shows its region in the context column; the shell list has no column of its own for it.
+	[ -z "$list" ] || awk -F '\t' -v OFS='\t' \
+		'{ print $1, $2, ($3 != "" ? $3 : ($12 != "" ? $12 : "-")), $4, $5, $7, $9 }' <<< "$list"
 }
 
 list=$(rows)

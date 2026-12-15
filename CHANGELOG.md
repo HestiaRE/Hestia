@@ -28,6 +28,10 @@ the releases of the command audit, into another.
 
 ### Changed
 
+- **A wildcard belongs to its domain** (#1555). A `*` A/AAAA the provider holds right below a web domain, sub or
+  alias of the box now shows in that domain's section, is checked against its address and is written with it, also
+  when it points at another box, and a move takes it along. It is never created where the provider has none; one of a
+  type the domain does not derive (an AAAA without v6) stays foreign.
 - **White Label is Branding now** (#1547): the page under Server settings, at `/edit/server/branding/`. The old
   address redirects.
 - **The shipped application name is Hestia Control** (#1547) instead of Hestia Control Panel, for fresh installs. An

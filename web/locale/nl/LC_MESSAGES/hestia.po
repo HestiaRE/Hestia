@@ -308,7 +308,6 @@ msgstr "IP list is met success aangemaakt."
 #: web/templates/pages/list_files_incremental.php
 #: web/templates/pages/list_mail.php web/templates/pages/list_mail_acc.php
 #: web/templates/pages/list_packages.php web/templates/pages/list_search.php
-#: web/templates/pages/list_server_preview.php
 #: web/templates/pages/list_user.php web/templates/pages/list_web.php
 msgid "Name"
 msgstr "Naam"
@@ -1505,7 +1504,6 @@ msgstr "Aug"
 #: web/templates/pages/list_mail_dns.php web/templates/pages/list_packages.php
 #: web/templates/pages/list_rrd.php web/templates/pages/list_rspamd.php
 #: web/templates/pages/list_search.php web/templates/pages/list_server_info.php
-#: web/templates/pages/list_server_preview.php
 #: web/templates/pages/list_weblog.php web/templates/pages/login/login_1.php
 #: web/templates/pages/login/login_2.php web/templates/pages/login/reset2fa.php
 #: web/templates/pages/login/reset_1.php web/templates/pages/login/reset_2.php
@@ -2132,7 +2130,6 @@ msgstr "SSH Toegang"
 
 #: web/templates/pages/add_package.php web/templates/pages/edit_package.php
 #: web/templates/pages/edit_server.php
-#: web/templates/pages/list_server_preview.php
 msgid "System"
 msgstr "Systeem"
 
@@ -2577,7 +2574,6 @@ msgid "Allow suspended users to create new backups"
 msgstr "Sta opgeschorte gebruikers toe om nieuwe back-ups te maken"
 
 #: web/templates/pages/edit_server.php
-#: web/templates/pages/list_server_preview.php
 msgid "Allow suspended users to log in with read-only access"
 msgstr "Sta opgeschorte gebruikers toe om in te loggen met alleen-lezen toegang"
 
@@ -2649,6 +2645,10 @@ msgid "Current Number of Databases"
 msgstr "Huidige aantal Databases"
 
 #: web/templates/pages/edit_server.php
+msgid "Debug"
+msgstr ""
+
+#: web/templates/pages/edit_server.php
 msgid "Default Language"
 msgstr "Standaard Taal"
 
@@ -2667,10 +2667,6 @@ msgstr "Schakel debug mode in"
 #: web/templates/pages/edit_server.php
 msgid "Enable incremental backup"
 msgstr "Schakel incrementele back-up in"
-
-#: web/templates/pages/edit_server.php
-msgid "Enable preview features"
-msgstr "Schakel preview features in"
 
 #: web/templates/pages/edit_server.php
 #: web/templates/pages/list_firewall_ipset.php
@@ -2773,10 +2769,6 @@ msgid "Old Style"
 msgstr "Oude stijl"
 
 #: web/templates/pages/edit_server.php
-msgid "Options"
-msgstr "Opties"
-
-#: web/templates/pages/edit_server.php
 msgid "PHP Interpreter"
 msgstr "PHP Interpreter"
 
@@ -2795,10 +2787,6 @@ msgstr "PostgreSQL ondersteuning"
 #: web/templates/pages/edit_server.php
 msgid "Prevent CSRF"
 msgstr "Voorkom CSRF"
-
-#: web/templates/pages/edit_server.php
-msgid "Preview"
-msgstr "Bezichtiging"
 
 #: web/templates/pages/edit_server.php
 msgid "Proxy Server"
@@ -2834,14 +2822,6 @@ msgid "Security"
 msgstr "Beveiliging"
 
 #: web/templates/pages/edit_server.php
-msgid "Send email notification when an update has been installed"
-msgstr "Stun een email notification waneer een update is geïnstalleerd"
-
-#: web/templates/pages/edit_server.php
-msgid "Send update installation log by email"
-msgstr "Verstuur installatielogboek via e-mail na de update"
-
-#: web/templates/pages/edit_server.php
 msgid "Set as default language for all users"
 msgstr "Stel in als standaardtaal voor alle gebruikers"
 
@@ -2875,20 +2855,12 @@ msgid "Time Zone"
 msgstr "Tijdzone"
 
 #: web/templates/pages/edit_server.php
-msgid "Updates"
-msgstr "Updates"
-
-#: web/templates/pages/edit_server.php
 msgid "User-Agent Match"
 msgstr "User-Agent-patroon"
 
 #: web/templates/pages/edit_server.php
 msgid "Version"
 msgstr "Versie"
-
-#: web/templates/pages/edit_server.php
-msgid "View"
-msgstr "Bekijk"
 
 #: web/templates/pages/edit_server.php
 msgid "Web Server"
@@ -3928,7 +3900,6 @@ msgstr ""
 #: web/templates/pages/list_firewall_crowdsec.php
 #: web/templates/pages/list_firewall_jail.php web/templates/pages/list_ip.php
 #: web/templates/pages/list_log_auth.php web/templates/pages/list_search.php
-#: web/templates/pages/list_server_preview.php
 msgid "Status"
 msgstr "Status"
 
@@ -4711,7 +4682,7 @@ msgstr[1] "%d logboekrecords"
 msgid "Are you sure you want to delete the logs?"
 msgstr "Weet u zeker dat u dit log wilt wissen?"
 
-#: web/templates/pages/list_log.php web/templates/pages/list_server_preview.php
+#: web/templates/pages/list_log.php
 msgid "Category"
 msgstr "Catergorie"
 
@@ -4909,18 +4880,6 @@ msgstr "CPU"
 #: web/templates/pages/list_server_info.php
 msgid "RAM"
 msgstr "Geheugen"
-
-#: web/templates/pages/list_server_preview.php
-msgid "Partially implemented"
-msgstr "Gedeeltelijk geïmplementeerd"
-
-#: web/templates/pages/list_server_preview.php
-msgid "Policy"
-msgstr "Beleid"
-
-#: web/templates/pages/list_server_preview.php
-msgid "Preview Features"
-msgstr "Beta functies"
 
 #: web/templates/pages/list_services.php
 #, php-format

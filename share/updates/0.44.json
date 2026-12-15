@@ -26,6 +26,24 @@
       "action": { "type": "path_delete", "path": "/usr/local/hestia/web/templates/pages/edit_whitelabel.php" },
       "paths": ["/usr/local/hestia/web/templates/pages/edit_whitelabel.php"],
       "reversible": false
+    },
+    {
+      "id": "preview-page",
+      "description": "The preview features switch is gone, and with it /list/server/preview/; its one policy, read-only login of suspended users, is offered under Security > Policies",
+      "conditions": [{ "type": "path_exists", "path": "/usr/local/hestia/web/list/server/preview" }],
+      "action": { "type": "path_delete", "path": "/usr/local/hestia/web/list/server/preview" },
+      "paths": ["/usr/local/hestia/web/list/server/preview"],
+      "reversible": false
+    },
+    {
+      "id": "preview-page-template",
+      "description": "The template of /list/server/preview/ has no reader left",
+      "conditions": [
+        { "type": "path_exists", "path": "/usr/local/hestia/web/templates/pages/list_server_preview.php" }
+      ],
+      "action": { "type": "path_delete", "path": "/usr/local/hestia/web/templates/pages/list_server_preview.php" },
+      "paths": ["/usr/local/hestia/web/templates/pages/list_server_preview.php"],
+      "reversible": false
     }
   ]
 }

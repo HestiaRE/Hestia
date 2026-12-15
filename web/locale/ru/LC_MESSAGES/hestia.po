@@ -308,7 +308,6 @@ msgstr "Список IP-адресов успешно создан."
 #: web/templates/pages/list_files_incremental.php
 #: web/templates/pages/list_mail.php web/templates/pages/list_mail_acc.php
 #: web/templates/pages/list_packages.php web/templates/pages/list_search.php
-#: web/templates/pages/list_server_preview.php
 #: web/templates/pages/list_user.php web/templates/pages/list_web.php
 msgid "Name"
 msgstr "Имя"
@@ -1511,7 +1510,6 @@ msgstr "Авг"
 #: web/templates/pages/list_mail_dns.php web/templates/pages/list_packages.php
 #: web/templates/pages/list_rrd.php web/templates/pages/list_rspamd.php
 #: web/templates/pages/list_search.php web/templates/pages/list_server_info.php
-#: web/templates/pages/list_server_preview.php
 #: web/templates/pages/list_weblog.php web/templates/pages/login/login_1.php
 #: web/templates/pages/login/login_2.php web/templates/pages/login/reset2fa.php
 #: web/templates/pages/login/reset_1.php web/templates/pages/login/reset_2.php
@@ -2146,7 +2144,6 @@ msgstr "Доступ по SSH"
 
 #: web/templates/pages/add_package.php web/templates/pages/edit_package.php
 #: web/templates/pages/edit_server.php
-#: web/templates/pages/list_server_preview.php
 msgid "System"
 msgstr "Система"
 
@@ -2591,7 +2588,6 @@ msgid "Allow suspended users to create new backups"
 msgstr "Разрешить заблокированным пользователям создавать новые резервные копии"
 
 #: web/templates/pages/edit_server.php
-#: web/templates/pages/list_server_preview.php
 msgid "Allow suspended users to log in with read-only access"
 msgstr "Разрешить заблокированным пользователям входить в режиме \"только чтение\""
 
@@ -2663,6 +2659,10 @@ msgid "Current Number of Databases"
 msgstr "Текущее количество баз данных"
 
 #: web/templates/pages/edit_server.php
+msgid "Debug"
+msgstr ""
+
+#: web/templates/pages/edit_server.php
 msgid "Default Language"
 msgstr "Язык по умолчанию"
 
@@ -2681,10 +2681,6 @@ msgstr "Включить режим отладки"
 #: web/templates/pages/edit_server.php
 msgid "Enable incremental backup"
 msgstr "Включить инкрементные бекапы"
-
-#: web/templates/pages/edit_server.php
-msgid "Enable preview features"
-msgstr "Включить предварительный просмотр"
 
 #: web/templates/pages/edit_server.php
 #: web/templates/pages/list_firewall_ipset.php
@@ -2787,10 +2783,6 @@ msgid "Old Style"
 msgstr "Старый стиль"
 
 #: web/templates/pages/edit_server.php
-msgid "Options"
-msgstr "Параметры"
-
-#: web/templates/pages/edit_server.php
 msgid "PHP Interpreter"
 msgstr "Интерпретатор PHP"
 
@@ -2809,10 +2801,6 @@ msgstr "Поддержка PostgreSQL"
 #: web/templates/pages/edit_server.php
 msgid "Prevent CSRF"
 msgstr "Предотвращать CSRF"
-
-#: web/templates/pages/edit_server.php
-msgid "Preview"
-msgstr "Предварительный просмотр"
 
 #: web/templates/pages/edit_server.php
 msgid "Proxy Server"
@@ -2848,14 +2836,6 @@ msgid "Security"
 msgstr "Безопасность"
 
 #: web/templates/pages/edit_server.php
-msgid "Send email notification when an update has been installed"
-msgstr "Отправить уведомление по электронной почте после установки обновления"
-
-#: web/templates/pages/edit_server.php
-msgid "Send update installation log by email"
-msgstr "Отправить журнал установки обновления по электронной почте"
-
-#: web/templates/pages/edit_server.php
 msgid "Set as default language for all users"
 msgstr "Установить язык по-умолчанию для всех пользователей"
 
@@ -2889,20 +2869,12 @@ msgid "Time Zone"
 msgstr "Часовой Пояс"
 
 #: web/templates/pages/edit_server.php
-msgid "Updates"
-msgstr "Обновления"
-
-#: web/templates/pages/edit_server.php
 msgid "User-Agent Match"
 msgstr "Шаблон User-Agent"
 
 #: web/templates/pages/edit_server.php
 msgid "Version"
 msgstr "Версия"
-
-#: web/templates/pages/edit_server.php
-msgid "View"
-msgstr "Вид"
 
 #: web/templates/pages/edit_server.php
 msgid "Web Server"
@@ -3958,7 +3930,6 @@ msgstr ""
 #: web/templates/pages/list_firewall_crowdsec.php
 #: web/templates/pages/list_firewall_jail.php web/templates/pages/list_ip.php
 #: web/templates/pages/list_log_auth.php web/templates/pages/list_search.php
-#: web/templates/pages/list_server_preview.php
 msgid "Status"
 msgstr "Статус"
 
@@ -4771,7 +4742,7 @@ msgstr[3] "%d записей журнала"
 msgid "Are you sure you want to delete the logs?"
 msgstr "Вы уверены, что хотите удалить журналы?"
 
-#: web/templates/pages/list_log.php web/templates/pages/list_server_preview.php
+#: web/templates/pages/list_log.php
 msgid "Category"
 msgstr "Категория"
 
@@ -4977,18 +4948,6 @@ msgstr "Процессор"
 #: web/templates/pages/list_server_info.php
 msgid "RAM"
 msgstr "ОЗУ"
-
-#: web/templates/pages/list_server_preview.php
-msgid "Partially implemented"
-msgstr "Частично реализовано"
-
-#: web/templates/pages/list_server_preview.php
-msgid "Policy"
-msgstr "Ограничение"
-
-#: web/templates/pages/list_server_preview.php
-msgid "Preview Features"
-msgstr "Функции предпросмотра"
 
 #: web/templates/pages/list_services.php
 #, php-format

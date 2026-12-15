@@ -29,8 +29,8 @@ if (($argv[6] ?? "mysql") === "sqlite") {
 // Failed-login logging for the fail2ban webmail jail. auth_logging_filename has no {date} token on
 // purpose: fail2ban expands a logpath glob once at jail start, so a per-day file would leave the jail
 // blind after midnight. path is pinned to a stable location instead of the deep data-dir default, so the
-// jail and logrotate have a fixed target. http_client_ip_check_proxy makes {request:ip} read a proxy
-// header; the webmail vhost sets Client-IP to the real client (X-Forwarded-For is clobbered downstream).
+// jail and logrotate have a fixed target. http_client_ip_check_proxy makes {request:ip} read X-Forwarded-For
+// from a loopback proxy; the Tachyon listener fills it from the Client-IP the webmail vhost set to the real client.
 $oConfig->Set("logs", "auth_logging", "On");
 $oConfig->Set("logs", "auth_logging_filename", "fail2ban/auth.txt");
 $oConfig->Set("logs", "path", "/var/log/tachyon");

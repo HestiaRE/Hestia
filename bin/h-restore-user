@@ -218,7 +218,7 @@ if [ "$PROBE_VESTA" = 'yes' ]; then
 fi
 
 # Plan, then consent, then write: a gate inside a section leaves half an account behind. The web list is derived once.
-backup_domains=$(tar -tf "$backup_path" | grep "^./web")
+backup_domains=$(backup_members "$backup_path" | grep "^./web")
 # Both spellings: a diff payload is domain_data.diff.tar.*, older archives use the whole-member name.
 if [ "$backup_mode" = "zstd" ]; then
 	backup_domains=$(echo "$backup_domains" | grep -E 'domain_data(\.diff)?\.tar\.zst')
@@ -861,7 +861,7 @@ fi
 if [ "$mail" != 'no' ] && [ -n "$MAIL_SYSTEM" ]; then
 	echo -e "\n-- MAIL --" | tee -a $tmpdir/restore.log
 
-	backup_domains=$(tar -tf "$backup_path" | grep "^./mail")
+	backup_domains=$(backup_members "$backup_path" | grep "^./mail")
 	backup_domains=$(echo "$backup_domains" | grep "mail.conf$")
 	backup_domains=$(echo "$backup_domains" | cut -f 3 -d /)
 	if [ -z "$mail" ] || [ "$mail" = '*' ]; then
@@ -1108,7 +1108,7 @@ fi
 if [ "$db" != 'no' ] && [ -n "$DB_SYSTEM" ]; then
 	echo -e "\n-- DB --" | tee -a $tmpdir/restore.log
 
-	backup_databases=$(tar -tf "$backup_path" | grep "^./db")
+	backup_databases=$(backup_members "$backup_path" | grep "^./db")
 	backup_databases=$(echo "$backup_databases" | grep db.conf)
 	backup_databases=$(echo "$backup_databases" | cut -f 3 -d / | sort -u)
 	if [ -z "$db" ] || [ "$db" = '*' ]; then

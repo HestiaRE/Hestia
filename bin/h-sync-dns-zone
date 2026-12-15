@@ -170,7 +170,9 @@ if [ "$section" != 'orphan' ]; then
 		|| check_result "$E_NOTEXIST" "$user has no $section section $object in zone $zone"
 	if [ -n "$record" ]; then
 		dns_zone_rows "$zone" | dns_sections | awk -F '\t' -v u="$user" -v s="$section" -v o="$object" -v r="$record" \
-			-v t="$rtype" '$5 == u && $3 == s && tolower($4) == o && $6 == r && $7 == t { f = 1 } END { exit !f }' \
+			-v t="$rtype" -v b="$(dns_wild_base "$record")" '$5 == u && $3 == s && tolower($4) == o && $7 == t &&
+				($6 == r || (b != "" && $6 == b && (t == "A" || t == "AAAA") && s ~ /^(web|sub|alias)$/)) { f = 1 }
+				END { exit !f }' \
 			|| check_result "$E_NOTEXIST" "the $section section $object derives no $rtype row at $record"
 	fi
 fi

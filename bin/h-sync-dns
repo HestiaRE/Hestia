@@ -194,7 +194,8 @@ while IFS=$'\t' read -r u zone section object m; do
 		echo "$out"
 	else
 		rc=$E_CONNECT
-		echo "zone $zone: $section $object not written: $out"
+		# Not "not written": a write can be out with only its read-back failed, the message says which.
+		echo "zone $zone: $section $object failed: $out"
 	fi
 done <<< "$sections"
 [ -n "$unmanaged" ] && echo "Zones without a provider account, left alone: $(paste -sd ' ' <<< "$unmanaged")"

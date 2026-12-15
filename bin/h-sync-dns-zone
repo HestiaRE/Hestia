@@ -292,11 +292,21 @@ if [ -n "$main" ]; then
 	fi
 fi
 
-dnsp_check_zone "$zone" "$section" "$object" "$user" "$confirm" "$move" || {
-	rc=$?
-	sync_log "result" "written, but the zone could not be read back"
-	check_failed "$rc"
-}
+# The writes are out: a read right after one can stall at the provider, so a failed read gets one more try.
+rc=0
+dnsp_check_zone "$zone" "$section" "$object" "$user" "$confirm" "$move" || rc=$?
+if [ "$rc" = 2 ]; then
+	sleep 5
+	rc=0
+	dnsp_check_zone "$zone" "$section" "$object" "$user" "$confirm" "$move" || rc=$?
+fi
+if [ "$rc" != 0 ]; then
+	sync_log "result" "written, but the zone could not be read back: ${DNSP_ERROR:-compare failed}"
+	"$BIN/h-log-action" "system" "Error" "DNS" "DNS zone write not verified (Zone: $zone, Section: $what)."
+	[ "$rc" = 2 ] || check_failed "$rc"
+	msg="zone $zone written, but it could not be read back from account $DNSP_ACCOUNT: ${DNSP_ERROR:-compare failed}"
+	check_result "$E_CONNECT" "$msg - check the zone again"
+fi
 row_only
 drop_gone
 # A skip is no proof of a write: a lookup that did not answer turns rows into skips. So the delegation has to be

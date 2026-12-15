@@ -47,7 +47,7 @@ the releases of the command audit, into another.
   again to verify it; when the provider took longer than the 20 s a request may take, the sync ended as "could not be
   read" and a move through `h-change-web-domain-ip` reported the section "not written", though it was out. The read
   now gets two more tries, and an AutoDNS read gives up after 10 s instead of 20; if all three fail, the message says
-  the zone was written and names the provider's error, which `dns-sync.log` now keeps as well.
+  the zone was written and names the provider's error. `dns-sync.log` keeps that error and every failed try.
 - **A customer's own web server confs no longer end the restore** (#1553). A conf from the archive that needs what
   only the old box had (a `map` in `/etc/nginx/conf.d`, an include) failed the configtest box-wide, the restart after
   the web part failed, and mail, databases and cron of that customer never came back. Now the restore, tar or restic,

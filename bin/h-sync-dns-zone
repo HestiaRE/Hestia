@@ -297,6 +297,7 @@ rc=0
 dnsp_check_zone "$zone" "$section" "$object" "$user" "$confirm" "$move" || rc=$?
 for try in 1 2; do
 	[ "$rc" = 2 ] || break
+	sync_log "retry" "read-back failed: ${DNSP_ERROR:-compare failed}"
 	sleep 1
 	rc=0
 	dnsp_check_zone "$zone" "$section" "$object" "$user" "$confirm" "$move" || rc=$?

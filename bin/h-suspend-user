@@ -71,9 +71,10 @@ fi
 # Before the restarts: a failing one must not leave the objects suspended under an active record.
 update_user_value "$user" '$SUSPENDED' 'yes'
 increase_user_value "$ROOT_USER" '$SUSPENDED_USERS'
-if [ -n "$fm_on" ] && [ "$POLICY_USER_VIEW_SUSPENDED" = 'yes' ]; then
-	$BIN/h-add-user-filemanager "$user" no > /dev/null 2>&1 \
-		|| echo "Warning: the file manager of $user is not read-only yet, run h-add-user-filemanager $user" >&2
+# Fail closed: a pool that did not become read-only may still be the writable one.
+if [ -n "$fm_on" ] && [ "$POLICY_USER_VIEW_SUSPENDED" = 'yes' ] && ! $BIN/h-add-user-filemanager "$user" no > /dev/null 2>&1; then
+	$BIN/h-delete-user-filemanager "$user" no keep > /dev/null 2>&1 || true
+	echo "Warning: the read-only file manager of $user did not start, it stays off until h-add-user-filemanager $user" >&2
 fi
 $BIN/h-log-action "system" "Info" "Users" "Suspended user account (Name: $user)."
 

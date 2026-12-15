@@ -213,7 +213,7 @@ upd_cond_customer_fpm_unit_behind() {
 }
 
 # suspended_user_open: a suspended account that SSH and SFTP still let in, as the policy for a read-only look did
-# before 0.44. The account's own expiry decides; its second accounts were always locked with it.
+# before 0.44. The account's own expiry decides; its second accounts were open or closed with it.
 upd_cond_suspended_user_open() {
 	local f u
 	for f in "$CONF_DIR"/users/*/user.conf; do

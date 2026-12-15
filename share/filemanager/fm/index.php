@@ -36,8 +36,8 @@ $readonly_users = array(
     'user'
 );
 
-// Global readonly, including when auth is not being used
-$global_readonly = false;
+// Global readonly, including when auth is not being used. The pool sets FM_READONLY for a suspended account.
+$global_readonly = getenv('FM_READONLY') === '1';
 
 // user specific directories
 // array('Username' => 'Directory path', 'Username2' => 'Directory path', ...)

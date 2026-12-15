@@ -140,8 +140,8 @@ into **five** on that one `hestia` master:
 
 Plus per-customer pools on the **customer** PHP (`share/templates/php/{default,small,high}.tpl`,
 `user=%user%`) and the FM pool (delta 5). Unlike upstream, the customer side is separated further (#1501): each
-apache vhost binds every FastCGI handler to its own pool (a catch-all `ProxyPassMatch` that never matches), the shared
-OPcache of a version validates permissions and root and refuses its API (`share/php-fpm/99-hestia-opcache-isolation.ini`),
+apache vhost binds every FastCGI handler to its own pool (a catch-all `ProxyPassMatch` that never matches), the
+OPcache validates permissions and root (`share/php-fpm/99-hestia-opcache-isolation.ini`),
 and `/tmp` is out of the pools' open_basedir. Upstream runs every customer pool of a version in one master
 (`php<ver>-fpm`, `pool.d`); here each customer has an own master per version they use, the systemd instance
 `hestia-php<ver>-fpm@<user>` with its pools under `/etc/php/<ver>/fpm/users/<user>/` (#1503), so no two customers share

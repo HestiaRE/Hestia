@@ -31,7 +31,7 @@
 
 		<div class="form-container">
 			<h1 class="u-mb20">
-				<?= tohtml(_("White Label Options")) ?>
+				<?= tohtml(_("Branding")) ?>
 			</h1>
 			<?php show_alert_message($_SESSION); ?>
 
@@ -172,7 +172,7 @@
 								<span class="optional">(SVG <?= tohtml(_("or")) ?> PNG, <?= tohtml($logo["size"]) ?>)</span>
 							</label>
 							<p class="u-mb10">
-								<img src="<?= tohtml(brand_logo($logo["file"])) ?>" alt="" width="<?= $logo["width"] ?>" height="<?= $logo["height"] ?>" class="whitelabel-logo-preview whitelabel-logo-preview-<?= $slot ?>">
+								<img src="<?= tohtml(brand_logo($logo["file"])) ?>" alt="" width="<?= $logo["width"] ?>" height="<?= $logo["height"] ?>" class="branding-logo-preview branding-logo-preview-<?= $slot ?>">
 							</p>
 							<input type="file" class="form-control u-mb10" name="v_logo_<?= $slot ?>" id="v_logo_<?= $slot ?>" accept=".svg,.png,image/svg+xml,image/png">
 							<?php if ($logo["custom"]) { ?>

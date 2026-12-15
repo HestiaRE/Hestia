@@ -180,6 +180,32 @@ if ($argc === 4) {
 	exit(0);
 }
 $desired = tsv($desiredFile, 11);
+// A wildcard the provider holds right below a web domain, sub or alias of the box is that domain's: checked against
+// its address and written with it, wherever it points now, but never created where the provider has none. One of a
+// type the domain does not derive (an AAAA without v6) stays foreign, as it would at the domain's own name.
+/** @var array<int, true> $wildRows the desired rows taken from the provider's wildcards, by index */
+$wildRows = [];
+$rows = [];
+foreach ($desired as $d) {
+	$rows[] = $d;
+	[, , $section, , , $rel, $type, , , , $origin] = $d;
+	if ($origin !== "" || !in_array($section, ["web", "sub", "alias"], true) || !in_array($type, ["A", "AAAA"], true)) {
+		continue;
+	}
+	$wc = $rel === "@" ? "*" : "*.$rel";
+	if (!array_filter(at($wc, $type), fn ($i) => $actual[$i][5] === "")) {
+		continue;
+	}
+	foreach (array_merge($desired, $rows) as $e) {
+		if ($e[5] === $wc && $e[6] === $type) {
+			continue 2;
+		}
+	}
+	$d[5] = $wc;
+	$wildRows[count($rows)] = true;
+	$rows[] = $d;
+}
+$desired = $rows;
 /** @var array<string, list<string>> $kept */
 $kept = [];
 foreach (tsv($keptFile, 4) as [$owner, $rel, $type, $value]) {
@@ -737,17 +763,19 @@ function kept_from(array $kept, string $type, array $move): ?string
 	return null;
 }
 
-// The old address of MOVE on the wildcard answering REL, null for none or for a wildcard the box derives and moves.
+// The old address of MOVE on the wildcard answering REL, null for none or for a wildcard this section derives and
+// moves. One of another section moves with that one, not with this.
 /**
  * @param array<string, string> $move
  * @param array<int|string, array{d: list<string>}> $results
  */
-function wildcard_from(string $rel, string $type, array $move, array $results): ?string
+function wildcard_from(string $rel, string $type, string $section, string $object, array $move, array $results): ?string
 {
 	global $actual;
 	$wc = wildcard_for($rel);
 	foreach ($results as $x) {
-		if ($x["d"][5] === $wc && $x["d"][6] === $type) {
+		$d = $x["d"];
+		if ($d[5] === $wc && $d[6] === $type && $d[2] === $section && strtolower($d[3]) === $object) {
 			return null;
 		}
 	}
@@ -757,6 +785,22 @@ function wildcard_from(string $rel, string $type, array $move, array $results): 
 		}
 	}
 	return null;
+}
+
+// Whether the wildcard answering REL is a row of this section that the same plan puts on WANT: then REL needs no
+// record of its own.
+/** @param array<int|string, array{d: list<string>, kept: ?list<string>}> $results */
+function wildcard_planned(string $rel, string $type, string $want, string $section, string $object, array $results): bool
+{
+	$wc = wildcard_for($rel);
+	foreach ($results as $x) {
+		$d = $x["d"];
+		if ($d[5] === $wc && $d[6] === $type && $d[2] === $section && strtolower($d[3]) === $object && $x["kept"] === null
+			&& addr($d[9]) === $want) {
+			return true;
+		}
+	}
+	return false;
 }
 
 // The writes that put an exception back: its values in place of the derived one, by the same verbs. A CNAME or a
@@ -1091,7 +1135,7 @@ function plan(array $results, string $section, string $object, string $delegatio
 			if ($move !== null) {
 				$from = moved_from($x, $move);
 				if ($from === null && $x["status"] === "wildcard" && $x["kept"] === null) {
-					$from = wildcard_from($rel, $type, $move, $results);
+					$from = wildcard_from($rel, $type, $section, $object, $move, $results);
 					if ($from !== null) {
 						$ops[$k][] = ["skip", $rel, $type, "", $ttl, $value,
 							"answered through a wildcard on $from the box does not derive: move it at the provider"];
@@ -1233,7 +1277,8 @@ function plan(array $results, string $section, string $object, string $delegatio
 					if ($mainMoves && ($main === null || addr($actual[$main][4]) !== $want)) {
 						$ops[$k][] = ["main", $rel, $type, "", $ttl, $want, ""];
 					}
-				} elseif (!$have) {
+				} elseif (!$have
+					&& !($status === "wildcard" && wildcard_planned($rel, $type, $want, $section, $object, $results))) {
 					$why = $status === "wildcard" ? "a record of its own beats the wildcard" : "";
 					$ops[$k][] = ["add", $rel, $type, "", $ttl, $value, $why];
 				}
@@ -1530,6 +1575,9 @@ foreach ($desired as $dk => $d) {
 		$warn = $type === "TXT" && count($accepted) === 1 && preg_match('/^v=spf1\b/i', $accepted[0]) === 1
 			? spf_unauthorised($accepted[0], $section, $object, fqdn($rel, $zone)) : "";
 		$note .= $warn;
+	}
+	if (isset($wildRows[$dk]) && $note === "") {
+		$note = "the provider's wildcard, written with the domain";
 	}
 	// A blanked value is not the stored one, so it never counts as in place.
 	$ctl = ctl_note($hits);

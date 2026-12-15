@@ -24,17 +24,6 @@
       "reversible": true
     },
     {
-      "id": "webmail-tachyon-entry",
-      "description": "The Tachyon listener runs PHP through index.php alone and denies tachyon/v/<version>/app as Tachyon's own .htaccess does: library files, setup.php and include.php no longer run when called directly. Takes effect when the update starts the panel again",
-      "conditions": [
-        { "type": "path_exists", "path": "/etc/caddy/webmail-tachyon.conf" },
-        { "type": "file_differs", "source": "share/panel-caddy/webmail-tachyon.conf", "target": "/etc/caddy/webmail-tachyon.conf" }
-      ],
-      "action": { "type": "file_copy", "source": "share/panel-caddy/webmail-tachyon.conf", "target": "/etc/caddy/webmail-tachyon.conf" },
-      "paths": ["/etc/caddy/webmail-tachyon.conf"],
-      "reversible": true
-    },
-    {
       "id": "sieve-lda-comment-23",
       "description": "The Sieve variant of 15-lda.conf for dovecot 2.3 says that exim delivers over LMTP, not through dovecot-lda. A comment only, but h-add-sys-sieve compares the file byte for byte, so without this copy every box would read as Sieve not installed and the next repair would reinstall it. dovecot restarts once",
       "conditions": [

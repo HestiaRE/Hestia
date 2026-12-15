@@ -218,7 +218,7 @@ if [ "$PROBE_VESTA" = 'yes' ]; then
 fi
 
 # Plan, then consent, then write: a gate inside a section leaves half an account behind. The web list is derived once.
-backup_domains=$(tar -tf "$backup_path" | grep "^./web")
+backup_domains=$(backup_members "$backup_path" | grep "^./web")
 # Both spellings: a diff payload is domain_data.diff.tar.*, older archives use the whole-member name.
 if [ "$backup_mode" = "zstd" ]; then
 	backup_domains=$(echo "$backup_domains" | grep -E 'domain_data(\.diff)?\.tar\.zst')
@@ -395,6 +395,15 @@ if [ "$create_user" = 'yes' ]; then
 		fi
 		# Renamed onto this user once the archived name is known, after the account (restore_alias).
 		[ "$_name" = "alias.conf" ] && continue
+		# PHP ini the customer's root-run FPM master would read: from an archive the customer can edit only parked.
+		if [ "$_name" = "php" ]; then
+			if user_php_ini_copy "$_entry" "$USER_DATA/php-restored" && [ -d "$USER_DATA/php-restored" ]; then
+				echo "Notice: the archived PHP ini is parked in $USER_DATA/php-restored, which PHP does not read;" \
+					"check it and move it to $USER_DATA/php" | tee -a $tmpdir/restore.log
+				$BIN/h-log-action "$user" "Warning" "Backup" "PHP ini from the archive parked in php-restored, not active."
+			fi
+			continue
+		fi
 		# Notes a customer could have edited in the archive: checked like h-change-user-notes and marked as restored.
 		if [ "$_name" = "notes.txt" ]; then
 			user_notes_install "$_entry" "$USER_DATA" "$backup" 2> >(tee -a "$tmpdir/restore.log" >&2) \
@@ -710,6 +719,7 @@ if [ "$web" != 'no' ] && [ -n "$WEB_SYSTEM" ]; then
 		if [ ! -d "$HOMEDIR/$user/conf/web/$domain/" ]; then
 			mkdir -p $HOMEDIR/$user/conf/web/$domain/
 		fi
+		own_confs=()
 		for file in "$tmpdir/web/$domain/conf"/*; do
 			[ -e "$file" ] || continue
 			if [[ "$file" == *.ca ]] || [[ "$file" == *.crt ]] || [[ "$file" == *.key ]] || [[ "$file" == *.pem ]] || [[ "$file" == *.conf ]]; then
@@ -720,7 +730,7 @@ if [ "$web" != 'no' ] && [ -n "$WEB_SYSTEM" ]; then
 				continue
 			fi
 			filename=$(basename "$file")
-			cp -f "$file" "$HOMEDIR/$user/conf/web/$domain/$filename"
+			cp -f "$file" "$HOMEDIR/$user/conf/web/$domain/$filename" && own_confs+=("$filename")
 		done
 
 		# The rebuild reconciles the http3 quic fragment from the HTTP3 field through the gate.
@@ -807,6 +817,12 @@ if [ "$web" != 'no' ] && [ -n "$WEB_SYSTEM" ]; then
 
 		# Second rebuild so ftp users keep working.
 		rebuild_web_domain_conf
+
+		# After the unpack: an own conf may include a file from the domain's data.
+		if ! restore_web_own_confs "$domain" "${own_confs[@]}" 2> >(tee -a "$tmpdir/restore.log" >&2); then
+			restore_web_own_confs_report "$domain" | tee -a "$tmpdir/restore.log"
+			restore_failures="$restore_failures$(printf '\n  web domain %s: own confs parked (%s)' "$domain" "$RESTORE_PARKED")"
+		fi
 	done 3< <(printf '%s\n' "$domains")
 
 	# Deleting by name is right here: it drops any older entry for the customer before adding one.
@@ -845,7 +861,7 @@ fi
 if [ "$mail" != 'no' ] && [ -n "$MAIL_SYSTEM" ]; then
 	echo -e "\n-- MAIL --" | tee -a $tmpdir/restore.log
 
-	backup_domains=$(tar -tf "$backup_path" | grep "^./mail")
+	backup_domains=$(backup_members "$backup_path" | grep "^./mail")
 	backup_domains=$(echo "$backup_domains" | grep "mail.conf$")
 	backup_domains=$(echo "$backup_domains" | cut -f 3 -d /)
 	if [ -z "$mail" ] || [ "$mail" = '*' ]; then
@@ -1092,7 +1108,7 @@ fi
 if [ "$db" != 'no' ] && [ -n "$DB_SYSTEM" ]; then
 	echo -e "\n-- DB --" | tee -a $tmpdir/restore.log
 
-	backup_databases=$(tar -tf "$backup_path" | grep "^./db")
+	backup_databases=$(backup_members "$backup_path" | grep "^./db")
 	backup_databases=$(echo "$backup_databases" | grep db.conf)
 	backup_databases=$(echo "$backup_databases" | cut -f 3 -d / | sort -u)
 	if [ -z "$db" ] || [ "$db" = '*' ]; then

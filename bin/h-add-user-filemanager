@@ -47,12 +47,16 @@ fm_flag_set() {
 	fi
 }
 
-# A suspended account keeps the choice and h-unsuspend-user builds the listener, unless the policy keeps
-# suspended accounts open, as h-suspend-user does.
-if [ "$(get_user_value '$SUSPENDED')" = 'yes' ] && [ "$POLICY_USER_VIEW_SUSPENDED" != 'yes' ]; then
-	fm_flag_set
-	log_event "$OK" "$ARGUMENTS"
-	exit
+# A suspended account keeps the choice and h-unsuspend-user builds the listener; under the policy that lets it look,
+# the listener is read-only, as h-suspend-user rebuilds it.
+readonly_fm=0
+if [ "$(get_user_value '$SUSPENDED')" = 'yes' ]; then
+	if [ "$POLICY_USER_VIEW_SUSPENDED" != 'yes' ]; then
+		fm_flag_set
+		log_event "$OK" "$ARGUMENTS"
+		exit
+	fi
+	readonly_fm=1
 fi
 
 # The server's default php version, never a pinned one.
@@ -76,7 +80,7 @@ mkdir -p "$(dirname "$pool")"
 chmod 755 "$(dirname "$pool")"
 prev=''
 [ -f "$pool" ] && prev=$(< "$pool")
-sed "s|%user%|$user|g" "$HESTIA/share/filemanager/fpm-pool.tpl" > "$pool"
+sed -e "s|%user%|$user|g" -e "s|%readonly%|$readonly_fm|g" "$HESTIA/share/filemanager/fpm-pool.tpl" > "$pool"
 chmod 644 "$pool"
 if ! customer_fpm_test "$user" "$ver"; then
 	if [ -n "$prev" ]; then

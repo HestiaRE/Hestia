@@ -110,6 +110,7 @@ names this version's `phpX.Y` package as roundcube's `php`, so Sury's `php` meta
 | Version master | `php<ver>-fpm.service`, `/etc/php/<ver>/fpm/pool.d/dummy.conf` only; anchor for restart, reload and boot |
 | Code | `include/fpm.sh` (`customer_fpm_sync` and friends) |
 | OPcache isolation | `/etc/php/<ver>/fpm/conf.d/99-hestia-opcache-isolation.ini` (source `share/php-fpm/`) |
+| Admin's ini of a customer | `/etc/hestia/users/<user>/php/*.ini` (all versions), then `php/<ver>/*.ini`, by hand; read via `PHP_INI_SCAN_DIR` in the unit, by the customer's FPM masters only (not CLI or cron). Read after conf.d, so it can also lower the OPcache validation for the customer's own domains. A tar restore parks it in `php-restored/` (#1548) |
 | Temp dir | `/home/<user>/tmp` (`sys_temp_dir`, `upload_tmp_dir`, sessions); `/tmp` is not in open_basedir |
 | Pool profiles | `share/templates/php/`, the operator's under `/etc/hestia/templates/php/` |
 | Unclaimed `.php` on apache | `/etc/apache2/conf.d/hestia-event.conf` (source `share/apache2/`) hands it to `/run/hestia/php-unclaimed.sock`, which nobody listens on (503, #1497) |
@@ -208,7 +209,7 @@ names this version's `phpX.Y` package as roundcube's `php`, so Sury's `php` meta
 | Item | Path |
 |------|------|
 | Zone lookup cache | `/var/cache/hestia/dns-zones` (root 644, one line per name: zone and lookup time; a day, an hour for no answer; never backed up) |
-| Provider accounts | `/etc/hestia/dns/<account>.conf` (dir root 700, file 600: provider, context and API key; never backed up, set up again after a restore, #1332) |
+| Provider accounts | `/etc/hestia/dns/<account>.conf` (dir root 700, file 600: provider, context or region, API key and, where the provider has them, secret and consumer key; never backed up, set up again after a restore, #1332) |
 | Provider cache | `/var/cache/hestia/dns-provider/` (root 700, files 600: `<account>.zones`, `<account>.state`, `<account>.last`, the zone `status`, flock files, and `acme`, the `_acme-challenge` records a DNS-01 run wrote and still has to remove, #1422; recomputable, never backed up) |
 | Sync log | `/var/log/hestia/dns-sync.log` (root 600: every write to a provider before it goes out, with the stored value of each removed record, #1333) |
 | Exceptions and written records | `/etc/hestia/users/<user>/zones/<zone>.conf` (one line per value: an exception accepted instead of the derived value, a derived record HestiaRE wrote, or a record the user added or adopted, #1428; travels with the backup, #1333) |
@@ -253,6 +254,10 @@ User home structure — unchanged from HestiaCP, bidirectional backup compatibil
 ├── backup/               User-level backups
 └── tmp/                  PHP session temp (`/home/*/tmp/sess_*`)
 ```
+
+A domain's own confs (`{nginx,apache2}[.ssl].conf_*` from a backup) that break the configtest on a restore, tar or
+restic, are parked in `/etc/hestia/users/<user>/web-restored/<domain>/` (#1553): box-local, never backed up, put back
+into `conf/web/<domain>/` by hand once what they need is in place.
 
 ### Server-side backup storage (`/backup`) — per-customer since #789
 

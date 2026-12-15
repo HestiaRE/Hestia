@@ -12,6 +12,9 @@ Wants=hestia-customer-php-limit.service
 Type=notify
 # Each master has its own OPcache segment; a drop-in can set another size.
 Environment=OPCACHE_MB=128
+# The admin's ini for the customer, then for the customer on this version, read after conf.d (the leading colon keeps
+# it). Kept in step with customer_fpm_test, which tests with the same value.
+Environment=PHP_INI_SCAN_DIR=:/etc/hestia/users/%i/php:/etc/hestia/users/%i/php/%version%
 ExecStart=/usr/sbin/php-fpm%version% --nodaemonize -d opcache.memory_consumption=${OPCACHE_MB} --fpm-config /etc/php/%version%/fpm/users/%i.conf
 ExecReload=/bin/kill -USR2 $MAINPID
 KillMode=mixed

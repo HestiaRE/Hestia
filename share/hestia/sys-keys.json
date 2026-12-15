@@ -14,7 +14,7 @@
   },
   "APP_NAME": {
    "class": "betreiber",
-   "default": "Hestia Control Panel"
+   "default": "Hestia Control"
   },
   "BACKEND_PORT": {
    "class": "betreiber",
@@ -405,7 +405,7 @@
   "THEME_ACCENT": {
    "class": "betreiber",
    "default": "green",
-   "values": ["green", "orange", "violet", "blue", "yellow", "beige"]
+   "values": ["green", "orange", "violet", "blue", "yellow", "beige", "darkred"]
   },
   "TITLE": {
    "class": "betreiber",

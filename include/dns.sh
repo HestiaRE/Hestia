@@ -18,6 +18,16 @@ dns_nat() {
 	echo "${nat:-$1}"
 }
 
+# dns_wild_base REL: the name a wildcard REL lies right below (@ for *), nothing for any other REL. The compare hands a
+# wildcard A/AAAA the provider holds to the web, sub or alias section of that name (dns-compare.php), so a command
+# that asks for a row takes it there as well.
+dns_wild_base() {
+	case "$1" in
+		'*') echo @ ;;
+		'*.'*) echo "${1#\*.}" ;;
+	esac
+}
+
 # dns_ascii NAME: lower case, an IDN in its ACE form, which is what DNS carries.
 dns_ascii() {
 	local n="${1,,}" a

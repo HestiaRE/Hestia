@@ -35,7 +35,9 @@ rebuild_user_alias() {
 		echo "Warning: the record of $name carries no usable password hash, the account is locked" >&2
 		/usr/sbin/usermod --lock "$name"
 	fi
-	if [ "$SUSPENDED" = 'yes' ] && [ "$POLICY_USER_VIEW_SUSPENDED" != 'yes' ]; then
+	if [ "$SUSPENDED" = 'yes' ] && [ "$POLICY_USER_VIEW_SUSPENDED" = 'yes' ]; then
+		/usr/sbin/usermod --expiredate 1 "$name"
+	elif [ "$SUSPENDED" = 'yes' ]; then
 		/usr/sbin/usermod --lock --expiredate 1 "$name"
 	else
 		/usr/sbin/usermod --expiredate '' "$name"
@@ -142,8 +144,11 @@ rebuild_user_conf() {
 		echo "Warning: the record of $user carries no usable password hash, the account is locked" >&2
 		/usr/sbin/usermod --lock "$user"
 	fi
-	# Setting the hash unlocks; a suspended record stays locked and expired as h-suspend-user left it.
-	if [ "$SUSPENDED" = 'yes' ] && [ "$POLICY_USER_VIEW_SUSPENDED" != 'yes' ]; then
+	# Setting the hash unlocks; a suspended record stays expired as h-suspend-user left it, and locked unless the policy
+	# lets it look.
+	if [ "$SUSPENDED" = 'yes' ] && [ "$POLICY_USER_VIEW_SUSPENDED" = 'yes' ]; then
+		/usr/sbin/usermod --expiredate 1 "$user"
+	elif [ "$SUSPENDED" = 'yes' ]; then
 		/usr/sbin/usermod --lock --expiredate 1 "$user"
 	else
 		/usr/sbin/usermod --expiredate '' "$user"

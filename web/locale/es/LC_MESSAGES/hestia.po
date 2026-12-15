@@ -308,7 +308,6 @@ msgstr "La lista IP se ha creado correctamente."
 #: web/templates/pages/list_files_incremental.php
 #: web/templates/pages/list_mail.php web/templates/pages/list_mail_acc.php
 #: web/templates/pages/list_packages.php web/templates/pages/list_search.php
-#: web/templates/pages/list_server_preview.php
 #: web/templates/pages/list_user.php web/templates/pages/list_web.php
 msgid "Name"
 msgstr "Nombre"
@@ -690,13 +689,13 @@ msgstr "No tienes acceso a este respaldo."
 #: web/edit/backup/exclusions/index.php web/edit/cron/index.php
 #: web/edit/db/index.php web/edit/firewall/index.php web/edit/ip/index.php
 #: web/edit/mail/index.php web/edit/package/index.php
-#: web/edit/server/apache2/index.php web/edit/server/clamav-daemon/index.php
-#: web/edit/server/dovecot/index.php web/edit/server/exim4/index.php
-#: web/edit/server/fail2ban/index.php web/edit/server/index.php
-#: web/edit/server/mariadb/index.php web/edit/server/mysql/index.php
-#: web/edit/server/nginx/index.php web/edit/server/php/index.php
-#: web/edit/server/postgresql/index.php web/edit/server/proftpd/index.php
-#: web/edit/server/ssh/index.php web/edit/server/whitelabel/index.php
+#: web/edit/server/apache2/index.php web/edit/server/branding/index.php
+#: web/edit/server/clamav-daemon/index.php web/edit/server/dovecot/index.php
+#: web/edit/server/exim4/index.php web/edit/server/fail2ban/index.php
+#: web/edit/server/index.php web/edit/server/mariadb/index.php
+#: web/edit/server/mysql/index.php web/edit/server/nginx/index.php
+#: web/edit/server/php/index.php web/edit/server/postgresql/index.php
+#: web/edit/server/proftpd/index.php web/edit/server/ssh/index.php
 #: web/edit/user/index.php web/edit/web/index.php
 msgid "Changes have been saved."
 msgstr "Los cambios se guardaron."
@@ -723,6 +722,47 @@ msgstr "El umbral de marcado de spam debe estar entre %s y %s."
 msgid "Spam reject threshold must be between %s and %s."
 msgstr "El umbral de rechazo de spam debe estar entre %s y %s."
 
+#: web/edit/server/branding/index.php
+msgid "Beige"
+msgstr ""
+
+#: web/edit/server/branding/index.php
+msgid "Blue"
+msgstr ""
+
+#: web/edit/server/branding/index.php
+msgid "Dark Red"
+msgstr ""
+
+#: web/edit/server/branding/index.php
+msgid "Green"
+msgstr ""
+
+#: web/edit/server/branding/index.php
+msgid "Header Logo"
+msgstr ""
+
+#: web/edit/server/branding/index.php
+msgid "Login Logo"
+msgstr ""
+
+#: web/edit/server/branding/index.php
+msgid "Orange"
+msgstr ""
+
+#: web/edit/server/branding/index.php
+#, php-format
+msgid "The upload failed (code %s)."
+msgstr ""
+
+#: web/edit/server/branding/index.php
+msgid "Violet"
+msgstr ""
+
+#: web/edit/server/branding/index.php
+msgid "Yellow"
+msgstr ""
+
 #: web/edit/server/cron/index.php
 msgid "Info (read-only mode): Crontab can only be edited via SSH."
 msgstr "Info (modo de sólo lectura): Crontab sólo se puede editar via SSH."
@@ -738,43 +778,6 @@ msgstr "El tiempo límite de sesión inactiva no puede ser inferior a 1 minuto."
 #: web/edit/server/index.php
 msgid "Repository can not be empty"
 msgstr "El repositorio no puede estar vacío"
-
-#: web/edit/server/whitelabel/index.php
-msgid "Beige"
-msgstr ""
-
-#: web/edit/server/whitelabel/index.php
-msgid "Blue"
-msgstr ""
-
-#: web/edit/server/whitelabel/index.php
-msgid "Green"
-msgstr ""
-
-#: web/edit/server/whitelabel/index.php
-msgid "Header Logo"
-msgstr ""
-
-#: web/edit/server/whitelabel/index.php
-msgid "Login Logo"
-msgstr ""
-
-#: web/edit/server/whitelabel/index.php
-msgid "Orange"
-msgstr ""
-
-#: web/edit/server/whitelabel/index.php
-#, php-format
-msgid "The upload failed (code %s)."
-msgstr ""
-
-#: web/edit/server/whitelabel/index.php
-msgid "Violet"
-msgstr ""
-
-#: web/edit/server/whitelabel/index.php
-msgid "Yellow"
-msgstr ""
 
 #: web/edit/user/index.php
 msgid "A secondary user cannot change the contact address."
@@ -911,6 +914,10 @@ msgstr[1] "%d minutos"
 #, php-format
 msgid "%d of %d failed: %s"
 msgstr "%d de %d fallaron: %s"
+
+#: web/inc/main.php
+msgid "The account is suspended: it can be viewed, not changed."
+msgstr ""
 
 #: web/inc/main.php
 msgid "You are logged out, please log in again."
@@ -1469,10 +1476,11 @@ msgstr "Ago"
 #: web/templates/pages/add_mail_acc.php web/templates/pages/add_package.php
 #: web/templates/pages/add_user.php web/templates/pages/add_web.php
 #: web/templates/pages/edit_backup_exclusions.php
-#: web/templates/pages/edit_cron.php web/templates/pages/edit_db.php
-#: web/templates/pages/edit_firewall.php web/templates/pages/edit_ip.php
-#: web/templates/pages/edit_mail.php web/templates/pages/edit_mail_acc.php
-#: web/templates/pages/edit_package.php web/templates/pages/edit_server.php
+#: web/templates/pages/edit_branding.php web/templates/pages/edit_cron.php
+#: web/templates/pages/edit_db.php web/templates/pages/edit_firewall.php
+#: web/templates/pages/edit_ip.php web/templates/pages/edit_mail.php
+#: web/templates/pages/edit_mail_acc.php web/templates/pages/edit_package.php
+#: web/templates/pages/edit_server.php
 #: web/templates/pages/edit_server_dovecot.php
 #: web/templates/pages/edit_server_httpd.php
 #: web/templates/pages/edit_server_mysql.php
@@ -1481,7 +1489,6 @@ msgstr "Ago"
 #: web/templates/pages/edit_server_php.php
 #: web/templates/pages/edit_server_service.php
 #: web/templates/pages/edit_user.php web/templates/pages/edit_web.php
-#: web/templates/pages/edit_whitelabel.php
 #: web/templates/pages/list_backup_detail.php
 #: web/templates/pages/list_backup_detail_incremental.php
 #: web/templates/pages/list_backup_exclusions.php
@@ -1501,7 +1508,6 @@ msgstr "Ago"
 #: web/templates/pages/list_mail_dns.php web/templates/pages/list_packages.php
 #: web/templates/pages/list_rrd.php web/templates/pages/list_rspamd.php
 #: web/templates/pages/list_search.php web/templates/pages/list_server_info.php
-#: web/templates/pages/list_server_preview.php
 #: web/templates/pages/list_weblog.php web/templates/pages/login/login_1.php
 #: web/templates/pages/login/login_2.php web/templates/pages/login/reset2fa.php
 #: web/templates/pages/login/reset_1.php web/templates/pages/login/reset_2.php
@@ -1651,10 +1657,11 @@ msgstr "Sábado"
 #: web/templates/pages/add_package.php web/templates/pages/add_user.php
 #: web/templates/pages/add_web.php
 #: web/templates/pages/edit_backup_exclusions.php
-#: web/templates/pages/edit_cron.php web/templates/pages/edit_db.php
-#: web/templates/pages/edit_firewall.php web/templates/pages/edit_ip.php
-#: web/templates/pages/edit_mail.php web/templates/pages/edit_mail_acc.php
-#: web/templates/pages/edit_package.php web/templates/pages/edit_server.php
+#: web/templates/pages/edit_branding.php web/templates/pages/edit_cron.php
+#: web/templates/pages/edit_db.php web/templates/pages/edit_firewall.php
+#: web/templates/pages/edit_ip.php web/templates/pages/edit_mail.php
+#: web/templates/pages/edit_mail_acc.php web/templates/pages/edit_package.php
+#: web/templates/pages/edit_server.php
 #: web/templates/pages/edit_server_dovecot.php
 #: web/templates/pages/edit_server_httpd.php
 #: web/templates/pages/edit_server_mysql.php
@@ -1663,7 +1670,6 @@ msgstr "Sábado"
 #: web/templates/pages/edit_server_php.php
 #: web/templates/pages/edit_server_service.php
 #: web/templates/pages/edit_user.php web/templates/pages/edit_web.php
-#: web/templates/pages/edit_whitelabel.php
 #: web/templates/pages/list_dns_zone.php
 msgid "Save"
 msgstr "Guardar"
@@ -1848,7 +1854,7 @@ msgid "More info"
 msgstr "Más información"
 
 #: web/templates/pages/add_firewall_ipset.php
-#: web/templates/pages/edit_server.php web/templates/pages/edit_whitelabel.php
+#: web/templates/pages/edit_branding.php web/templates/pages/edit_server.php
 msgid "No"
 msgstr "No"
 
@@ -1857,7 +1863,7 @@ msgid "URL, script or file"
 msgstr "URL, script o archivo"
 
 #: web/templates/pages/add_firewall_ipset.php
-#: web/templates/pages/edit_server.php web/templates/pages/edit_whitelabel.php
+#: web/templates/pages/edit_branding.php web/templates/pages/edit_server.php
 msgid "Yes"
 msgstr "Sí"
 
@@ -2128,7 +2134,6 @@ msgstr "Acceso SSH"
 
 #: web/templates/pages/add_package.php web/templates/pages/edit_package.php
 #: web/templates/pages/edit_server.php
-#: web/templates/pages/list_server_preview.php
 msgid "System"
 msgstr "Sistema"
 
@@ -2226,6 +2231,74 @@ msgstr "Escriba un nombre de base de datos por línea. Para excluir todas, utili
 #: web/templates/pages/list_stats.php
 msgid "User Directory"
 msgstr "Directorio de usuario"
+
+#: web/templates/pages/edit_branding.php
+msgid "Accent Color"
+msgstr ""
+
+#: web/templates/pages/edit_branding.php
+msgid "Appearance"
+msgstr ""
+
+#: web/templates/pages/edit_branding.php
+msgid "Application Name"
+msgstr "Nombre de la Aplicación"
+
+#: web/templates/pages/edit_branding.php
+msgid "Back to the shipped logo"
+msgstr ""
+
+#: web/templates/pages/edit_branding.php web/templates/pages/edit_server.php
+msgid "Branding"
+msgstr ""
+
+#: web/templates/pages/edit_branding.php
+msgid "Custom Logo"
+msgstr "Personalizar Logo"
+
+#: web/templates/pages/edit_branding.php web/templates/pages/edit_server.php
+msgid "Default"
+msgstr "Por defecto"
+
+#: web/templates/pages/edit_branding.php
+msgid "Email Subject"
+msgstr "Asunto del correo"
+
+#: web/templates/pages/edit_branding.php
+msgid "General"
+msgstr "General"
+
+#: web/templates/pages/edit_branding.php
+msgid "Hide link to Documentation"
+msgstr "Ocultar enlace a la documentación"
+
+#: web/templates/pages/edit_branding.php
+msgid "Sender Email Address"
+msgstr "Dirección de correo electrónico del remitente"
+
+#: web/templates/pages/edit_branding.php
+msgid "Sender Name"
+msgstr "Nombre del remitente"
+
+#: web/templates/pages/edit_branding.php
+msgid "Set as selected theme for all users"
+msgstr "Establecer como tema seleccionado para todos los usuarios"
+
+#: web/templates/pages/edit_branding.php
+msgid "Supported variables"
+msgstr "Variables soportadas"
+
+#: web/templates/pages/edit_branding.php web/templates/pages/edit_user.php
+msgid "Theme"
+msgstr "Tema"
+
+#: web/templates/pages/edit_branding.php
+msgid "Title"
+msgstr "Título"
+
+#: web/templates/pages/edit_branding.php
+msgid "or"
+msgstr ""
 
 #: web/templates/pages/edit_cron.php web/templates/pages/list_cron.php
 msgid "Edit Cron Job"
@@ -2505,7 +2578,6 @@ msgid "Allow suspended users to create new backups"
 msgstr "Permitir a usuarios suspendidos crear nuevas copias de seguridad"
 
 #: web/templates/pages/edit_server.php
-#: web/templates/pages/list_server_preview.php
 msgid "Allow suspended users to log in with read-only access"
 msgstr "Permitir a los usuarios suspendidos acceder en modo sólo lectura"
 
@@ -2576,9 +2648,9 @@ msgstr "Configurar Servidor"
 msgid "Current Number of Databases"
 msgstr "Número actual de bases de datos"
 
-#: web/templates/pages/edit_server.php web/templates/pages/edit_whitelabel.php
-msgid "Default"
-msgstr "Por defecto"
+#: web/templates/pages/edit_server.php
+msgid "Debug"
+msgstr ""
 
 #: web/templates/pages/edit_server.php
 msgid "Default Language"
@@ -2599,10 +2671,6 @@ msgstr "Activar el modo de depuración"
 #: web/templates/pages/edit_server.php
 msgid "Enable incremental backup"
 msgstr "Habilitar respaldo incremental"
-
-#: web/templates/pages/edit_server.php
-msgid "Enable preview features"
-msgstr "Activar las funciones de vista previa"
 
 #: web/templates/pages/edit_server.php
 #: web/templates/pages/list_firewall_ipset.php
@@ -2705,10 +2773,6 @@ msgid "Old Style"
 msgstr "Estilo antiguo"
 
 #: web/templates/pages/edit_server.php
-msgid "Options"
-msgstr "Opciones"
-
-#: web/templates/pages/edit_server.php
 msgid "PHP Interpreter"
 msgstr "Intérprete PHP"
 
@@ -2727,10 +2791,6 @@ msgstr "Soporte PostgreSQL"
 #: web/templates/pages/edit_server.php
 msgid "Prevent CSRF"
 msgstr "Prevenir CSRF"
-
-#: web/templates/pages/edit_server.php
-msgid "Preview"
-msgstr "Vista previa"
 
 #: web/templates/pages/edit_server.php
 msgid "Proxy Server"
@@ -2766,14 +2826,6 @@ msgid "Security"
 msgstr "Seguridad"
 
 #: web/templates/pages/edit_server.php
-msgid "Send email notification when an update has been installed"
-msgstr "Enviar un correo de notificación cuando una actualización se ha instalado"
-
-#: web/templates/pages/edit_server.php
-msgid "Send update installation log by email"
-msgstr "Enviar historial de actualización por correo"
-
-#: web/templates/pages/edit_server.php
 msgid "Set as default language for all users"
 msgstr "Establecer como lenguaje por defecto para todos los usuarios"
 
@@ -2807,10 +2859,6 @@ msgid "Time Zone"
 msgstr "Zona Horaria"
 
 #: web/templates/pages/edit_server.php
-msgid "Updates"
-msgstr "Actualizaciones"
-
-#: web/templates/pages/edit_server.php
 msgid "User-Agent Match"
 msgstr "Patrón de User-Agent"
 
@@ -2819,20 +2867,12 @@ msgid "Version"
 msgstr "Versión"
 
 #: web/templates/pages/edit_server.php
-msgid "View"
-msgstr "Ver"
-
-#: web/templates/pages/edit_server.php
 msgid "Web Server"
 msgstr "Servidor Web"
 
 #: web/templates/pages/edit_server.php
 msgid "Webmail Alias"
 msgstr "Alias del Webmail"
-
-#: web/templates/pages/edit_server.php
-msgid "White Label"
-msgstr "Etiqueta Blanca"
 
 #: web/templates/pages/edit_server.php
 msgid "empty = follow the package limit"
@@ -2993,10 +3033,6 @@ msgstr ""
 #: web/templates/pages/edit_user.php
 msgid "The account is missing; rebuilding the user restores it."
 msgstr ""
-
-#: web/templates/pages/edit_user.php web/templates/pages/edit_whitelabel.php
-msgid "Theme"
-msgstr "Tema"
 
 #: web/templates/pages/edit_user.php
 msgid "This removes the companion account and deletes every container, image and volume of this customer. Turning Docker back on later creates an empty companion; nothing comes back. Their docker domains revert to normal vhosts."
@@ -3237,66 +3273,6 @@ msgstr "WordPress"
 #: web/templates/pages/edit_web.php
 msgid "off"
 msgstr "desactivado"
-
-#: web/templates/pages/edit_whitelabel.php
-msgid "Accent Color"
-msgstr ""
-
-#: web/templates/pages/edit_whitelabel.php
-msgid "Appearance"
-msgstr ""
-
-#: web/templates/pages/edit_whitelabel.php
-msgid "Application Name"
-msgstr "Nombre de la Aplicación"
-
-#: web/templates/pages/edit_whitelabel.php
-msgid "Back to the shipped logo"
-msgstr ""
-
-#: web/templates/pages/edit_whitelabel.php
-msgid "Custom Logo"
-msgstr "Personalizar Logo"
-
-#: web/templates/pages/edit_whitelabel.php
-msgid "Email Subject"
-msgstr "Asunto del correo"
-
-#: web/templates/pages/edit_whitelabel.php
-msgid "General"
-msgstr "General"
-
-#: web/templates/pages/edit_whitelabel.php
-msgid "Hide link to Documentation"
-msgstr "Ocultar enlace a la documentación"
-
-#: web/templates/pages/edit_whitelabel.php
-msgid "Sender Email Address"
-msgstr "Dirección de correo electrónico del remitente"
-
-#: web/templates/pages/edit_whitelabel.php
-msgid "Sender Name"
-msgstr "Nombre del remitente"
-
-#: web/templates/pages/edit_whitelabel.php
-msgid "Set as selected theme for all users"
-msgstr "Establecer como tema seleccionado para todos los usuarios"
-
-#: web/templates/pages/edit_whitelabel.php
-msgid "Supported variables"
-msgstr "Variables soportadas"
-
-#: web/templates/pages/edit_whitelabel.php
-msgid "Title"
-msgstr "Título"
-
-#: web/templates/pages/edit_whitelabel.php
-msgid "White Label Options"
-msgstr "Opciones de Etiqueta Blanca"
-
-#: web/templates/pages/edit_whitelabel.php
-msgid "or"
-msgstr ""
 
 #: web/templates/pages/generate_ssl.php
 msgid "City / Locality"
@@ -3850,8 +3826,20 @@ msgid "Add Account"
 msgstr ""
 
 #: web/templates/pages/list_dns_providers.php
+msgid "Application Key"
+msgstr ""
+
+#: web/templates/pages/list_dns_providers.php
+msgid "Application Secret"
+msgstr ""
+
+#: web/templates/pages/list_dns_providers.php
 #, php-format
 msgid "Are you sure you want to delete the account %s? Nothing changes at the provider."
+msgstr ""
+
+#: web/templates/pages/list_dns_providers.php
+msgid "Canada"
 msgstr ""
 
 #: web/templates/pages/list_dns_providers.php
@@ -3859,7 +3847,15 @@ msgid "Check"
 msgstr ""
 
 #: web/templates/pages/list_dns_providers.php
+msgid "Consumer Key"
+msgstr ""
+
+#: web/templates/pages/list_dns_providers.php
 msgid "Context"
+msgstr ""
+
+#: web/templates/pages/list_dns_providers.php
+msgid "Europe"
 msgstr ""
 
 #: web/templates/pages/list_dns_providers.php
@@ -3883,7 +3879,15 @@ msgid "No provider account yet. Without one every zone lists its records to ente
 msgstr ""
 
 #: web/templates/pages/list_dns_providers.php
+msgid "OVHcloud: create the keys at the API of the region (for Europe eu.api.ovh.com/createToken) with GET /domain/zone and GET, POST and DELETE /domain/zone/*. A TTL below one minute is raised to it."
+msgstr ""
+
+#: web/templates/pages/list_dns_providers.php
 msgid "Porkbun: a key from Account > API Access with the permissions read and dns. API access has to be on for the domains, per domain or with Opt In All Domains."
+msgstr ""
+
+#: web/templates/pages/list_dns_providers.php
+msgid "Region"
 msgstr ""
 
 #: web/templates/pages/list_dns_providers.php
@@ -3900,12 +3904,15 @@ msgstr ""
 #: web/templates/pages/list_firewall_crowdsec.php
 #: web/templates/pages/list_firewall_jail.php web/templates/pages/list_ip.php
 #: web/templates/pages/list_log_auth.php web/templates/pages/list_search.php
-#: web/templates/pages/list_server_preview.php
 msgid "Status"
 msgstr "Estado"
 
 #: web/templates/pages/list_dns_providers.php
 msgid "The key is checked with the provider before the account is saved. It is stored for root only and is not part of any backup."
+msgstr ""
+
+#: web/templates/pages/list_dns_providers.php
+msgid "United States"
 msgstr ""
 
 #: web/templates/pages/list_dns_providers.php
@@ -3924,6 +3931,11 @@ msgstr ""
 #: web/templates/pages/list_dns_providers.php
 #: web/templates/pages/list_dns_zone.php
 msgid "ok"
+msgstr ""
+
+#: web/templates/pages/list_dns_providers.php
+#, php-format
+msgid "region %s"
 msgstr ""
 
 #: web/templates/pages/list_dns_sync.php
@@ -4674,7 +4686,7 @@ msgstr[1] "%d registros históricos"
 msgid "Are you sure you want to delete the logs?"
 msgstr "¿Estás seguro de borrar los historiales?"
 
-#: web/templates/pages/list_log.php web/templates/pages/list_server_preview.php
+#: web/templates/pages/list_log.php
 msgid "Category"
 msgstr "Categoría"
 
@@ -4870,24 +4882,8 @@ msgid "CPU"
 msgstr "CPU"
 
 #: web/templates/pages/list_server_info.php
-msgid "Hestia Control Panel"
-msgstr "Panel de control Hestia"
-
-#: web/templates/pages/list_server_info.php
 msgid "RAM"
 msgstr "RAM"
-
-#: web/templates/pages/list_server_preview.php
-msgid "Partially implemented"
-msgstr "Parcialmente implementado"
-
-#: web/templates/pages/list_server_preview.php
-msgid "Policy"
-msgstr "Política"
-
-#: web/templates/pages/list_server_preview.php
-msgid "Preview Features"
-msgstr "Previsualizar características"
 
 #: web/templates/pages/list_services.php
 #, php-format

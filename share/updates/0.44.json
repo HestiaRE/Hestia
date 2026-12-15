@@ -1,0 +1,95 @@
+{
+  "version": "0.44",
+  "entries": [
+    {
+      "id": "webmail-tachyon-entry",
+      "description": "The Tachyon listener runs PHP through index.php alone and denies tachyon/v/<version>/app as Tachyon's own .htaccess does, and it hands Tachyon the real client in X-Forwarded-For: since 4.8.1 Tachyon reads no other header, and its failed-login log for fail2ban showed 127.0.0.1. Takes effect when the update starts the panel again",
+      "conditions": [
+        { "type": "path_exists", "path": "/etc/caddy/webmail-tachyon.conf" },
+        { "type": "file_differs", "source": "share/panel-caddy/webmail-tachyon.conf", "target": "/etc/caddy/webmail-tachyon.conf" }
+      ],
+      "action": { "type": "file_copy", "source": "share/panel-caddy/webmail-tachyon.conf", "target": "/etc/caddy/webmail-tachyon.conf" },
+      "paths": ["/etc/caddy/webmail-tachyon.conf"],
+      "reversible": true
+    },
+    {
+      "id": "tachyon-pin",
+      "description": "Tachyon 4.8.3: plugin and core downloads check certificate and signature, a sender name can no longer run script in the reader's session, gpg takes no options from the browser, and the password key is sealed with Argon2id",
+      "conditions": [{ "type": "pin_differs", "name": "tachyon", "path": "/var/lib/tachyon/data/VERSION" }],
+      "action": { "type": "function_call", "function": "tachyon_pin_apply" },
+      "paths": ["/var/lib/tachyon"],
+      "reversible": false
+    },
+    {
+      "id": "filemanager-route-order",
+      "description": "The panel's file manager route keeps its written order inside route {}: in a bare handle Caddy ran forward_auth before the header strip, which deleted the customer name again, and every /fm/ request ended as 403",
+      "conditions": [{ "type": "file_lacks", "path": "/etc/caddy/apps/filemanager.conf", "value": "route {" }],
+      "action": { "type": "function_call", "function": "filemanager_route_apply" },
+      "paths": ["/etc/caddy/apps/filemanager.conf"],
+      "reversible": false
+    },
+    {
+      "id": "opcache-isolation",
+      "description": "Every customer PHP version gets the OPcache drop-in in its FPM conf.d, which validates permission and root. Without restrict_api since v0.44: each customer runs an own master with an own OPcache, so the cache API reaches only its own scripts, and an app calling opcache_invalidate() unchecked no longer fails. The drop-in is ours alone, so the copy is the state; a reload of the version master reaches the customer masters.",
+      "conditions": [{ "type": "php_ini_missing", "source": "share/php-fpm/99-hestia-opcache-isolation.ini" }],
+      "action": { "type": "function_call", "function": "opcache_isolation_apply" },
+      "paths": [],
+      "reversible": false
+    },
+    {
+      "id": "customer-fpm-ini",
+      "description": "Every customer PHP master reads the admin's ini files of the customer: /etc/hestia/users/<user>/php/*.ini for all its versions, then php/<version>/*.ini, after the version's conf.d. The unit of each version changes, and the running masters of that version restart once, a reload would keep the old environment.",
+      "conditions": [{ "type": "customer_fpm_unit_behind" }],
+      "action": { "type": "function_call", "function": "customer_fpm_unit_apply" },
+      "paths": [],
+      "reversible": false
+    },
+    {
+      "id": "branding-page-template",
+      "description": "The white label page is Branding now, at /edit/server/branding/ with the template edit_branding.php; the old template has no reader left, and whitelabel/ only redirects",
+      "conditions": [
+        { "type": "path_exists", "path": "/usr/local/hestia/web/templates/pages/edit_whitelabel.php" }
+      ],
+      "action": { "type": "path_delete", "path": "/usr/local/hestia/web/templates/pages/edit_whitelabel.php" },
+      "paths": ["/usr/local/hestia/web/templates/pages/edit_whitelabel.php"],
+      "reversible": false
+    },
+    {
+      "id": "preview-page",
+      "description": "The preview features switch is gone, and with it /list/server/preview/; its one policy, read-only login of suspended users, is offered under Security > Policies",
+      "conditions": [{ "type": "path_exists", "path": "/usr/local/hestia/web/list/server/preview" }],
+      "action": { "type": "path_delete", "path": "/usr/local/hestia/web/list/server/preview" },
+      "paths": ["/usr/local/hestia/web/list/server/preview"],
+      "reversible": false
+    },
+    {
+      "id": "preview-page-template",
+      "description": "The template of /list/server/preview/ has no reader left",
+      "conditions": [
+        { "type": "path_exists", "path": "/usr/local/hestia/web/templates/pages/list_server_preview.php" }
+      ],
+      "action": { "type": "path_delete", "path": "/usr/local/hestia/web/templates/pages/list_server_preview.php" },
+      "paths": ["/usr/local/hestia/web/templates/pages/list_server_preview.php"],
+      "reversible": false
+    },
+    {
+      "id": "suspended-user-lock",
+      "description": "A suspended account is locked for SSH and SFTP whatever the policy, which now only lets it look in the panel and the file manager",
+      "conditions": [{ "type": "suspended_user_open" }],
+      "action": { "type": "function_call", "function": "suspended_user_lock_apply" },
+      "paths": [],
+      "reversible": false
+    },
+    {
+      "id": "filemanager-readonly",
+      "description": "The file manager code and every customer's listener are renewed: a suspended account the policy lets look gets a read-only one",
+      "conditions": [
+        { "type": "path_exists", "path": "/usr/share/filemanager/fm/index.php" },
+        { "type": "file_differs", "source": "share/filemanager/fm/index.php", "target": "/usr/share/filemanager/fm/index.php" }
+      ],
+      "action": { "type": "function_call", "function": "filemanager_refresh_apply" },
+      "paths": ["/usr/share/filemanager/fm"],
+      "reversible": false
+    }
+  ]
+}

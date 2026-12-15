@@ -33,7 +33,8 @@ front=$(fm_front)
 
 if [ -f "$FM_CODE_DIR/index.php" ] && [ -s "$FM_SECRET_FILE" ] && [ -f "$FM_ROUTE" ]; then
 	fm_refresh yes || check_result "$E_RESTART" "file manager refresh failed"
-	echo "INFO: file manager is already installed, code and listeners refreshed."
+	filemanager_route_apply
+	echo "INFO: file manager is already installed, code, listeners and route refreshed."
 	exit 0
 fi
 

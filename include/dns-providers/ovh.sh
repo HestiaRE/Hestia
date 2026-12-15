@@ -166,12 +166,17 @@ dnsp_ovh_change() {
 			elif .type == "TXT" then [.value | range(0; length; 255) as $i | .[$i:$i + 255]
 				| "\"" + gsub("(?<c>[\"\\\\])"; "\\\(.c)") + "\""] | join(" ")
 			else .value end;
-		reduce ($l | sort_by(rank)[]) as $o ({used: [], out: []};
+		def pick($o; $used): [$have[] | select(.rel == $o.rel and .type == $o.type and .raw == $o.value) | .id] - $used
+			| first;
+		# A record this list removes does not count as there for an add.
+		(reduce ($l | sort_by(rank)[] | select(.op == "rem")) as $o ([]; pick($o; .) as $id
+			| if $id == null then . else . + [$id] end)) as $gone
+		| reduce ($l | sort_by(rank)[]) as $o ({used: [], out: []};
 			if $o.op == "rem" then
-				([$have[] | select(.rel == $o.rel and .type == $o.type and .raw == $o.value) | .id] - .used | first) as $id
+				pick($o; .used) as $id
 				| if $id == null then .out += ["missing\t\($o.rel) \($o.type) \($o.value)"]
 					else .used += [$id] | .out += ["rem\t\($id)"] end
-			elif any($have[]; .rel == $o.rel and .type == $o.type and .value == $o.value
+			elif any($have[]; (.id | IN($gone[]) | not) and .rel == $o.rel and .type == $o.type and .value == $o.value
 				and ($o.prio == "" or (.prio | tostring) == $o.prio)) then .
 			else .out += ["add\t" + ({fieldType: $o.type, subDomain: (if $o.rel == "@" then "" else $o.rel end),
 				target: ($o | target)} + (if $o.ttl != "" then {ttl: ($o.ttl | tonumber)} else {} end) | tojson)] end)

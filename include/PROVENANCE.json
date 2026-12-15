@@ -126,6 +126,15 @@
       "note": "Driver for NameSilo, API v1 JSON; GET only, so the URL with the key goes to curl on stdin (#1448)."
     },
     {
+      "path": "dns-providers/ovh.sh",
+      "source_type": "eigenbau",
+      "upstream_path": null,
+      "upstream_ref": null,
+      "last_reconciled": "2026-12-15",
+      "divergence": null,
+      "note": "Driver for OVHcloud, API 1.0; signed requests, keys on stdin only, every change ends with the zone refresh (#1446)."
+    },
+    {
       "path": "dns-providers/porkbun.sh",
       "source_type": "eigenbau",
       "upstream_path": null,

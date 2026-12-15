@@ -3850,17 +3850,37 @@ msgid "Add Account"
 msgstr "Konto anlegen"
 
 #: web/templates/pages/list_dns_providers.php
+msgid "Application Key"
+msgstr "Application Key"
+
+#: web/templates/pages/list_dns_providers.php
+msgid "Application Secret"
+msgstr "Application Secret"
+
+#: web/templates/pages/list_dns_providers.php
 #, php-format
 msgid "Are you sure you want to delete the account %s? Nothing changes at the provider."
 msgstr "Sind Sie sicher, dass Sie das Konto %s löschen möchten? Beim Provider ändert sich nichts."
+
+#: web/templates/pages/list_dns_providers.php
+msgid "Canada"
+msgstr "Kanada"
 
 #: web/templates/pages/list_dns_providers.php
 msgid "Check"
 msgstr "Prüfen"
 
 #: web/templates/pages/list_dns_providers.php
+msgid "Consumer Key"
+msgstr "Consumer Key"
+
+#: web/templates/pages/list_dns_providers.php
 msgid "Context"
 msgstr "Context"
+
+#: web/templates/pages/list_dns_providers.php
+msgid "Europe"
+msgstr "Europa"
 
 #: web/templates/pages/list_dns_providers.php
 msgid "InterNetX: a key from User management > API with the rights DNS zone query, 0202002 (zone stream) and DNS zone update (bulk). Leave DNS zone update itself off."
@@ -3883,8 +3903,16 @@ msgid "No provider account yet. Without one every zone lists its records to ente
 msgstr "Noch kein Provider-Konto. Ohne Konto listet jede Zone ihre Einträge zum Abtippen."
 
 #: web/templates/pages/list_dns_providers.php
+msgid "OVHcloud: create the keys at the API of the region (for Europe eu.api.ovh.com/createToken) with GET /domain/zone and GET, POST and DELETE /domain/zone/*. A TTL below one minute is raised to it."
+msgstr "OVHcloud: die Keys bei der API der Region anlegen (für Europa eu.api.ovh.com/createToken), mit GET /domain/zone und GET, POST und DELETE /domain/zone/*. Eine TTL unter einer Minute wird darauf angehoben."
+
+#: web/templates/pages/list_dns_providers.php
 msgid "Porkbun: a key from Account > API Access with the permissions read and dns. API access has to be on for the domains, per domain or with Opt In All Domains."
 msgstr "Porkbun: ein Key aus Account > API Access mit den Rechten „read“ und „dns“. Der API-Zugang muss für die Domains an sein, pro Domain oder mit „Opt In All Domains“."
+
+#: web/templates/pages/list_dns_providers.php
+msgid "Region"
+msgstr "Region"
 
 #: web/templates/pages/list_dns_providers.php
 msgid "Secret API Key"
@@ -3909,6 +3937,10 @@ msgid "The key is checked with the provider before the account is saved. It is s
 msgstr "Der Key wird beim Provider geprüft, bevor das Konto gespeichert wird. Er liegt nur für root lesbar und ist in keinem Backup enthalten."
 
 #: web/templates/pages/list_dns_providers.php
+msgid "United States"
+msgstr "USA"
+
+#: web/templates/pages/list_dns_providers.php
 #, php-format
 msgid "context %s"
 msgstr "Context %s"
@@ -3925,6 +3957,11 @@ msgstr "nicht erreichbar"
 #: web/templates/pages/list_dns_zone.php
 msgid "ok"
 msgstr "ok"
+
+#: web/templates/pages/list_dns_providers.php
+#, php-format
+msgid "region %s"
+msgstr "Region %s"
 
 #: web/templates/pages/list_dns_sync.php
 #, php-format

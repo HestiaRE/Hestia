@@ -22,6 +22,9 @@ the releases of the command audit, into another.
   `php-restored/`, for the admin to check, since the customer can edit the archive.
 - **Dark red as a panel accent** (#1547), beside green, orange, violet, blue, yellow and beige; phpMyAdmin follows it.
   On the dark themes it is lighter, a dark red would not read there.
+- **OVHcloud as DNS provider** (#1446), in the regions Europe, Canada and US. The account takes the application key,
+  the application secret and a consumer key limited to `/domain/zone`; every change ends with the zone refresh, which
+  publishes it within seconds, so its zones take DNS-01 as well.
 
 ### Changed
 

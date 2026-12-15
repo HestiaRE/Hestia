@@ -20,7 +20,7 @@ source "$HESTIA/include/dns.sh"
 source "$HESTIA/include/dns-provider.sh"
 source_conf "$HESTIA/conf/hestia.conf"
 
-# ACCOUNT PROVIDER CONTEXT KEY STATE CHECKED ZONES MESSAGE DATE TIME FEATURES, tab separated.
+# ACCOUNT PROVIDER CONTEXT KEY STATE CHECKED ZONES MESSAGE DATE TIME FEATURES REGION, tab separated.
 rows() {
 	local a line state checked msg zones features
 	while IFS= read -r a; do
@@ -32,22 +32,24 @@ rows() {
 		[ -f "$DNSP_CACHE/$a.zones" ] && zones=$(grep -c . "$DNSP_CACHE/$a.zones")
 		features=''
 		dnsp_load "$a" && features=$(dnsp_features)
-		printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$a" "$(dns_kv PROVIDER "$line")" "$(dns_kv CONTEXT "$line")" \
-			"$(dnsp_mask "$(dns_kv KEY "$line")")" "${state:-unchecked}" "$checked" "$zones" "$msg" \
-			"$(dns_kv DATE "$line")" "$(dns_kv TIME "$line")" "$features"
+		printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$a" "$(dns_kv PROVIDER "$line")" \
+			"$(dns_kv CONTEXT "$line")" "$(dnsp_mask "$(dns_kv KEY "$line")")" "${state:-unchecked}" "$checked" "$zones" "$msg" \
+			"$(dns_kv DATE "$line")" "$(dns_kv TIME "$line")" "$features" "$(dns_kv REGION "$line")"
 	done <<< "$(dnsp_accounts)"
 }
 
 json_list() {
 	jq -R -n --arg drivers "$(dnsp_drivers | paste -sd, -)" '{DRIVERS: $drivers, ACCOUNTS: ([inputs | select(length > 0)
 		| split("\t") | {(.[0]): {PROVIDER: .[1], CONTEXT: .[2], KEY: .[3], STATE: .[4], CHECKED: .[5], ZONES: .[6],
-		MESSAGE: .[7], DATE: .[8], TIME: .[9], FEATURES: (.[10] // "")}}] | add // {})}' <<< "$list"
+		MESSAGE: .[7], DATE: .[8], TIME: .[9], FEATURES: (.[10] // ""), REGION: (.[11] // "")}}] | add // {})}' <<< "$list"
 }
 
 shell_list() {
 	printf 'ACCOUNT\tPROVIDER\tCONTEXT\tKEY\tSTATE\tZONES\tDATE\n'
 	printf -- '-------\t--------\t-------\t---\t-----\t-----\t----\n'
-	[ -z "$list" ] || cut -f 1-5,7,9 <<< "$list"
+	# A provider with regions shows its region in the context column; the shell list has no column of its own for it.
+	[ -z "$list" ] || awk -F '\t' -v OFS='\t' \
+		'{ print $1, $2, ($3 != "" ? $3 : ($12 != "" ? $12 : "-")), $4, $5, $7, $9 }' <<< "$list"
 }
 
 list=$(rows)

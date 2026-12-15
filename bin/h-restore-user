@@ -819,15 +819,8 @@ if [ "$web" != 'no' ] && [ -n "$WEB_SYSTEM" ]; then
 		rebuild_web_domain_conf
 
 		# After the unpack: an own conf may include a file from the domain's data.
-		if ! restore_web_own_confs "$domain" "${own_confs[@]}"; then
-			{
-				echo "Warning!: $domain: own web server confs from the archive broke the configtest, parked in" \
-					"$USER_DATA/web-restored/$domain: $RESTORE_PARKED"
-				sed 's/^/   /' <<< "$RESTORE_CONFTEST"
-				echo "   Put them back into $HOMEDIR/$user/conf/web/$domain once what they need is in place."
-			} | tee -a "$tmpdir/restore.log"
-			$BIN/h-log-action "$user" "Warning" "Backup" \
-				"Own web server confs of $domain parked in web-restored: $RESTORE_PARKED."
+		if ! restore_web_own_confs "$domain" "${own_confs[@]}" 2> >(tee -a "$tmpdir/restore.log" >&2); then
+			restore_web_own_confs_report "$domain" | tee -a "$tmpdir/restore.log"
 			restore_failures="$restore_failures$(printf '\n  web domain %s: own confs parked (%s)' "$domain" "$RESTORE_PARKED")"
 		fi
 	done 3< <(printf '%s\n' "$domains")

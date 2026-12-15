@@ -262,6 +262,7 @@ for domain in "${domains[@]}"; do
 		if [ ! -d "$HOMEDIR/$user/conf/web/$domain/" ]; then
 			mkdir -p $HOMEDIR/$user/conf/web/$domain/
 		fi
+		own_confs=()
 		for file in "$tmpdir/web/$domain/conf"/*; do
 			[ -e "$file" ] || continue
 			if [[ "$file" == *.ca ]] || [[ "$file" == *.crt ]] || [[ "$file" == *.key ]] || [[ "$file" == *.pem ]] || [[ "$file" == *.conf ]]; then
@@ -272,7 +273,7 @@ for domain in "${domains[@]}"; do
 				continue
 			fi
 			filename=$(basename "$file")
-			cp -f "$file" "$HOMEDIR/$user/conf/web/$domain/$filename"
+			cp -f "$file" "$HOMEDIR/$user/conf/web/$domain/$filename" && own_confs+=("$filename")
 		done
 
 		rebuild_web_domain_conf
@@ -306,6 +307,9 @@ for domain in "${domains[@]}"; do
 		fi
 		# Second rebuild so ftp users keep working; it also reconciles the http3 quic fragment from the HTTP3 field.
 		rebuild_web_domain_conf
+
+		# As h-restore-user: a conf that breaks the configtest is parked, the restart below goes through.
+		restore_web_own_confs "$domain" "${own_confs[@]}" || restore_web_own_confs_report "$domain"
 
 	fi
 done

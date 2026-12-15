@@ -204,36 +204,70 @@ web_conftest() {
 # restore_web_own_confs DOMAIN FILE...: FILEs are what the archive brought into DOMAIN's conf dir. One that needs what
 # only the old box had (a map, an include) fails the configtest box-wide, and the restart after the web part would end
 # the whole restore. Fails when it parked any: those are in $USER_DATA/web-restored/DOMAIN, named in RESTORE_PARKED,
-# the server's complaint in RESTORE_CONFTEST. Decided by the test, not by name: the archive also carries fragments
-# HestiaRE wrote (a redirect) that no rebuild brings back, so each file goes back unless it breaks the test. Nothing is
-# parked when the test fails without them as well; then they are not the cause.
+# one line per file with the server's complaint in RESTORE_CONFTEST. Decided by the test, not by name: the archive also
+# carries fragments HestiaRE wrote (a redirect) that no rebuild brings back, so each file goes back unless it breaks the
+# test. Nothing is parked when the test fails without them as well; then they are not the cause.
 restore_web_own_confs() {
-	local dir="$HOMEDIR/$user/conf/web/$1" park="$USER_DATA/web-restored/$1" f msg
+	local domain=$1 dir="$HOMEDIR/$user/conf/web/$1" park="$USER_DATA/web-restored/$1" f m more
+	local -a files=() left=()
+	local -A why=()
 	shift
 	RESTORE_PARKED=''
 	RESTORE_CONFTEST=''
-	[ "$#" -gt 0 ] || return 0
-	msg=$(web_conftest) && return 0
-	mkdir -p "$park" || return 0
+	# The rebuild may have reconciled one away since the copy.
 	for f in "$@"; do
+		[ -e "$dir/$f" ] && files+=("$f")
+	done
+	[ "${#files[@]}" -gt 0 ] || return 0
+	web_conftest > /dev/null && return 0
+	if ! mkdir -p "$park"; then
+		echo "Warning!: $park could not be made, the own confs of $domain stay in place" >&2
+		return 0
+	fi
+	for f in "${files[@]}"; do
 		mv -f -- "$dir/$f" "$park/$f"
 	done
 	if ! web_conftest > /dev/null; then
-		for f in "$@"; do
+		for f in "${files[@]}"; do
 			mv -f -- "$park/$f" "$dir/$f"
 		done
 		rmdir "$park" 2> /dev/null
 		return 0
 	fi
-	for f in "$@"; do
-		mv -f -- "$park/$f" "$dir/$f"
-		web_conftest > /dev/null && continue
-		mv -f -- "$dir/$f" "$park/$f"
-		RESTORE_PARKED="${RESTORE_PARKED:+$RESTORE_PARKED }$f"
+	# Another pass while one came back: a file may need one that comes after it.
+	left=("${files[@]}")
+	more=1
+	while [ -n "$more" ] && [ "${#left[@]}" -gt 0 ]; do
+		more=''
+		files=("${left[@]}")
+		left=()
+		for f in "${files[@]}"; do
+			mv -f -- "$park/$f" "$dir/$f"
+			if m=$(web_conftest); then
+				more=1
+				continue
+			fi
+			mv -f -- "$dir/$f" "$park/$f"
+			left+=("$f")
+			why[$f]=$(grep -v -i -E 'syntax (is )?ok|test is successful|test failed|configtest. failed|error log may|AH00558' \
+				<<< "$m" | head -n 2 | paste -sd ' ')
+		done
 	done
-	RESTORE_CONFTEST=$(grep -v -i -E 'syntax (is )?ok|test is successful|test failed|configtest. failed|error log may' \
-		<<< "$msg" | head -n 3)
+	[ "${#left[@]}" -gt 0 ] || return 0
+	for f in "${left[@]}"; do
+		RESTORE_PARKED="${RESTORE_PARKED:+$RESTORE_PARKED }$f"
+		RESTORE_CONFTEST="${RESTORE_CONFTEST:+$RESTORE_CONFTEST$'\n'}$f: ${why[$f]}"
+	done
 	return 1
+}
+
+# restore_web_own_confs_report DOMAIN: the warning after restore_web_own_confs parked confs of DOMAIN.
+restore_web_own_confs_report() {
+	echo "Warning!: $1: own web server confs from the archive broke the configtest, parked in" \
+		"$USER_DATA/web-restored/$1:"
+	sed 's/^/   /' <<< "$RESTORE_CONFTEST"
+	echo "   Put them back into $HOMEDIR/$user/conf/web/$1 once what they need is in place."
+	$BIN/h-log-action "$user" "Warning" "Backup" "Own web server confs of $1 parked in web-restored: $RESTORE_PARKED."
 }
 
 # restore_web_fields_check RECVAR: switch off what an archived web record names outside the bounds the add commands
@@ -361,10 +395,10 @@ record_del_field() {
 BACKUP_CONTAINER='hestia'
 
 # BACKUP_USER_DATA_CORE: data-dir entries that travel in NEITHER direction, rebuilt per object
-# (web|mail|db|cron.conf, mail), box-local (backup.conf, dns-move.conf, notes-restored.conf, php-restored), gone (dns),
-# or secret (restic.conf, auth.log).
+# (web|mail|db|cron.conf, mail), box-local (backup.conf, dns-move.conf, notes-restored.conf, php-restored,
+# web-restored), gone (dns), or secret (restic.conf, auth.log).
 BACKUP_USER_DATA_CORE='web.conf mail.conf db.conf cron.conf mail backup.conf dns-move.conf notes-restored.conf dns.conf dns
-restic.conf auth.log php-restored'
+restic.conf auth.log php-restored web-restored'
 BACKUP_USER_DATA_CORE=${BACKUP_USER_DATA_CORE//$'\n'/ }
 # user_php_ini_copy SRC DEST: the admin's PHP ini of a customer (the record dir's php/), regular *.ini files only, at
 # the top or in a version dir. DEST is replaced, but left alone without SRC: an older snapshot has none. rc 1 when a

@@ -11,12 +11,14 @@ DNSP_AUTODNS_URL=https://api.autodns.com/v1
 # subshell. The key travels on stdin, never in the process arguments. A 429 (the limit is per IP, shared behind a
 # NAT) is tried once more.
 dnsp_autodns_req() {
-	local out code body=() json text try
+	local out code body=() json text try max=20
 	[ -n "${3-}" ] && body=(-H 'Content-Type: application/json' --data-binary "$3")
+	# A read is cut short and tried again (h-sync-dns-zone); a write cut short may still have gone through.
+	[ "$1" = GET ] && max=10
 	for try in 1 2; do
 		dnsp_throttle 0.4
 		out=$(printf 'header = "X-Domainrobot-Api-Key: %s"\n' "$DNSP_KEY" \
-			| curl -sS --connect-timeout 5 -m 20 -K - -X "$1" -A "HestiaRE/${VERSION:-0}" \
+			| curl -sS --connect-timeout 5 -m "$max" -K - -X "$1" -A "HestiaRE/${VERSION:-0}" \
 				-H "X-Domainrobot-Context: ${DNSP_CONTEXT:-4}" "${body[@]}" -w '\n%{http_code}' "$DNSP_AUTODNS_URL$2" 2>&1)
 		code=${out##*$'\n'}
 		[ "$code" = 429 ] && [ "$try" = 1 ] || break

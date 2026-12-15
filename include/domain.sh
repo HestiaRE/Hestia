@@ -1613,7 +1613,8 @@ web_dns_move() {
 	web_lock_release
 	out=$("$BIN/h-sync-dns" "$1" "$3=$4" now plain "$2" 2>&1)
 	# Only the lines that failed: the sections written beside them stand.
-	sed -E 's/^/DNS: /; /^DNS: (Error: |zone .* not written: )/ s/^/Warning: /' <<< "$out"
+	# The pattern matches the failure line of h-sync-dns.
+	sed -E 's/^/DNS: /; /^DNS: (Error: |zone .* failed: )/ s/^/Warning: /' <<< "$out"
 	return 0
 }
 

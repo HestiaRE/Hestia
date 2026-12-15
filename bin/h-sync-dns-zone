@@ -292,14 +292,15 @@ if [ -n "$main" ]; then
 	fi
 fi
 
-# The writes are out: a read right after one can stall at the provider, so a failed read gets one more try.
+# The writes are out: the provider can stall on a read at any time, so a failed read gets two more tries.
 rc=0
 dnsp_check_zone "$zone" "$section" "$object" "$user" "$confirm" "$move" || rc=$?
-if [ "$rc" = 2 ]; then
-	sleep 5
+for try in 1 2; do
+	[ "$rc" = 2 ] || break
+	sleep 1
 	rc=0
 	dnsp_check_zone "$zone" "$section" "$object" "$user" "$confirm" "$move" || rc=$?
-fi
+done
 if [ "$rc" != 0 ]; then
 	sync_log "result" "written, but the zone could not be read back: ${DNSP_ERROR:-compare failed}"
 	"$BIN/h-log-action" "system" "Error" "DNS" "DNS zone write not verified (Zone: $zone, Section: $what)."

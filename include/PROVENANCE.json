@@ -5,7 +5,7 @@
     "upstream_branch": "upstream/hestiacp",
     "upstream_ref": "b78dc4b7d",
     "upstream_ref_date": "2026-12-01",
-    "last_updated": "2026-12-08",
+    "last_updated": "2026-12-15",
     "divergence_method": "churn = (added+removed)/(upstream_lines+our_lines)*100, from a line diff between the two blobs. RAW: includes the mechanical v-*->h-* rename + path churn (install/->share/, CONF_DIR, func/->include/), so it OVERSTATES semantic divergence. Triage, not truth. BINARY files are measured by byte identity instead (pct 0 or 100, method \"bytes\"): a line diff on a binary reports nothing at all - git numstat prints \"-\" - which silently read as 0% churn and typed a differing font or image as verbatim.",
     "source_type_values": {
       "verbatim": "Upstream file we track closely (churn <=3%). Mechanical: reseeded from the measured pct on every recompute, never set by hand.",
@@ -20,10 +20,10 @@
     },
     "aggregate": {
       "upstream_mapped_files": 9,
-      "eigenbau_files": 33,
+      "eigenbau_files": 34,
       "weighted_pct": 63,
       "weighted_pct_note": "text files only - binary entries are byte-compared, not line-counted",
-      "files_total": 42,
+      "files_total": 43,
       "files_mapped": 9
     },
     "scope": "include",
@@ -35,14 +35,14 @@
       "source_type": "derived",
       "upstream_path": "func/backup.sh",
       "upstream_ref": "b78dc4b7d",
-      "last_reconciled": "2026-12-05",
+      "last_reconciled": "2026-12-15",
       "divergence": {
         "upstream_lines": 583,
-        "our_lines": 2697,
-        "added": 2293,
+        "our_lines": 2799,
+        "added": 2395,
         "removed": 179,
-        "pct": 75,
-        "measured_at": "2026-12-05"
+        "pct": 76,
+        "measured_at": "2026-12-15"
       },
       "note": "Backup format is bidirectionally compatible with HestiaCP forever, so this stays close to upstream on purpose."
     },
@@ -166,14 +166,14 @@
       "source_type": "derived",
       "upstream_path": "func/domain.sh",
       "upstream_ref": "b78dc4b7d",
-      "last_reconciled": "2026-12-05",
+      "last_reconciled": "2026-12-15",
       "divergence": {
         "upstream_lines": 1228,
-        "our_lines": 1815,
-        "added": 1262,
+        "our_lines": 1816,
+        "added": 1263,
         "removed": 675,
         "pct": 63,
-        "measured_at": "2026-12-05"
+        "measured_at": "2026-12-15"
       },
       "note": "No DNS half (bind9 excluded); web/mail template handling reworked for the Caddy/nginx/apache model."
     },
@@ -347,14 +347,14 @@
       "source_type": "derived",
       "upstream_path": "func/rebuild.sh",
       "upstream_ref": "b78dc4b7d",
-      "last_reconciled": "2026-12-05",
+      "last_reconciled": "2026-12-15",
       "divergence": {
         "upstream_lines": 986,
-        "our_lines": 1106,
-        "added": 598,
+        "our_lines": 1111,
+        "added": 603,
         "removed": 478,
         "pct": 51,
-        "measured_at": "2026-12-05"
+        "measured_at": "2026-12-15"
       },
       "note": ""
     },

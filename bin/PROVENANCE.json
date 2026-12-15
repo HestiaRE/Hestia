@@ -5,7 +5,7 @@
     "upstream_branch": "upstream/hestiacp",
     "upstream_ref": "b78dc4b7d",
     "upstream_ref_date": "2026-12-01",
-    "last_updated": "2026-12-08",
+    "last_updated": "2026-12-15",
     "divergence_method": "churn = (added+removed)/(upstream_lines+our_lines)*100, from `git diff --numstat` between the two blobs. RAW: includes the mechanical v-*->h-* rename + path churn (install/->share/, CONF_DIR), so it OVERSTATES semantic divergence. Triage, not truth. BINARY files are measured by byte identity instead (pct 0 or 100, method \"bytes\"): a line diff on a binary reports nothing at all - git numstat prints \"-\" - which silently read as 0% churn and typed a differing font or image as verbatim.",
     "source_type_values": {
       "verbatim": "Upstream file we track closely (churn <=3%). Mechanical: reseeded from the measured pct on every recompute, never set by hand.",
@@ -706,14 +706,14 @@
       "source_type": "derived",
       "upstream_path": "bin/v-add-sys-filemanager",
       "upstream_ref": "b78dc4b7d",
-      "last_reconciled": "2026-11-06",
+      "last_reconciled": "2026-12-15",
       "divergence": {
         "upstream_lines": 171,
-        "our_lines": 74,
-        "added": 59,
-        "removed": 156,
-        "pct": 87,
-        "measured_at": "2026-11-06"
+        "our_lines": 71,
+        "added": 52,
+        "removed": 152,
+        "pct": 84,
+        "measured_at": "2026-12-15"
       },
       "note": ""
     },
@@ -1407,14 +1407,14 @@
       "source_type": "derived",
       "upstream_path": "bin/v-backup-user-config",
       "upstream_ref": "b78dc4b7d",
-      "last_reconciled": "2026-12-05",
+      "last_reconciled": "2026-12-15",
       "divergence": {
         "upstream_lines": 462,
-        "our_lines": 334,
-        "added": 90,
+        "our_lines": 339,
+        "added": 95,
         "removed": 218,
-        "pct": 38,
-        "measured_at": "2026-12-05"
+        "pct": 39,
+        "measured_at": "2026-12-15"
       },
       "note": ""
     },
@@ -6319,14 +6319,14 @@
       "source_type": "derived",
       "upstream_path": "bin/v-restore-user",
       "upstream_ref": "b78dc4b7d",
-      "last_reconciled": "2026-12-05",
+      "last_reconciled": "2026-12-15",
       "divergence": {
         "upstream_lines": 1052,
-        "our_lines": 1497,
-        "added": 1095,
-        "removed": 650,
+        "our_lines": 1513,
+        "added": 1112,
+        "removed": 651,
         "pct": 68,
-        "measured_at": "2026-12-05"
+        "measured_at": "2026-12-15"
       },
       "note": ""
     },
@@ -6335,14 +6335,14 @@
       "source_type": "derived",
       "upstream_path": "bin/v-restore-user-full-restic",
       "upstream_ref": "b78dc4b7d",
-      "last_reconciled": "2026-12-05",
+      "last_reconciled": "2026-12-15",
       "divergence": {
         "upstream_lines": 158,
-        "our_lines": 157,
-        "added": 109,
+        "our_lines": 159,
+        "added": 111,
         "removed": 110,
         "pct": 69,
-        "measured_at": "2026-12-05"
+        "measured_at": "2026-12-15"
       },
       "note": ""
     },
@@ -6383,14 +6383,14 @@
       "source_type": "derived",
       "upstream_path": "bin/v-restore-web-domain-restic",
       "upstream_ref": "b78dc4b7d",
-      "last_reconciled": "2026-11-28",
+      "last_reconciled": "2026-12-15",
       "divergence": {
         "upstream_lines": 306,
-        "our_lines": 334,
-        "added": 232,
-        "removed": 204,
+        "our_lines": 338,
+        "added": 237,
+        "removed": 205,
         "pct": 68,
-        "measured_at": "2026-11-28"
+        "measured_at": "2026-12-15"
       },
       "note": ""
     },
@@ -6767,14 +6767,14 @@
       "source_type": "derived",
       "upstream_path": "bin/v-suspend-user",
       "upstream_ref": "b78dc4b7d",
-      "last_reconciled": "2026-11-06",
+      "last_reconciled": "2026-12-15",
       "divergence": {
         "upstream_lines": 105,
-        "our_lines": 83,
-        "added": 41,
-        "removed": 63,
-        "pct": 55,
-        "measured_at": "2026-11-06"
+        "our_lines": 92,
+        "added": 51,
+        "removed": 64,
+        "pct": 58,
+        "measured_at": "2026-12-15"
       },
       "note": ""
     },

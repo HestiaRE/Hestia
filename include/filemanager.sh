@@ -91,12 +91,16 @@ fm_refresh() { # RESTART
 		[ -e "$uconf" ] || continue
 		grep -q "^FILE_MANAGER='yes'" "$uconf" || continue
 		u=$(basename "$(dirname "$uconf")")
-		"$BIN/h-add-user-filemanager" "$u" no > /dev/null 2>&1 || echo "Warning: file manager for $u not restored" >&2
+		"$BIN/h-add-user-filemanager" "$u" no > /dev/null 2>&1 && continue
+		echo "Warning: file manager for $u not restored" >&2
+		# A suspended account's pool may still be the writable one, so it goes; the flag stays for a later add.
+		grep -q "^SUSPENDED='yes'" "$uconf" && "$BIN/h-delete-user-filemanager" "$u" no keep > /dev/null 2>&1
 	done
 	[ "$1" = 'no' ] && return 0
 	"$BIN/h-restart-service" "$(fm_front)" > /dev/null 2>&1
 }
 
 filemanager_refresh_apply() {
-	fm_refresh yes
+	fm_refresh yes || echo "Warning: the file manager was not renewed completely, run h-add-sys-filemanager" >&2
+	return 0
 }

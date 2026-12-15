@@ -212,6 +212,21 @@ upd_cond_customer_fpm_unit_behind() {
 	return 1
 }
 
+# suspended_user_open: a suspended account that SSH and SFTP still let in, as the policy for a read-only look did
+# before 0.44. The account's own expiry decides; its second accounts were open or closed with it.
+upd_cond_suspended_user_open() {
+	local f u
+	for f in "$CONF_DIR"/users/*/user.conf; do
+		[ -e "$f" ] || continue
+		grep -qx "SUSPENDED='yes'" "$f" || continue
+		u=${f%/user.conf}
+		u=${u##*/}
+		getent passwd "$u" > /dev/null || continue
+		[ "$(getent shadow "$u" | cut -d : -f 8)" = 1 ] || return 0
+	done
+	return 1
+}
+
 # fpm_per_customer_behind: a domain or file manager pool of a customer still in a version master's pool.d, an installed
 # version without the customer master unit, or a customer's pool dir whose master is not enabled. Pools are found from
 # the records, so an operator's own pool in pool.d stays where it is and keeps none of this true. Not covered: a master
@@ -523,7 +538,7 @@ UPDATE_CALLABLE=(proc_hardening_apply customer_php_limit_apply panel_session_cle
 	nginx_early_data_off_apply exim_null_sender_domain_apply dovecot_mail_compress_apply
 	php_meta_off_apply backup_export_protect_apply opcache_isolation_apply web_isolation_apply fpm_per_customer_apply
 	apache_cgi_off_apply apache_nocgi_apply exim_local_delivery_off_apply sieve_lda_conf_apply light_green_theme_off_apply
-	panel_logo_csp_apply pma_accent_apply customer_fpm_unit_apply)
+	panel_logo_csp_apply pma_accent_apply customer_fpm_unit_apply suspended_user_lock_apply)
 
 upd_act_key_set() {
 	[ "$(upd_key_value "$1")" = "$2" ] && return 0
@@ -639,7 +654,7 @@ upd_condition() {
 		docker_map_drift | mysql_wildcard_grants | backup_export_adopted | web_isolation_behind | php_ini_missing)
 			"upd_cond_$t" "$@"
 			;;
-		fpm_per_customer_behind | apache_cgi_present | customer_fpm_unit_behind)
+		fpm_per_customer_behind | apache_cgi_present | customer_fpm_unit_behind | suspended_user_open)
 			"upd_cond_$t" "$@"
 			;;
 		*)
@@ -1225,6 +1240,25 @@ apache_nocgi_apply() {
 		rm -f "$t"
 		echo "Warning: apache2 did not reload, $t stays out until the next update: journalctl -u apache2" >&2
 	fi
+	return 0
+}
+
+# suspended_user_lock_apply: every suspended account and its second accounts expired, and locked unless the policy lets
+# them look, as h-suspend-user does.
+suspended_user_lock_apply() {
+	local f n user USER_DATA lock=(--lock)
+	[ "$(upd_key_value POLICY_USER_VIEW_SUSPENDED)" = 'yes' ] && lock=()
+	for f in "$CONF_DIR"/users/*/user.conf; do
+		[ -e "$f" ] || continue
+		grep -qx "SUSPENDED='yes'" "$f" || continue
+		USER_DATA=${f%/user.conf}
+		user=${USER_DATA##*/}
+		getent passwd "$user" > /dev/null || continue
+		/usr/sbin/usermod "${lock[@]}" --expiredate 1 "$user"
+		while IFS= read -r n; do
+			/usr/sbin/usermod "${lock[@]}" --expiredate 1 "$n" 2> /dev/null
+		done < <(user_second_accounts)
+	done
 	return 0
 }
 

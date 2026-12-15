@@ -58,6 +58,20 @@
 					<i class="fas fa-gear u-mr10"></i><?= tohtml(_("Basic Options")) ?>
 				</summary>
 				<div class="box-collapse-content">
+					<p class="u-mb10">
+						<?= tohtml(_("Version")) ?>:
+						<span class="optional">
+							<?= tohtml($_SESSION["VERSION"]) ?>
+						</span>
+					</p>
+					<?php if ($_SESSION["RELEASE_BRANCH"] !== "release") { ?>
+						<p class="u-mb10">
+							<?= tohtml(_("Release")) ?>:
+							<span class="optional">
+								<?= tohtml($_SESSION["RELEASE_BRANCH"]) ?>
+							</span>
+						</p>
+					<?php } ?>
 					<div class="u-mb10">
 						<label for="v_hostname" class="form-label">
 							<?= tohtml(_("Hostname")) ?>
@@ -92,7 +106,7 @@
 							<?php } ?>
 						</select>
 					</div>
-					<div class="form-check u-mb10">
+					<div class="form-check">
 						<input
 							class="form-check-input"
 							type="checkbox"
@@ -101,85 +115,6 @@
 						>
 						<label for="v_language_update">
 							<?= tohtml(_("Set as default language for all users")) ?>
-						</label>
-					</div>
-					<div class="form-check">
-						<input
-							class="form-check-input"
-							type="checkbox"
-							name="v_debug_mode"
-							id="v_debug_mode"
-							<?= tohtml($_SESSION["DEBUG_MODE"] == "true" ? "checked" : "") ?>
-						>
-						<label for="v_debug_mode">
-							<?= tohtml(_("Enable debug mode")) ?>
-						</label>
-					</div>
-				</div>
-			</details>
-
-			<!-- Updates section -->
-			<details class="box-collapse u-mb10">
-				<summary class="box-collapse-header">
-					<i class="fas fa-code-branch u-mr10"></i><?= tohtml(_("Updates")) ?>
-				</summary>
-				<div class="box-collapse-content">
-					<p class="u-mb10">
-						<?= tohtml(_("Version")) ?>:
-						<span class="optional">
-							<?= tohtml($_SESSION["VERSION"]) ?>
-						</span>
-					</p>
-					<?php if ($_SESSION["RELEASE_BRANCH"] !== "release") { ?>
-						<p class="u-mb10">
-							<?= tohtml(_("Release")) ?>:
-							<span class="optional">
-								<?= tohtml($_SESSION["RELEASE_BRANCH"]) ?>
-							</span>
-						</p>
-					<?php } ?>
-					<p class="u-mb5">
-						<?= tohtml(_("Options")) ?>
-					</p>
-					<div class="form-check">
-						<input
-							class="form-check-input"
-							type="checkbox"
-							name="v_experimental_features"
-							id="v_experimental_features"
-							<?= tohtml($_SESSION["POLICY_SYSTEM_ENABLE_BACON"] == "true" ? "checked" : "") ?>
-						>
-						<label for="v_experimental_features">
-							<?= tohtml(_("Enable preview features")) ?>
-						</label>
-						<span class="hint">
-							<a href="/list/server/preview/">
-								(<?= tohtml(_("View")) ?>)
-							</a>
-						</span>
-					</div>
-					<div class="form-check">
-						<input
-							class="form-check-input"
-							type="checkbox"
-							name="v_upgrade_send_notification_email"
-							id="v_upgrade_send_notification_email"
-							<?= tohtml($_SESSION["UPGRADE_SEND_EMAIL"] == "true" ? "checked" : "") ?>
-						>
-						<label for="v_upgrade_send_notification_email">
-							<?= tohtml(_("Send email notification when an update has been installed")) ?>
-						</label>
-					</div>
-					<div class="form-check">
-						<input
-							class="form-check-input"
-							type="checkbox"
-							name="v_upgrade_send_email_log"
-							id="v_upgrade_send_email_log"
-							<?= tohtml($_SESSION["UPGRADE_SEND_EMAIL_LOG"] == "true" ? "checked" : "") ?>
-						>
-						<label for="v_upgrade_send_email_log">
-							<?= tohtml(_("Send update installation log by email")) ?>
 						</label>
 					</div>
 				</div>
@@ -898,100 +833,101 @@
 							</p>
 						</div>
 					</div>
-				</div>
-			</details>
-			<details class="box-collapse u-mb10">
-				<summary class="box-collapse-header">
-					<i class="fas fa-arrows-rotate u-mr10"></i><?= tohtml(_("Incremental Backups")) ?>
-				</summary>
-				<div class="box-collapse-content">
-					<div class="u-mb10">
-						<label for="v_backup_incremental" class="form-label">
-							<?= tohtml(_("Enable incremental backup")) ?>
-						</label>
-						<select class="form-select" name="v_backup_incremental" id="v_backup_incremental" x-model="incrementalBackups">
-							<option value="no">
-								<?= tohtml(_("No")) ?>
-							</option>
-							<option value="yes" <?= tohtml($v_backup_incremental == "yes" ? "selected" : "") ?>>
-								<?= tohtml(_("Yes")) ?>
-							</option>
-						</select>
-					</div>
-						<div x-cloak x-show="incrementalBackups == 'yes'">
-						<div class="u-mb10">
-							<label for="v_repo" class="form-label">
-								<?= tohtml(_("Repository")) ?>
-							</label>
-							<input
-								type="text"
-								class="form-control"
-								name="v_repo"
-								id="v_repo"
-								value="<?= tohtml(trim($v_repo, "'")) ?>"
-							>
+
+					<details class="collapse">
+						<summary class="collapse-header">
+							<?= tohtml(_("Incremental Backups")) ?>
+						</summary>
+						<div class="collapse-content">
+							<div class="u-mb10">
+								<label for="v_backup_incremental" class="form-label">
+									<?= tohtml(_("Enable incremental backup")) ?>
+								</label>
+								<select class="form-select" name="v_backup_incremental" id="v_backup_incremental" x-model="incrementalBackups">
+									<option value="no">
+										<?= tohtml(_("No")) ?>
+									</option>
+									<option value="yes" <?= tohtml($v_backup_incremental == "yes" ? "selected" : "") ?>>
+										<?= tohtml(_("Yes")) ?>
+									</option>
+								</select>
+							</div>
+								<div x-cloak x-show="incrementalBackups == 'yes'">
+								<div class="u-mb10">
+									<label for="v_repo" class="form-label">
+										<?= tohtml(_("Repository")) ?>
+									</label>
+									<input
+										type="text"
+										class="form-control"
+										name="v_repo"
+										id="v_repo"
+										value="<?= tohtml(trim($v_repo, "'")) ?>"
+									>
+								</div>
+								<div class="u-mb10">
+									<label for="v_repo" class="form-label">
+										<?= tohtml(_("Snapshots")) ?>
+									</label>
+									<input
+										type="text"
+										class="form-control"
+										name="v_snapshots"
+										id="v_snapshots"
+										value="<?= tohtml(trim($v_snapshots, "'")) ?>"
+									>
+								</div>
+								<div class="u-mb10">
+									<label for="v_repo" class="form-label">
+										<?= tohtml(_("Keep last daily backups")) ?>
+									</label>
+									<input
+										type="text"
+										class="form-control"
+										name="v_keep_daily"
+										id="v_keep_daily"
+										value="<?= tohtml(trim($v_keep_daily, "'")) ?>"
+									>
+								</div>
+								<div class="u-mb10">
+									<label for="v_repo" class="form-label">
+										<?= tohtml(_("Keep last weekly backups")) ?>
+									</label>
+									<input
+										type="text"
+										class="form-control"
+										name="v_keep_weekly"
+										id="v_keep_weekly"
+										value="<?= tohtml(trim($v_keep_weekly, "'")) ?>"
+									>
+								</div>
+								<div class="u-mb10">
+									<label for="v_repo" class="form-label">
+										<?= tohtml(_("Keep last monthly backups")) ?>
+									</label>
+									<input
+										type="text"
+										class="form-control"
+										name="v_keep_monthly"
+										id="v_keep_monthly"
+										value="<?= tohtml(trim($v_keep_monthly, "'")) ?>"
+									>
+								</div>
+								<div class="u-mb10">
+									<label for="v_repo" class="form-label">
+										<?= tohtml(_("Keep last yearly backups")) ?>
+									</label>
+									<input
+										type="text"
+										class="form-control"
+										name="v_keep_yearly"
+										id="v_keep_yearly"
+										value="<?= tohtml(trim($v_keep_yearly, "'")) ?>"
+									>
+								</div>
+							</div>
 						</div>
-						<div class="u-mb10">
-							<label for="v_repo" class="form-label">
-								<?= tohtml(_("Snapshots")) ?>
-							</label>
-							<input
-								type="text"
-								class="form-control"
-								name="v_snapshots"
-								id="v_snapshots"
-								value="<?= tohtml(trim($v_snapshots, "'")) ?>"
-							>
-						</div>
-						<div class="u-mb10">
-							<label for="v_repo" class="form-label">
-								<?= tohtml(_("Keep last daily backups")) ?>
-							</label>
-							<input
-								type="text"
-								class="form-control"
-								name="v_keep_daily"
-								id="v_keep_daily"
-								value="<?= tohtml(trim($v_keep_daily, "'")) ?>"
-							>
-						</div>
-						<div class="u-mb10">
-							<label for="v_repo" class="form-label">
-								<?= tohtml(_("Keep last weekly backups")) ?>
-							</label>
-							<input
-								type="text"
-								class="form-control"
-								name="v_keep_weekly"
-								id="v_keep_weekly"
-								value="<?= tohtml(trim($v_keep_weekly, "'")) ?>"
-							>
-						</div>
-						<div class="u-mb10">
-							<label for="v_repo" class="form-label">
-								<?= tohtml(_("Keep last monthly backups")) ?>
-							</label>
-							<input
-								type="text"
-								class="form-control"
-								name="v_keep_monthly"
-								id="v_keep_monthly"
-								value="<?= tohtml(trim($v_keep_monthly, "'")) ?>"
-							>
-						</div>
-						<div class="u-mb10">
-							<label for="v_repo" class="form-label">
-								<?= tohtml(_("Keep last yearly backups")) ?>
-							</label>
-							<input
-								type="text"
-								class="form-control"
-								name="v_keep_yearly"
-								id="v_keep_yearly"
-								value="<?= tohtml(trim($v_keep_yearly, "'")) ?>"
-							>
-						</div>
-					</div>
+					</details>
 				</div>
 			</details>
 
@@ -1146,6 +1082,21 @@
 									</option>
 								</select>
 							</div>
+							<h3 class="u-mt20 u-mb10">
+								<?= tohtml(_("Debug")) ?>
+							</h3>
+							<div class="form-check u-mb10">
+								<input
+									class="form-check-input"
+									type="checkbox"
+									name="v_debug_mode"
+									id="v_debug_mode"
+									<?= tohtml($_SESSION["DEBUG_MODE"] == "true" ? "checked" : "") ?>
+								>
+								<label for="v_debug_mode">
+									<?= tohtml(_("Enable debug mode")) ?>
+								</label>
+							</div>
 						</div>
 					</details>
 
@@ -1286,26 +1237,23 @@
 									</option>
 								</select>
 							</div>
-							<?php if ($offer_preview_policies) { ?>
-								<div class="u-mb10">
-									<label for="v_policy_user_view_suspended" class="form-label">
-										<?= tohtml(_("Allow suspended users to log in with read-only access")) ?>
-										<span class="hint">(<?= tohtml(_("Preview")) ?>)</span>
-									</label>
-									<select
-										class="form-select"
-										name="v_policy_user_view_suspended"
-										id="v_policy_user_view_suspended"
-									>
-										<option value="yes" <?= tohtml($_SESSION["POLICY_USER_VIEW_SUSPENDED"] == "yes" ? "selected" : "") ?>>
-											<?= tohtml(_("Yes")) ?>
-										</option>
-										<option value="no" <?= tohtml($_SESSION["POLICY_USER_VIEW_SUSPENDED"] != "yes" ? "selected" : "") ?>>
-											<?= tohtml(_("No")) ?>
-										</option>
-									</select>
-								</div>
-							<?php } ?>
+							<div class="u-mb10">
+								<label for="v_policy_user_view_suspended" class="form-label">
+									<?= tohtml(_("Allow suspended users to log in with read-only access")) ?>
+								</label>
+								<select
+									class="form-select"
+									name="v_policy_user_view_suspended"
+									id="v_policy_user_view_suspended"
+								>
+									<option value="yes" <?= tohtml($_SESSION["POLICY_USER_VIEW_SUSPENDED"] == "yes" ? "selected" : "") ?>>
+										<?= tohtml(_("Yes")) ?>
+									</option>
+									<option value="no" <?= tohtml($_SESSION["POLICY_USER_VIEW_SUSPENDED"] != "yes" ? "selected" : "") ?>>
+										<?= tohtml(_("No")) ?>
+									</option>
+								</select>
+							</div>
 							<div class="u-mb10">
 								<label for="v_policy_backup_suspended_users" class="form-label">
 									<?= tohtml(_("Allow suspended users to create new backups")) ?>
@@ -1360,46 +1308,44 @@
 						</div>
 					</details>
 
-				</div>
-			</details>
-
-			<!-- Plugins section -->
-			<details class="box-collapse u-mb10">
-				<summary class="box-collapse-header">
-					<i class="fas fa-puzzle-piece u-mr10"></i><?= tohtml(_("Plugins")) ?>
-				</summary>
-				<div class="box-collapse-content">
-					<div class="u-mb10">
-						<label for="v_firewall" class="form-label">
-							<?= tohtml(_("Firewall")) ?>
-						</label>
-						<select class="form-select" name="v_firewall" id="v_firewall">
-							<option value="no">
-								<?= tohtml(_("No")) ?>
-							</option>
-							<option value="yes" <?= tohtml($_SESSION["FIREWALL_SYSTEM"] == "nftables" ? "selected" : "") ?>>
-								<?= tohtml(_("Yes")) ?>
-							</option>
-						</select>
-					</div>
-					<div class="u-mb10">
-						<label for="v_fail2ban" class="form-label">
-							<?= tohtml(_("Brute-force protection (Fail2Ban)")) ?>
-						</label>
-						<select class="form-select" name="v_fail2ban" id="v_fail2ban">
-							<option value="no">
-								<?= tohtml(_("No")) ?>
-							</option>
-							<option value="yes" <?= tohtml($_SESSION["FIREWALL_EXTENSION"] == "fail2ban" ? "selected" : "") ?>>
-								<?= tohtml(_("Yes")) ?>
-							</option>
-						</select>
-						<?php if (!empty($_SESSION["MAIL_SYSTEM"])) { ?>
-							<span class="hint">
-								<?= tohtml(_("Mail is installed: without Fail2Ban, mail brute force goes undetected (CrowdSec does not cover mail).")) ?>
-							</span>
-						<?php } ?>
-					</div>
+					<details class="collapse">
+						<summary class="collapse-header">
+							<?= tohtml(_("Plugins")) ?>
+						</summary>
+						<div class="collapse-content">
+							<div class="u-mb10">
+								<label for="v_firewall" class="form-label">
+									<?= tohtml(_("Firewall")) ?>
+								</label>
+								<select class="form-select" name="v_firewall" id="v_firewall">
+									<option value="no">
+										<?= tohtml(_("No")) ?>
+									</option>
+									<option value="yes" <?= tohtml($_SESSION["FIREWALL_SYSTEM"] == "nftables" ? "selected" : "") ?>>
+										<?= tohtml(_("Yes")) ?>
+									</option>
+								</select>
+							</div>
+							<div class="u-mb10">
+								<label for="v_fail2ban" class="form-label">
+									<?= tohtml(_("Brute-force protection (Fail2Ban)")) ?>
+								</label>
+								<select class="form-select" name="v_fail2ban" id="v_fail2ban">
+									<option value="no">
+										<?= tohtml(_("No")) ?>
+									</option>
+									<option value="yes" <?= tohtml($_SESSION["FIREWALL_EXTENSION"] == "fail2ban" ? "selected" : "") ?>>
+										<?= tohtml(_("Yes")) ?>
+									</option>
+								</select>
+								<?php if (!empty($_SESSION["MAIL_SYSTEM"])) { ?>
+									<span class="hint">
+										<?= tohtml(_("Mail is installed: without Fail2Ban, mail brute force goes undetected (CrowdSec does not cover mail).")) ?>
+									</span>
+								<?php } ?>
+							</div>
+						</div>
+					</details>
 				</div>
 			</details>
 		</div>

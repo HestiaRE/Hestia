@@ -247,7 +247,6 @@ $v_ssl_issuer = $ssl_str["HESTIA"]["ISSUER"];
 $offer_backend = !empty($_SESSION["WEB_BACKEND"]);
 $offer_mail = !empty($_SESSION["MAIL_SYSTEM"]);
 $offer_webmail = $offer_mail && $_SESSION["WEBMAIL_SYSTEM"] != "";
-$offer_preview_policies = ($_SESSION["POLICY_SYSTEM_ENABLE_BACON"] ?? "") === "true";
 $offer_mysql = !empty($_SESSION["DB_SYSTEM"]) && $v_mysql == "yes";
 // The three system policies below are the real root user's alone, on both paths
 $offer_root_policies = $_SESSION["userContext"] === "admin" && $is_real_root_user;
@@ -256,12 +255,11 @@ $offer_pgsql = !empty($_SESSION["DB_SYSTEM"]) && $v_pgsql == "yes";
 // Check POST request
 if (!empty($_POST["save"])) {
 	$require_refresh = false;
-	$post_experimental = post_checkbox("v_experimental_features", true, "false", "true", "false");
 	// post_or_keep, not post_checkbox: the control is a select, and post_checkbox reads any non-empty
 	// POST value as "on" (#1057).
 	$post_view_suspended = post_or_keep(
 		"v_policy_user_view_suspended",
-		$offer_preview_policies,
+		true,
 		$_SESSION["POLICY_USER_VIEW_SUSPENDED"] ?? "no",
 	);
 	// Check token
@@ -424,32 +422,6 @@ if (!empty($_POST["save"])) {
 			check_return_code($return_var, $output);
 			unset($output);
 			$v_debug_mode_adv = "yes";
-		}
-	}
-
-	// Update experimental features status. The checkbox arrives as the value it is compared against.
-	if (empty($_SESSION["error_msg"]) && $post_experimental != $_SESSION["POLICY_SYSTEM_ENABLE_BACON"]) {
-		exec(
-			HESTIA_CMD .
-				"h-change-sys-config-value POLICY_SYSTEM_ENABLE_BACON " .
-				quoteshellarg($post_experimental),
-			$output,
-			$return_var,
-		);
-		check_return_code($return_var, $output);
-		unset($output);
-		$v_debug_mode_adv = "yes";
-		// Leaving preview mode closes the preview policy with it, in the record's own vocabulary.
-		if ($post_experimental == "false" && ($_SESSION["POLICY_USER_VIEW_SUSPENDED"] ?? "no") != "no") {
-			exec(
-				HESTIA_CMD .
-					"h-change-sys-config-value POLICY_USER_VIEW_SUSPENDED " .
-					quoteshellarg("no"),
-				$output,
-				$return_var,
-			);
-			check_return_code($return_var, $output);
-			unset($output);
 		}
 	}
 
@@ -627,65 +599,6 @@ if (!empty($_POST["save"])) {
 	}
 
 	// (PostgreSQL uses Adminer on a fixed /adminer/ route - no configurable alias.)
-
-	// Update send notification setting
-	if (empty($_SESSION["error_msg"])) {
-		if ($_SESSION["UPGRADE_SEND_EMAIL"] == "true") {
-			$ugrade_send_mail = "on";
-		} else {
-			$ugrade_send_mail = "";
-		}
-		if (empty($_POST["v_upgrade_send_notification_email"])) {
-			$_POST["v_upgrade_send_notification_email"] = "";
-		}
-
-		if ($_POST["v_upgrade_send_notification_email"] != $ugrade_send_mail) {
-			if ($_POST["v_upgrade_send_notification_email"] == "on") {
-				$_POST["v_upgrade_send_notification_email"] = "true";
-			} else {
-				$_POST["v_upgrade_send_notification_email"] = "false";
-			}
-			exec(
-				HESTIA_CMD .
-					"h-change-sys-config-value UPGRADE_SEND_EMAIL " .
-					quoteshellarg($_POST["v_upgrade_send_notification_email"]),
-				$output,
-				$return_var,
-			);
-			check_return_code($return_var, $output);
-			unset($output);
-			$v_upgrade_notification_adv = "yes";
-		}
-	}
-
-	// Update send log by email setting
-	if (empty($_SESSION["error_msg"])) {
-		if ($_SESSION["UPGRADE_SEND_EMAIL_LOG"] == "true") {
-			$send_email_log = "on";
-		} else {
-			$send_email_log = "";
-		}
-		if (empty($_POST["v_upgrade_send_email_log"])) {
-			$_POST["v_upgrade_send_email_log"] = "";
-		}
-		if ($_POST["v_upgrade_send_email_log"] != $send_email_log) {
-			if ($_POST["v_upgrade_send_email_log"] == "on") {
-				$_POST["v_upgrade_send_email_log"] = "true";
-			} else {
-				$_POST["v_upgrade_send_email_log"] = "false";
-			}
-			exec(
-				HESTIA_CMD .
-					"h-change-sys-config-value UPGRADE_SEND_EMAIL_LOG " .
-					quoteshellarg($_POST["v_upgrade_send_email_log"]),
-				$output,
-				$return_var,
-			);
-			check_return_code($return_var, $output);
-			unset($output);
-			$v_upgrade_send_log_adv = "yes";
-		}
-	}
 
 	// Disable local backup
 	if (empty($_SESSION["error_msg"])) {
@@ -1263,21 +1176,19 @@ if (!empty($_POST["save"])) {
 
 	// Change POLICY_USER_VIEW_SUSPENDED
 	if (empty($_SESSION["error_msg"])) {
-		if ($offer_preview_policies) {
-			if (
-				$post_view_suspended != $_SESSION["POLICY_USER_VIEW_SUSPENDED"] &&
-				!empty($_SESSION["POLICY_USER_VIEW_SUSPENDED"])
-			) {
-				exec(
-					HESTIA_CMD .
-						"h-change-sys-config-value POLICY_USER_VIEW_SUSPENDED " .
-						quoteshellarg($post_view_suspended),
-					$output,
-					$return_var,
-				);
-				check_return_code($return_var, $output);
-				unset($output);
-			}
+		if (
+			$post_view_suspended != $_SESSION["POLICY_USER_VIEW_SUSPENDED"] &&
+			!empty($_SESSION["POLICY_USER_VIEW_SUSPENDED"])
+		) {
+			exec(
+				HESTIA_CMD .
+					"h-change-sys-config-value POLICY_USER_VIEW_SUSPENDED " .
+					quoteshellarg($post_view_suspended),
+				$output,
+				$return_var,
+			);
+			check_return_code($return_var, $output);
+			unset($output);
 		}
 	}
 

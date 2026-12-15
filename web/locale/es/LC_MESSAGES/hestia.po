@@ -308,7 +308,6 @@ msgstr "La lista IP se ha creado correctamente."
 #: web/templates/pages/list_files_incremental.php
 #: web/templates/pages/list_mail.php web/templates/pages/list_mail_acc.php
 #: web/templates/pages/list_packages.php web/templates/pages/list_search.php
-#: web/templates/pages/list_server_preview.php
 #: web/templates/pages/list_user.php web/templates/pages/list_web.php
 msgid "Name"
 msgstr "Nombre"
@@ -917,6 +916,10 @@ msgid "%d of %d failed: %s"
 msgstr "%d de %d fallaron: %s"
 
 #: web/inc/main.php
+msgid "The account is suspended: it can be viewed, not changed."
+msgstr ""
+
+#: web/inc/main.php
 msgid "You are logged out, please log in again."
 msgstr "Usted ha cerrado su sesión, por favor ingrese nuevamente."
 
@@ -1505,7 +1508,6 @@ msgstr "Ago"
 #: web/templates/pages/list_mail_dns.php web/templates/pages/list_packages.php
 #: web/templates/pages/list_rrd.php web/templates/pages/list_rspamd.php
 #: web/templates/pages/list_search.php web/templates/pages/list_server_info.php
-#: web/templates/pages/list_server_preview.php
 #: web/templates/pages/list_weblog.php web/templates/pages/login/login_1.php
 #: web/templates/pages/login/login_2.php web/templates/pages/login/reset2fa.php
 #: web/templates/pages/login/reset_1.php web/templates/pages/login/reset_2.php
@@ -2132,7 +2134,6 @@ msgstr "Acceso SSH"
 
 #: web/templates/pages/add_package.php web/templates/pages/edit_package.php
 #: web/templates/pages/edit_server.php
-#: web/templates/pages/list_server_preview.php
 msgid "System"
 msgstr "Sistema"
 
@@ -2577,7 +2578,6 @@ msgid "Allow suspended users to create new backups"
 msgstr "Permitir a usuarios suspendidos crear nuevas copias de seguridad"
 
 #: web/templates/pages/edit_server.php
-#: web/templates/pages/list_server_preview.php
 msgid "Allow suspended users to log in with read-only access"
 msgstr "Permitir a los usuarios suspendidos acceder en modo sólo lectura"
 
@@ -2649,6 +2649,10 @@ msgid "Current Number of Databases"
 msgstr "Número actual de bases de datos"
 
 #: web/templates/pages/edit_server.php
+msgid "Debug"
+msgstr ""
+
+#: web/templates/pages/edit_server.php
 msgid "Default Language"
 msgstr "Idioma Predeterminado"
 
@@ -2667,10 +2671,6 @@ msgstr "Activar el modo de depuración"
 #: web/templates/pages/edit_server.php
 msgid "Enable incremental backup"
 msgstr "Habilitar respaldo incremental"
-
-#: web/templates/pages/edit_server.php
-msgid "Enable preview features"
-msgstr "Activar las funciones de vista previa"
 
 #: web/templates/pages/edit_server.php
 #: web/templates/pages/list_firewall_ipset.php
@@ -2773,10 +2773,6 @@ msgid "Old Style"
 msgstr "Estilo antiguo"
 
 #: web/templates/pages/edit_server.php
-msgid "Options"
-msgstr "Opciones"
-
-#: web/templates/pages/edit_server.php
 msgid "PHP Interpreter"
 msgstr "Intérprete PHP"
 
@@ -2795,10 +2791,6 @@ msgstr "Soporte PostgreSQL"
 #: web/templates/pages/edit_server.php
 msgid "Prevent CSRF"
 msgstr "Prevenir CSRF"
-
-#: web/templates/pages/edit_server.php
-msgid "Preview"
-msgstr "Vista previa"
 
 #: web/templates/pages/edit_server.php
 msgid "Proxy Server"
@@ -2834,14 +2826,6 @@ msgid "Security"
 msgstr "Seguridad"
 
 #: web/templates/pages/edit_server.php
-msgid "Send email notification when an update has been installed"
-msgstr "Enviar un correo de notificación cuando una actualización se ha instalado"
-
-#: web/templates/pages/edit_server.php
-msgid "Send update installation log by email"
-msgstr "Enviar historial de actualización por correo"
-
-#: web/templates/pages/edit_server.php
 msgid "Set as default language for all users"
 msgstr "Establecer como lenguaje por defecto para todos los usuarios"
 
@@ -2875,20 +2859,12 @@ msgid "Time Zone"
 msgstr "Zona Horaria"
 
 #: web/templates/pages/edit_server.php
-msgid "Updates"
-msgstr "Actualizaciones"
-
-#: web/templates/pages/edit_server.php
 msgid "User-Agent Match"
 msgstr "Patrón de User-Agent"
 
 #: web/templates/pages/edit_server.php
 msgid "Version"
 msgstr "Versión"
-
-#: web/templates/pages/edit_server.php
-msgid "View"
-msgstr "Ver"
 
 #: web/templates/pages/edit_server.php
 msgid "Web Server"
@@ -3928,7 +3904,6 @@ msgstr ""
 #: web/templates/pages/list_firewall_crowdsec.php
 #: web/templates/pages/list_firewall_jail.php web/templates/pages/list_ip.php
 #: web/templates/pages/list_log_auth.php web/templates/pages/list_search.php
-#: web/templates/pages/list_server_preview.php
 msgid "Status"
 msgstr "Estado"
 
@@ -4711,7 +4686,7 @@ msgstr[1] "%d registros históricos"
 msgid "Are you sure you want to delete the logs?"
 msgstr "¿Estás seguro de borrar los historiales?"
 
-#: web/templates/pages/list_log.php web/templates/pages/list_server_preview.php
+#: web/templates/pages/list_log.php
 msgid "Category"
 msgstr "Categoría"
 
@@ -4909,18 +4884,6 @@ msgstr "CPU"
 #: web/templates/pages/list_server_info.php
 msgid "RAM"
 msgstr "RAM"
-
-#: web/templates/pages/list_server_preview.php
-msgid "Partially implemented"
-msgstr "Parcialmente implementado"
-
-#: web/templates/pages/list_server_preview.php
-msgid "Policy"
-msgstr "Política"
-
-#: web/templates/pages/list_server_preview.php
-msgid "Preview Features"
-msgstr "Previsualizar características"
 
 #: web/templates/pages/list_services.php
 #, php-format

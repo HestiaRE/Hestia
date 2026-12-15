@@ -308,7 +308,6 @@ msgstr "IP-listen er blevet oprettet."
 #: web/templates/pages/list_files_incremental.php
 #: web/templates/pages/list_mail.php web/templates/pages/list_mail_acc.php
 #: web/templates/pages/list_packages.php web/templates/pages/list_search.php
-#: web/templates/pages/list_server_preview.php
 #: web/templates/pages/list_user.php web/templates/pages/list_web.php
 msgid "Name"
 msgstr "Navn"
@@ -917,6 +916,10 @@ msgid "%d of %d failed: %s"
 msgstr "%d af %d mislykkedes: %s"
 
 #: web/inc/main.php
+msgid "The account is suspended: it can be viewed, not changed."
+msgstr ""
+
+#: web/inc/main.php
 msgid "You are logged out, please log in again."
 msgstr "Du er logget ud, log ind igen."
 
@@ -1505,7 +1508,6 @@ msgstr "Aug"
 #: web/templates/pages/list_mail_dns.php web/templates/pages/list_packages.php
 #: web/templates/pages/list_rrd.php web/templates/pages/list_rspamd.php
 #: web/templates/pages/list_search.php web/templates/pages/list_server_info.php
-#: web/templates/pages/list_server_preview.php
 #: web/templates/pages/list_weblog.php web/templates/pages/login/login_1.php
 #: web/templates/pages/login/login_2.php web/templates/pages/login/reset2fa.php
 #: web/templates/pages/login/reset_1.php web/templates/pages/login/reset_2.php
@@ -2132,7 +2134,6 @@ msgstr "SSH-adgang"
 
 #: web/templates/pages/add_package.php web/templates/pages/edit_package.php
 #: web/templates/pages/edit_server.php
-#: web/templates/pages/list_server_preview.php
 msgid "System"
 msgstr "System"
 
@@ -2577,7 +2578,6 @@ msgid "Allow suspended users to create new backups"
 msgstr "Tillad suspenderede brugere at oprette nye sikkerhedskopier"
 
 #: web/templates/pages/edit_server.php
-#: web/templates/pages/list_server_preview.php
 msgid "Allow suspended users to log in with read-only access"
 msgstr "Tillad suspenderede brugere at logge på med skrivebeskyttet adgang"
 
@@ -2649,6 +2649,10 @@ msgid "Current Number of Databases"
 msgstr "Aktuelt antal databaser"
 
 #: web/templates/pages/edit_server.php
+msgid "Debug"
+msgstr ""
+
+#: web/templates/pages/edit_server.php
 msgid "Default Language"
 msgstr "Standardsprog"
 
@@ -2667,10 +2671,6 @@ msgstr "Aktiver fejlfindingstilstand"
 #: web/templates/pages/edit_server.php
 msgid "Enable incremental backup"
 msgstr "Aktivér trinvis sikkerhedskopiering"
-
-#: web/templates/pages/edit_server.php
-msgid "Enable preview features"
-msgstr "Aktivere forhåndsvisningsfunktioner"
 
 #: web/templates/pages/edit_server.php
 #: web/templates/pages/list_firewall_ipset.php
@@ -2773,10 +2773,6 @@ msgid "Old Style"
 msgstr "Gammel stilart"
 
 #: web/templates/pages/edit_server.php
-msgid "Options"
-msgstr "Indstillinger"
-
-#: web/templates/pages/edit_server.php
 msgid "PHP Interpreter"
 msgstr "PHP-fortolker"
 
@@ -2795,10 +2791,6 @@ msgstr "Understøttelse af PostgreSQL"
 #: web/templates/pages/edit_server.php
 msgid "Prevent CSRF"
 msgstr "Forebyg CSRF"
-
-#: web/templates/pages/edit_server.php
-msgid "Preview"
-msgstr "Forhåndsvisning"
 
 #: web/templates/pages/edit_server.php
 msgid "Proxy Server"
@@ -2834,14 +2826,6 @@ msgid "Security"
 msgstr "Sikkerhed"
 
 #: web/templates/pages/edit_server.php
-msgid "Send email notification when an update has been installed"
-msgstr "Send en e-mail, når en opdatering er installeret"
-
-#: web/templates/pages/edit_server.php
-msgid "Send update installation log by email"
-msgstr "Send installationslog for opdatering via e-mail"
-
-#: web/templates/pages/edit_server.php
 msgid "Set as default language for all users"
 msgstr "Indstil som standardsprog for alle brugere"
 
@@ -2875,20 +2859,12 @@ msgid "Time Zone"
 msgstr "Tidszone"
 
 #: web/templates/pages/edit_server.php
-msgid "Updates"
-msgstr "Opdateringer"
-
-#: web/templates/pages/edit_server.php
 msgid "User-Agent Match"
 msgstr "User-Agent-mønster"
 
 #: web/templates/pages/edit_server.php
 msgid "Version"
 msgstr "Version"
-
-#: web/templates/pages/edit_server.php
-msgid "View"
-msgstr "Vis"
 
 #: web/templates/pages/edit_server.php
 msgid "Web Server"
@@ -3928,7 +3904,6 @@ msgstr ""
 #: web/templates/pages/list_firewall_crowdsec.php
 #: web/templates/pages/list_firewall_jail.php web/templates/pages/list_ip.php
 #: web/templates/pages/list_log_auth.php web/templates/pages/list_search.php
-#: web/templates/pages/list_server_preview.php
 msgid "Status"
 msgstr "Status"
 
@@ -4711,7 +4686,7 @@ msgstr[1] "%d logposter"
 msgid "Are you sure you want to delete the logs?"
 msgstr "Er du sikker på, at du vil slette logfilerne?"
 
-#: web/templates/pages/list_log.php web/templates/pages/list_server_preview.php
+#: web/templates/pages/list_log.php
 msgid "Category"
 msgstr "Kategori"
 
@@ -4909,18 +4884,6 @@ msgstr "CPU"
 #: web/templates/pages/list_server_info.php
 msgid "RAM"
 msgstr "RAM"
-
-#: web/templates/pages/list_server_preview.php
-msgid "Partially implemented"
-msgstr "Delvist gennemført"
-
-#: web/templates/pages/list_server_preview.php
-msgid "Policy"
-msgstr "Betingelser"
-
-#: web/templates/pages/list_server_preview.php
-msgid "Preview Features"
-msgstr "Forhåndsvis-funktioner"
 
 #: web/templates/pages/list_services.php
 #, php-format

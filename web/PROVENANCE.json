@@ -2891,22 +2891,6 @@
       "note": ""
     },
     {
-      "path": "list/server/preview/index.php",
-      "source_type": "derived",
-      "upstream_path": "web/list/server/preview/index.php",
-      "upstream_ref": "b78dc4b7d",
-      "last_reconciled": "2026-11-06",
-      "divergence": {
-        "upstream_lines": 11,
-        "our_lines": 12,
-        "added": 1,
-        "removed": 0,
-        "pct": 4,
-        "measured_at": "2026-11-06"
-      },
-      "note": ""
-    },
-    {
       "path": "list/stats/index.php",
       "source_type": "derived",
       "upstream_path": "web/list/stats/index.php",
@@ -4757,22 +4741,6 @@
         "added": 38,
         "removed": 31,
         "pct": 27,
-        "measured_at": "2026-11-06"
-      },
-      "note": ""
-    },
-    {
-      "path": "templates/pages/list_server_preview.php",
-      "source_type": "derived",
-      "upstream_path": "web/templates/pages/list_server_preview.php",
-      "upstream_ref": "b78dc4b7d",
-      "last_reconciled": "2026-11-06",
-      "divergence": {
-        "upstream_lines": 44,
-        "our_lines": 44,
-        "added": 11,
-        "removed": 11,
-        "pct": 25,
         "measured_at": "2026-11-06"
       },
       "note": ""

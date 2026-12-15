@@ -25,20 +25,24 @@ if [ "$user" = "$ROOT_USER" ]; then
 	exit
 fi
 
-# Only the permissive literal keeps the account open; anything else locks it.
-if [ -z "$POLICY_USER_VIEW_SUSPENDED" ] || [ "$POLICY_USER_VIEW_SUSPENDED" != 'yes' ]; then
-	# The lock stops passwords only; the expiry is what sshd and PAM refuse a key login on.
-	/usr/sbin/usermod --lock --expiredate 1 "$user"
+# The expiry is what sshd, SFTP and PAM refuse every login on, whatever the policy. The lock stops passwords, the
+# panel's among them, so it stays off where the policy lets the customer look.
+lock=(--lock)
+[ "$POLICY_USER_VIEW_SUSPENDED" = 'yes' ] && lock=()
+/usr/sbin/usermod "${lock[@]}" --expiredate 1 "$user"
 
-	while IFS= read -r ftp; do
-		/usr/sbin/usermod --lock --expiredate 1 "$ftp" 2> /dev/null
-	done < <(user_second_accounts)
+while IFS= read -r ftp; do
+	/usr/sbin/usermod "${lock[@]}" --expiredate 1 "$ftp" 2> /dev/null
+done < <(user_second_accounts)
 
-	# The file manager runs as the customer in an FPM pool and ignores the lock, so its listener goes too.
-	# FILE_MANAGER stays 'yes' for the unsuspend, and the same policy gate keeps it open like SFTP.
-	if [ -n "$FILE_MANAGER_PORT" ] && grep -q "^FILE_MANAGER='yes'" "$CONF_DIR/users/$user/user.conf" 2> /dev/null; then
-		$BIN/h-delete-user-filemanager "$user" no keep > /dev/null 2>&1 || true
-	fi
+# The file manager runs as the customer in an FPM pool and ignores the lock. Without the policy its listener goes
+# (FILE_MANAGER stays 'yes' for the unsuspend); with it, the listener is rebuilt read-only once the record says so.
+fm_on=''
+if [ -n "$FILE_MANAGER_PORT" ] && grep -q "^FILE_MANAGER='yes'" "$CONF_DIR/users/$user/user.conf" 2> /dev/null; then
+	fm_on=yes
+fi
+if [ -n "$fm_on" ] && [ "$POLICY_USER_VIEW_SUSPENDED" != 'yes' ]; then
+	$BIN/h-delete-user-filemanager "$user" no keep > /dev/null 2>&1 || true
 fi
 
 # Containers are a service like the vhosts, so they stop whatever the policy; linger off keeps a reboot
@@ -67,6 +71,11 @@ fi
 # Before the restarts: a failing one must not leave the objects suspended under an active record.
 update_user_value "$user" '$SUSPENDED' 'yes'
 increase_user_value "$ROOT_USER" '$SUSPENDED_USERS'
+# Fail closed: a pool that did not become read-only may still be the writable one.
+if [ -n "$fm_on" ] && [ "$POLICY_USER_VIEW_SUSPENDED" = 'yes' ] && ! $BIN/h-add-user-filemanager "$user" no > /dev/null 2>&1; then
+	$BIN/h-delete-user-filemanager "$user" no keep > /dev/null 2>&1 || true
+	echo "Warning: the read-only file manager of $user did not start, it stays off until h-add-user-filemanager $user" >&2
+fi
 $BIN/h-log-action "system" "Info" "Users" "Suspended user account (Name: $user)."
 
 $BIN/h-restart-web "$restart"

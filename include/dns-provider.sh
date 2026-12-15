@@ -52,7 +52,9 @@ dnsp_load() {
 	DNSP_PROVIDER=$(dns_kv PROVIDER "$line")
 	DNSP_KEY=$(dns_kv KEY "$line")
 	DNSP_SECRET=$(dns_kv SECRET "$line")
+	DNSP_CONSUMER=$(dns_kv CONSUMER "$line")
 	DNSP_CONTEXT=$(dns_kv CONTEXT "$line")
+	DNSP_REGION=$(dns_kv REGION "$line")
 	dnsp_driver_exists "$DNSP_PROVIDER" || return 1
 	# shellcheck source=/usr/local/hestia/include/dns-providers/autodns.sh
 	source "$DNSP_DRIVERS/$DNSP_PROVIDER.sh"

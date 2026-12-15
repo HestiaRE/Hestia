@@ -46,15 +46,25 @@ function dns_zone_line(array $r): string
 if (isset($_GET["providers"])) {
 	if (!empty($_POST["v_account"])) {
 		verify_csrf($_POST);
-		// The key file carries the key on its first line and a provider's secret, where it has one, on the second.
-		$key = str_replace(["\r", "\n"], "", (string) ($_POST["v_key"] ?? ""));
-		$secret = str_replace(["\r", "\n"], "", (string) ($_POST["v_secret"] ?? ""));
-		$key_file = secret_tmpfile($secret === "" ? $key : $key . "\n" . $secret);
+		// The key file carries the key on its first line, a provider's secret on the second and OVH's consumer key on
+		// the third, each only where the provider has it.
+		$provider = (string) ($_POST["v_provider"] ?? "");
+		$lines = [];
+		foreach (["v_key", "v_secret", "v_consumer"] as $field) {
+			$lines[] = str_replace(["\r", "\n"], "", (string) ($_POST[$field] ?? ""));
+		}
+		if ($provider !== "ovh") {
+			$lines[2] = "";
+		}
+		while (count($lines) > 1 && end($lines) === "") {
+			array_pop($lines);
+		}
+		$key_file = secret_tmpfile(implode("\n", $lines));
 		if ($key_file !== false) {
 			exec(
 				HESTIA_CMD . "h-add-dns-provider " . quoteshellarg((string) $_POST["v_account"]) . " " .
-					quoteshellarg((string) ($_POST["v_provider"] ?? "")) . " " . quoteshellarg($key_file) . " " .
-					quoteshellarg((string) ($_POST["v_context"] ?? "4")),
+					quoteshellarg($provider) . " " . quoteshellarg($key_file) . " " .
+					quoteshellarg((string) ($provider === "ovh" ? ($_POST["v_region"] ?? "eu") : ($_POST["v_context"] ?? "4"))),
 				$output,
 				$return_var,
 			);

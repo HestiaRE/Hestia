@@ -13,6 +13,11 @@ the releases of the command audit, into another.
 
 ## Unreleased
 
+### Changed
+
+- **The Bot Rate Limiting button sits on the settings page it opens** (#1575). It moved from the Server list to the
+  toolbar of Server Settings and opens its section there, Web Server included; Firewall is second on the Server list.
+
 ### Fixed
 
 - **A root shell under de_DE or en_US let umlauts through the CLI validators** (#1567). A range like `[a-z]`

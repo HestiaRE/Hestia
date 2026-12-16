@@ -14,6 +14,16 @@
 			<a href="/edit/server/hestia/" class="button button-secondary">
 				<i class="fas fa-clock icon-blue"></i><?= tohtml(_("Panel Cronjobs")) ?>
 			</a>
+			<a
+				href="#botlimit"
+				class="button button-secondary"
+				x-data
+				@click.prevent="let b = document.getElementById('botlimit');
+					for (let d = b; d; d = d.parentElement.closest('details')) d.open = true;
+					window.scrollTo({ top: b.getBoundingClientRect().top + window.scrollY - document.querySelector('.toolbar').getBoundingClientRect().bottom - 10 })"
+			>
+				<i class="fas fa-robot icon-blue"></i><?= tohtml(_("Bot Rate Limiting")) ?>
+			</a>
 		</div>
 		<div class="toolbar-buttons">
 			<button type="submit" class="button" form="main-form">

@@ -17,9 +17,17 @@ the releases of the command audit, into another.
 
 - **The Bot Rate Limiting button sits on the settings page it opens** (#1575). It moved from the Server list to the
   toolbar of Server Settings and opens its section there, Web Server included; Firewall is second on the Server list.
+- **New DNS records go out with a TTL of 900** (#1573), down from 14400 for derived records and 3600 for added ones.
+  DKIM keeps 3600, and NameSilo raises anything below 3600 to its minimum. The compare never looks at a TTL, so records
+  already at the provider, and added records already stored, keep theirs; a move is quick from the write after next.
 
 ### Fixed
 
+- **A zone in /etc/hosts or named like the box read as delegated elsewhere** (#1573). systemd-resolved 259 answers
+  such a name itself, NS with nothing, and the zone page said nobody reads the zone at the provider. The DNS compare
+  now asks resolved's uplinks directly, as the PTR check already did; the zone page shows the delegation's note.
+  So do the zone lookup, the DNS-01 wait, the Let's Encrypt "points here" check and the DKIM check: a hostname in
+  /etc/hosts with an old address made the box take its own name for one pointing elsewhere.
 - **A root shell under de_DE or en_US let umlauts through the CLI validators** (#1567). A range like `[a-z]`
   follows the collation, and there it matches `ä` in bash regexes, grep and sed: an umlaut in a bot family
   name went in, and the smoke reported an IDN mail domain as unlinked. Every h-* command now runs under `C.UTF-8`, as

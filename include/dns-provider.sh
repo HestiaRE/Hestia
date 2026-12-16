@@ -232,11 +232,11 @@ dnsp_check_zone() {
 	mapfile -t owners < <(cut -f 5 <<< "$desired" | sort -u | sed '/^$/d')
 	dns_exception_rows "$zone" "${owners[@]}" > "$tmp/kept"
 	dns_written_rows "$zone" > "$tmp/written"
-	DNSP_CHECK=$(DNSP_FEATURES=$(dnsp_features) "$HESTIA_PHP" "$HESTIA/include/dns-compare.php" "$zone" "$tmp/desired" "$tmp/actual" "$apex" \
+	DNSP_CHECK=$(DNSP_FEATURES=$(dnsp_features) DNS_PUBLIC=$(public_resolvers) "$HESTIA_PHP" "$HESTIA/include/dns-compare.php" "$zone" "$tmp/desired" "$tmp/actual" "$apex" \
 		"$tmp/kept" "$tmp/written" < /dev/null)
 	rc=$?
 	if [ "$rc" = 0 ] && [ -n "${4-}" ]; then
-		DNSP_PLAN=$(DNSP_FEATURES=$(dnsp_features) "$HESTIA_PHP" "$HESTIA/include/dns-compare.php" "$zone" "$tmp/desired" "$tmp/actual" "$apex" \
+		DNSP_PLAN=$(DNSP_FEATURES=$(dnsp_features) DNS_PUBLIC=$(public_resolvers) "$HESTIA_PHP" "$HESTIA/include/dns-compare.php" "$zone" "$tmp/desired" "$tmp/actual" "$apex" \
 			"$tmp/kept" "$tmp/written" "$2" "$3" "$4" "${5-}" ${6:+"$6"} < /dev/null)
 		rc=$?
 	fi
@@ -349,7 +349,7 @@ dnsp_acme_set() {
 dnsp_acme_wait() {
 	local zone="${DNSP_ACME_ZONE%% *}" end ns n left
 	end=$(($(date +%s) + $3))
-	ns=$(dig +short NS "$zone" 2> /dev/null | tr '[:upper:]' '[:lower:]' | sed -n 's/\.$//; /^[a-z0-9.-]*$/p')
+	ns=$(public_dig +short +time=2 +tries=1 NS "$zone" | tr '[:upper:]' '[:lower:]' | sed -n 's/\.$//; /^[a-z0-9.-]*$/p')
 	[ -n "$ns" ] || return 1
 	while :; do
 		left=0

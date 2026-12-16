@@ -2676,6 +2676,34 @@ format_domain_idn() {
 # Records are UTF-8 whatever locale the caller brings; under C idn2 cannot read them and prints nothing.
 idn2() { LC_ALL=C.UTF-8 command idn2 "$@"; }
 
+# public_resolvers: the servers to ask when the answer must be public DNS. systemd-resolved answers some names itself
+# (a name in /etc/hosts, the own hostname, an own address without a PTR), so behind its stub only its uplinks count.
+# Empty when none is known; callers then fall back to the system resolver or ask nothing.
+public_resolvers() {
+	local f=/etc/resolv.conf
+	grep -qE '^nameserver[[:space:]]+127\.0\.0\.5[34]([[:space:]]|$)' "$f" 2> /dev/null \
+		&& f=/run/systemd/resolve/resolv.conf
+	awk '$1 == "nameserver" && $2 !~ /^127\.0\.0\.5[34]$/ { print $2 }' "$f" 2> /dev/null
+}
+
+# public_dig ARGS: dig as public DNS answers, through public_resolvers in turn until one answers (rc 0, and NOERROR or
+# NXDOMAIN where the output carries a status); the system resolver when none is known. The last output either way.
+public_dig() {
+	local s out='' rc=1
+	local -a servers
+	mapfile -t servers < <(public_resolvers)
+	[ "${#servers[@]}" -gt 0 ] || servers=('')
+	for s in "${servers[@]}"; do
+		out=$(timeout 5 dig ${s:+"@$s"} "$@" 2> /dev/null)
+		rc=$?
+		[ "$rc" = 0 ] || continue
+		[[ "$out" != *"status: "* || "$out" == *"status: NOERROR"* || "$out" == *"status: NXDOMAIN"* ]] && break
+		rc=1
+	done
+	[ -z "$out" ] || printf '%s\n' "$out"
+	return "$rc"
+}
+
 # Punycode for an IDN name, an ASCII name as it is.
 name_idn() { # NAME
 	if [[ "$1" = *[![:ascii:]]* ]]; then

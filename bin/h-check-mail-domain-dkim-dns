@@ -43,7 +43,7 @@ dkim_status() {
 		return
 	fi
 	pub=$(grep -v -- '-----' "$USER_DATA/mail/$domain.pub" | tr -d '\n')
-	out=$(timeout 3 dig +time=2 +tries=1 +noall +comments +answer TXT "$record" 2> /dev/null)
+	out=$(public_dig +time=2 +tries=1 +noall +comments +answer TXT "$record")
 	rc=$?
 	# NXDOMAIN is an answer; SERVFAIL, REFUSED or no reply are not, and must not read as a missing record.
 	if [ "$rc" -ne 0 ] || ! grep -qE 'status: (NOERROR|NXDOMAIN)' <<< "$out"; then

@@ -23,15 +23,6 @@ esac
 
 HOST_RE='^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$'
 
-# systemd-resolved answers an own address without a PTR with the hostname, on both stubs, so behind it only its
-# uplinks are asked; with none known nothing is.
-ptr_resolvers() {
-	local f=/etc/resolv.conf
-	grep -qE '^nameserver[[:space:]]+127\.0\.0\.5[34]([[:space:]]|$)' "$f" 2> /dev/null \
-		&& f=/run/systemd/resolve/resolv.conf
-	awk '$1 == "nameserver" && $2 !~ /^127\.0\.0\.5[34]$/ { print $2 }' "$f" 2> /dev/null
-}
-
 # Sets ANSWER to the records of TYPE, lowercase without the final dot. SERVFAIL, REFUSED or silence are no answer and
 # must not read as a missing record: rc 2 when no resolver gave one. When none even replied, and none answers about
 # the root either, DNS is out and nothing further is asked, so a page load does not wait out the timeout per address.
@@ -129,7 +120,7 @@ declare -a IPS=() ROWS=()
 warn='' open=''
 if [ -n "$MAIL_SYSTEM" ]; then
 	RESOLVERS='' DNS_SILENT=''
-	command -v dig > /dev/null && RESOLVERS=$(ptr_resolvers)
+	command -v dig > /dev/null && RESOLVERS=$(public_resolvers)
 	HELO_DATA=$(exim -bP transport remote_smtp 2> /dev/null | sed -n 's/^ *helo_data = //p')
 	for f in "$CONF_DIR"/ips/*; do
 		[ -e "$f" ] || continue

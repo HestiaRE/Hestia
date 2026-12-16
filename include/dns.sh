@@ -177,7 +177,7 @@ dns_public_suffix() {
 dns_soa_lookup() {
 	local q="$1" out zone
 	while [[ "$q" == *.* ]]; do
-		out=$(timeout 5 dig +nosearch +time=2 +tries=1 +noall +comments +answer +authority SOA "$q" 2> /dev/null)
+		out=$(public_dig +nosearch +time=2 +tries=1 +noall +comments +answer +authority SOA "$q")
 		# rc 2: the resolver failed (SERVFAIL, timeout), which says nothing about the zone.
 		[[ "$out" == *"status: NOERROR"* || "$out" == *"status: NXDOMAIN"* ]] || return 2
 		zone=$(awk -v q="$q." '

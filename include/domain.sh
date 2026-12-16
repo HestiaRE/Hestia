@@ -438,8 +438,8 @@ le_name_here() {
 		box+="$ip $(sed -n "s/^NAT='\([^']*\)'.*/\1/p" "$f" | head -n1) "
 	done
 	mapfile -t addrs < <(
-		dig +short A "$1" 2> /dev/null
-		dig +short AAAA "$1" 2> /dev/null
+		public_dig +short +time=2 +tries=1 A "$1"
+		public_dig +short +time=2 +tries=1 AAAA "$1"
 	)
 	for a in "${addrs[@]}"; do
 		[ -n "$a" ] && [[ "$box" == *" $a "* ]] && return 0

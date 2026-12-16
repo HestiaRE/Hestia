@@ -349,7 +349,7 @@ dnsp_acme_set() {
 dnsp_acme_wait() {
 	local zone="${DNSP_ACME_ZONE%% *}" end ns n left
 	end=$(($(date +%s) + $3))
-	ns=$(dig +short NS "$zone" 2> /dev/null | tr '[:upper:]' '[:lower:]' | sed -n 's/\.$//; /^[a-z0-9.-]*$/p')
+	ns=$(public_dig +short +time=2 +tries=1 NS "$zone" | tr '[:upper:]' '[:lower:]' | sed -n 's/\.$//; /^[a-z0-9.-]*$/p')
 	[ -n "$ns" ] || return 1
 	while :; do
 		left=0

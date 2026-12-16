@@ -13,7 +13,12 @@ the releases of the command audit, into another.
 
 ## Unreleased
 
-_Nothing yet._
+### Fixed
+
+- **A root shell under de_DE or en_US let umlauts through the CLI validators** (#1567). A range like `[a-z]`
+  follows the collation, and there it matches `ä` in bash regexes, grep and sed: an umlaut in a bot family
+  name went in, and the smoke reported an IDN mail domain as unlinked. Every h-* command now runs under `C.UTF-8`, as
+  the panel does, unless the caller already uses C; cron keeps its `C`.
 
 ## v0.44 (2026-12-15)
 

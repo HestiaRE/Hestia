@@ -23,9 +23,9 @@ the releases of the command audit, into another.
 
 ### Fixed
 
-- **A zone named in /etc/hosts read as delegated elsewhere** (#1573). With the domain as an alias there,
-  systemd-resolved 259 answers NS with nothing, and the zone page said nobody reads the zone at the provider. An
-  empty answer now leaves the delegation unchecked, with a note; only NXDOMAIN still counts as a wrong delegation.
+- **A zone in /etc/hosts or named like the box read as delegated elsewhere** (#1573). systemd-resolved 259 answers
+  such a name itself, NS with nothing, and the zone page said nobody reads the zone at the provider. The DNS compare
+  now asks resolved's uplinks directly, as the PTR check already did; the zone page shows the delegation's note.
 - **A root shell under de_DE or en_US let umlauts through the CLI validators** (#1567). A range like `[a-z]`
   follows the collation, and there it matches `ä` in bash regexes, grep and sed: an umlaut in a bot family
   name went in, and the smoke reported an IDN mail domain as unlinked. Every h-* command now runs under `C.UTF-8`, as

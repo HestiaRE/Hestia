@@ -207,11 +207,15 @@ if [ "$plan" = 'preview' ]; then
 fi
 
 [ "$plan" = "$id" ] || check_result "$E_EXISTS" "zone $zone changed since the preview, nothing written: preview again"
-IFS=$'\t' read -r dstate dns_provider dns_public <<< "$(awk -F '\t' '$1 == "delegation" { print $9 "\t" $8 "\t" $10 }' \
-	<<< "$DNSP_CHECK")"
+# \037, not a tab: read folds adjacent tabs, and an empty public field would hand the note to dns_public.
+IFS=$'\037' read -r dstate dns_provider dns_public dns_note <<< "$(awk -F '\t' \
+	'$1 == "delegation" { print $9 "\037" $8 "\037" $10 "\037" $11 }' <<< "$DNSP_CHECK")"
 case $dstate in
 	ok) ;;
-	unchecked) check_result "$E_CONNECT" "public DNS did not answer for the name servers of zone $zone, nothing written" ;;
+	unchecked)
+		msg="the name servers of zone $zone could not be checked: ${dns_note:-no answer}"
+		check_result "$E_CONNECT" "$msg, nothing written"
+		;;
 	*)
 		msg="zone $zone: the public name servers (${dns_public:-none}) are not those of account $DNSP_ACCOUNT"
 		check_result "$E_FORBIDEN" "$msg (${dns_provider:-none}), nothing written"

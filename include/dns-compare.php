@@ -1387,7 +1387,7 @@ if (Dig::failed()) {
 } elseif (!$public && (Dig::$status[$zone . "\tNS"] ?? "") !== "NXDOMAIN") {
 	// A delegated domain always has name servers: an empty answer is the box's resolver speaking for itself.
 	$status = "unchecked";
-	$note = "the resolver of this box names no name servers for the domain, as systemd-resolved does for a name in /etc/hosts";
+	$note = "the resolver of this box answers without name servers for the domain, as systemd-resolved does for a name in /etc/hosts or the box's own hostname";
 } elseif (!$public) {
 	$status = "different";
 	$note = "public DNS does not know the domain";

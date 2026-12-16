@@ -15,6 +15,8 @@ the releases of the command audit, into another.
 
 ### Changed
 
+- **The darkred accent is dark red in the dark theme too** (#1577). It read almost pink there; it now takes
+  `#c92a2a`, with the light theme's red as its dark shade, about as dark as links on the dark background stay readable.
 - **The Bot Rate Limiting button sits on the settings page it opens** (#1575). It moved from the Server list to the
   toolbar of Server Settings and opens its section there, Web Server included; Firewall is second on the Server list.
 - **New DNS records go out with a TTL of 900** (#1573), down from 14400 for derived records and 3600 for added ones.

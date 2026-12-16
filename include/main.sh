@@ -2473,7 +2473,8 @@ list_allowed_shells() {
 # /etc/shells, it becomes nologin; the answer starts with / so the banner of /etc/shells never is it.
 resolve_login_shell() {
 	local name="$1" path c
-	list_allowed_shells | grep -qxF -- "$name" 2> /dev/null || name='nologin'
+	# A here-string, not a pipe: grep -q leaves early, and under FPM (SIGPIPE ignored) the next echo logged a write error.
+	grep -qxF -- "$name" <<< "$(list_allowed_shells)" || name='nologin'
 	path=$(grep -w -- "$name" /etc/shells | grep -m1 '^/')
 	# Picked by existence, not spelling: usrmerge decides which of the two paths is real.
 	if [ -z "$path" ]; then
@@ -2488,7 +2489,7 @@ resolve_login_shell() {
 is_format_valid_shell() {
 	local shell
 	shell=$(basename -- "$1")
-	if ! list_allowed_shells | grep -qxF "$shell"; then
+	if ! grep -qxF -- "$shell" <<< "$(list_allowed_shells)"; then
 		echo "Error: shell $1 is not valid"
 		log_event "$E_INVALID" "$EVENT"
 		exit $E_INVALID

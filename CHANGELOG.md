@@ -19,6 +19,13 @@ the releases of the command audit, into another.
   follows the collation, and there it matches `ä` in bash regexes, grep and sed: an umlaut in a bot family
   name went in, and the smoke reported an IDN mail domain as unlinked. Every h-* command now runs under `C.UTF-8`, as
   the panel does, unless the caller already uses C; cron keeps its `C`.
+- **The panel FPM log never rotated and carried no dates** (#1569). `size 32M` replaced `weekly` as the only
+  criterion, so a small log kept its old fatals and the smoke stayed red; it now rotates weekly, earlier at 32M.
+  Below `log_level = warning` FPM dropped the date and pool from every worker line but still wrote it.
+- **Roundcube logged a deprecation on every page** (#1569). Its `bootstrap.php` switched `E_DEPRECATED` back on, and
+  the OS PEAR under the panel PHP calls `get_class()` without an argument; the pool now fixes `error_reporting`.
+- **Panel actions logged `echo: write error: Broken pipe`** (#1569). The shell allowlist went through a pipe into
+  `grep -q`, which leaves at the first match; under FPM SIGPIPE is ignored, so the next `echo` complained.
 
 ## v0.44 (2026-12-15)
 

@@ -26,6 +26,8 @@ the releases of the command audit, into another.
   the OS PEAR under the panel PHP calls `get_class()` without an argument; the pool now fixes `error_reporting`.
 - **Panel actions logged `echo: write error: Broken pipe`** (#1569). The shell allowlist and the address list went into
   `grep -q` or `head -n1`, which leave at the first line; under FPM SIGPIPE is ignored, so the next `echo` complained.
+- **The smoke missed an FPM alert in the panel log** (#1569). It looked for nginx's `[alert]` and `[emergency]`; FPM
+  writes `[date] ALERT: ` and has no emergency level.
 
 ## v0.44 (2026-12-15)
 

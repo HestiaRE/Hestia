@@ -10,6 +10,13 @@
 # could not be served and restores that lost their data (#1134). A command that writes tighter sets its own after this.
 umask 022
 
+# A range like [a-z] follows the collation: under de_DE/en_US.UTF-8 it matches ä in bash regexes, grep and sed, so
+# validators let umlauts in from a root shell. C.UTF-8 as in the panel, not C (tar escapes IDN names); cron's C stays.
+case "${LC_ALL:-${LC_COLLATE:-$LANG}}" in
+	"" | C | POSIX | C.UTF-8 | C.utf8) ;;
+	*) export LC_ALL=C.UTF-8 ;;
+esac
+
 # First, so a lone --help is answered before anything below runs.
 # shellcheck source=/usr/local/hestia/include/help.sh
 source "$HESTIA/include/help.sh"

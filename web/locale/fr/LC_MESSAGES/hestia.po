@@ -2708,10 +2708,6 @@ msgid "Inactive session timeout"
 msgstr "Délai d'expiration de la session"
 
 #: web/templates/pages/edit_server.php
-msgid "Incremental Backups"
-msgstr "Sauvegardes incrémentales"
-
-#: web/templates/pages/edit_server.php
 msgid "It may take a few minutes to save your changes. Please wait until the process has completed and do not refresh the page."
 msgstr "Cela peut prendre quelques minutes pour enregistrer vos modifications. Veuillez patienter jusqu'à ce que le processus soit terminé et ne pas actualiser la page."
 

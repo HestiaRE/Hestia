@@ -4171,10 +4171,6 @@ msgid "Public DNS"
 msgstr ""
 
 #: web/templates/pages/list_dns_zone.php
-msgid "Public DNS did not answer for the name servers of this zone: whether anyone reads it at the provider is not known."
-msgstr ""
-
-#: web/templates/pages/list_dns_zone.php
 msgid "Put the SPF record back to v=spf1 a mx ~all, without addresses or includes. A preview shows the writes first."
 msgstr ""
 
@@ -4204,6 +4200,10 @@ msgstr ""
 
 #: web/templates/pages/list_dns_zone.php
 msgid "Sync to provider"
+msgstr ""
+
+#: web/templates/pages/list_dns_zone.php
+msgid "The name servers of this zone could not be checked: whether anyone reads it at the provider is not known."
 msgstr ""
 
 #: web/templates/pages/list_dns_zone.php

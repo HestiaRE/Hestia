@@ -452,7 +452,7 @@ foreach ($sections as $s) {
 		</div>
 		<div class="u-mb10">
 			<label for="v_ttl" class="form-label"><?= tohtml(_("TTL")) ?> <span class="optional">(<?= tohtml(_("optional")) ?>)</span></label>
-			<input type="text" class="form-control" name="v_ttl" id="v_ttl" placeholder="3600">
+			<input type="text" class="form-control" name="v_ttl" id="v_ttl" placeholder="900">
 		</div>
 		<button type="submit" class="button">
 			<i class="fas fa-plus icon-green"></i><?= tohtml(_("Add record")) ?>

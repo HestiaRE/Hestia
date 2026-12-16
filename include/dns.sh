@@ -4,7 +4,7 @@
 
 DNS_ZONE_CACHE=/var/cache/hestia/dns-zones
 DNS_ACCOUNT_CACHE=/var/cache/hestia/dns-provider
-DNS_TTL=14400
+DNS_TTL=900
 
 # dns_kv KEY LINE: one value of a record line. Values carry no single quote, so no parser is needed.
 dns_kv() {

@@ -78,7 +78,7 @@ if [ -n "$web_data" ]; then
 	# The record may hold the NAT address, the IP objects are named by the local one.
 	old_ip=$(get_real_ip "$IP")
 	new_ip=''
-	if [ -n "$IP" ] && { [ -z "$old_ip" ] || ! get_user_ips 4 | grep -qxF "$old_ip"; }; then
+	if [ -n "$IP" ] && { [ -z "$old_ip" ] || ! grep -qxF -- "$old_ip" <<< "$(get_user_ips 4)"; }; then
 		echo "[*] IP dedicated to $owner select new ip address..."
 		get_user_ip
 		if [ -n "$ip" ]; then
@@ -91,7 +91,7 @@ if [ -n "$web_data" ]; then
 	# unanchored grep accepts a longer address that merely contains this one.
 	old_ip6="$IP6"
 	new_ip6="$IP6"
-	if [ -n "$IP6" ] && [ "$IP6" != 'none' ] && ! get_user_ips 6 | grep -qxF "$IP6"; then
+	if [ -n "$IP6" ] && [ "$IP6" != 'none' ] && ! grep -qxF -- "$IP6" <<< "$(get_user_ips 6)"; then
 		echo "[*] IPv6 dedicated to $owner select new ipv6 address..."
 		new_ip6=''
 		get_user_ip6 && new_ip6="$ip6"

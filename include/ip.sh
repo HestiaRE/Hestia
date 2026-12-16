@@ -286,11 +286,11 @@ get_user_ips() {
 # A box without any v4 leaves it EMPTY instead of handing back a v6 - the v6 twin is
 # get_user_ip6, and only a box without any address at all is an error.
 get_user_ip() {
-	ip=$(get_user_ips 4 | head -n1)
+	ip=$(head -n1 <<< "$(get_user_ips 4)")
 	local_ip="$ip"
 	nat=''
 	if [ -z "$ip" ]; then
-		[ -n "$(get_user_ips 6 | head -n1)" ] || check_result "$E_NOTEXIST" "no IP is available"
+		[ -n "$(get_user_ips 6)" ] || check_result "$E_NOTEXIST" "no IP is available"
 		return 0
 	fi
 	nat=$(grep "^NAT" $CONF_DIR/ips/$ip | cut -f 2 -d \')
@@ -300,7 +300,7 @@ get_user_ip() {
 
 # First v6 of the user into $ip6; rc 1 when none - callers decide, nothing aborts.
 get_user_ip6() {
-	ip6=$(get_user_ips 6 | head -n1)
+	ip6=$(head -n1 <<< "$(get_user_ips 6)")
 	[ -n "$ip6" ]
 }
 

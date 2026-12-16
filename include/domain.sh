@@ -1230,10 +1230,10 @@ mail_outgoing_ip_write() { # USER DOMAIN
 	if [ -n "$v4" ]; then
 		v4=$(get_real_ip "$v4")
 	else
-		v4=$(get_user_ips 4 | head -n1)
+		v4=$(head -n1 <<< "$(get_user_ips 4)")
 	fi
 	v6=$(get_object_value 'web' 'DOMAIN' "$2" '$IP6')
-	[ -n "$v6" ] || v6=$(get_user_ips 6 | head -n1)
+	[ -n "$v6" ] || v6=$(head -n1 <<< "$(get_user_ips 6)")
 	[ -n "$v6" ] && [ -e "$CONF_DIR/ips/$v6" ] || v6=''
 	rm -f "$d/ip" "$d/ipv6"
 	if [ -n "$v4" ]; then

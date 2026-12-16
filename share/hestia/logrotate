@@ -1,8 +1,9 @@
 # Takes rejected mesh-pull attempts, lines an unauthenticated caller can provoke, so it must be bounded.
+# maxsize, not size: size replaces weekly as the only criterion, and a small log never rotated.
 /var/log/hestia-php-fpm.log {
     rotate 8
     weekly
-    size 32M
+    maxsize 32M
     missingok
     notifempty
     create 0640 root root

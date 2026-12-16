@@ -1,0 +1,73 @@
+{
+  "version": "0.45",
+  "entries": [
+    {
+      "id": "panel-fpm-log-level",
+      "description": "The panel FPM logs at warning: below it FPM dropped the date and pool from every line it took from a worker, and wrote the message anyway. The file is ours alone, so it is copied, not patched. Takes effect when the update starts the panel again",
+      "conditions": [
+        {
+          "type": "file_differs",
+          "source": "share/panel-php/php-fpm.conf",
+          "target": "/etc/php/hestia/fpm/php-fpm.conf"
+        }
+      ],
+      "action": {
+        "type": "file_copy",
+        "source": "share/panel-php/php-fpm.conf",
+        "target": "/etc/php/hestia/fpm/php-fpm.conf"
+      },
+      "paths": [
+        "/etc/php/hestia/fpm/php-fpm.conf"
+      ],
+      "reversible": true
+    },
+    {
+      "id": "roundcube-pool-deprecated",
+      "description": "The Roundcube pool fixes error_reporting as an admin value: Roundcube switched E_DEPRECATED back on, and every page logged a deprecation of the OS PEAR. The pool is ours alone (h-add-sys-roundcube copies it), so it is copied, not patched. Takes effect when the update starts the panel again",
+      "conditions": [
+        {
+          "type": "path_exists",
+          "path": "/etc/php/hestia/fpm/pool.d/roundcube.conf"
+        },
+        {
+          "type": "file_differs",
+          "source": "share/panel-php/pool.d/roundcube.conf",
+          "target": "/etc/php/hestia/fpm/pool.d/roundcube.conf"
+        }
+      ],
+      "action": {
+        "type": "file_copy",
+        "source": "share/panel-php/pool.d/roundcube.conf",
+        "target": "/etc/php/hestia/fpm/pool.d/roundcube.conf"
+      },
+      "paths": [
+        "/etc/php/hestia/fpm/pool.d/roundcube.conf"
+      ],
+      "reversible": true
+    },
+    {
+      "id": "panel-fpm-logrotate",
+      "description": "The panel FPM log rotates weekly again: size replaced weekly as the only criterion, so a small log never rotated and an old fatal kept the smoke red. The file is ours alone, so it is copied, not patched",
+      "conditions": [
+        {
+          "type": "path_exists",
+          "path": "/etc/logrotate.d/hestia"
+        },
+        {
+          "type": "file_differs",
+          "source": "share/hestia/logrotate",
+          "target": "/etc/logrotate.d/hestia"
+        }
+      ],
+      "action": {
+        "type": "file_copy",
+        "source": "share/hestia/logrotate",
+        "target": "/etc/logrotate.d/hestia"
+      },
+      "paths": [
+        "/etc/logrotate.d/hestia"
+      ],
+      "reversible": true
+    }
+  ]
+}

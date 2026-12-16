@@ -380,29 +380,39 @@ function dig(string $name, string $type): array
 		Dig::$failed = true;
 		return [];
 	}
-	$out = [];
-	$cmd = "timeout " . min(5, $left) . " dig +noall +answer +comments +time=2 +tries=1 " . escapeshellarg($name)
-		. " " . escapeshellarg($type);
-	exec("$cmd 2>/dev/null", $out, $rc);
-	// rc is 0 on SERVFAIL as well, only the header tells; the answer also carries the CNAMEs on the way.
-	$status = "";
+	// public_resolvers in include/main.sh: unset or empty only on a direct call, which then asks the system resolver.
+	$servers = preg_split('/\s+/', trim((string) getenv("DNS_PUBLIC")), -1, PREG_SPLIT_NO_EMPTY) ?: [""];
 	$vals = [];
-	foreach ($out as $l) {
-		if (preg_match('/status: ([A-Z]+)/', $l, $m)) {
-			$status = $m[1];
-		} elseif ($l !== "" && $l[0] !== ";") {
-			$f = preg_split('/\s+/', $l, 5) ?: [];
-			if (count($f) === 5 && strtoupper($f[3]) === $type) {
-				$vals[] = $f[4];
+	foreach ($servers as $server) {
+		$left = (int) ceil(Dig::$deadline - microtime(true));
+		if ($left <= 0) {
+			break;
+		}
+		$out = [];
+		$at = $server === "" ? "" : escapeshellarg("@$server") . " ";
+		$cmd = "timeout " . min(5, $left) . " dig $at+noall +answer +comments +time=2 +tries=1 " . escapeshellarg($name)
+			. " " . escapeshellarg($type);
+		exec("$cmd 2>/dev/null", $out, $rc);
+		// rc is 0 on SERVFAIL as well, only the header tells; the answer also carries the CNAMEs on the way.
+		$status = "";
+		$vals = [];
+		foreach ($out as $l) {
+			if (preg_match('/status: ([A-Z]+)/', $l, $m)) {
+				$status = $m[1];
+			} elseif ($l !== "" && $l[0] !== ";") {
+				$f = preg_split('/\s+/', $l, 5) ?: [];
+				if (count($f) === 5 && strtoupper($f[3]) === $type) {
+					$vals[] = $f[4];
+				}
 			}
 		}
+		if ($rc === 0 && ($status === "NOERROR" || $status === "NXDOMAIN")) {
+			Dig::$status[$key] = $status;
+			return Dig::$seen[$key] = $vals;
+		}
 	}
-	if ($rc !== 0 || ($status !== "NOERROR" && $status !== "NXDOMAIN")) {
-		Dig::$failed = true;
-		return $vals;
-	}
-	Dig::$status[$key] = $status;
-	return Dig::$seen[$key] = $vals;
+	Dig::$failed = true;
+	return $vals;
 }
 
 function in_cidr(string $ip, string $net, ?int $len): bool
@@ -1384,13 +1394,10 @@ sort($public);
 if (Dig::failed()) {
 	$status = "unchecked";
 	$note = "public DNS did not answer";
-} elseif (!$public && (Dig::$status[$zone . "\tNS"] ?? "") !== "NXDOMAIN") {
-	// A delegated domain always has name servers: an empty answer is the box's resolver speaking for itself.
-	$status = "unchecked";
-	$note = "the resolver of this box answers without name servers for the domain, as systemd-resolved does for a name in /etc/hosts or the box's own hostname";
 } elseif (!$public) {
 	$status = "different";
-	$note = "public DNS does not know the domain";
+	$note = (Dig::$status[$zone . "\tNS"] ?? "") === "NXDOMAIN" ? "public DNS does not know the domain"
+		: "public DNS names no name servers for the zone";
 } else {
 	$status = array_diff($public, $ns) ? "different" : "ok";
 	$note = $status === "ok" ? "" : "the public name servers are not the provider's";

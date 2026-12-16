@@ -4171,6 +4171,10 @@ msgid "Public DNS"
 msgstr "Öffentliches DNS"
 
 #: web/templates/pages/list_dns_zone.php
+msgid "Public DNS did not answer for the name servers of this zone: whether anyone reads it at the provider is not known."
+msgstr "Das öffentliche DNS hat zu den Nameservern dieser Zone nicht geantwortet: Ob jemand sie beim Provider liest, ist unbekannt."
+
+#: web/templates/pages/list_dns_zone.php
 msgid "Put the SPF record back to v=spf1 a mx ~all, without addresses or includes. A preview shows the writes first."
 msgstr "Setzt den SPF-Eintrag auf v=spf1 a mx ~all zurück, ohne Adressen oder Includes. Eine Vorschau zeigt zuerst, was geschrieben wird."
 
@@ -4201,10 +4205,6 @@ msgstr "Nur diesen Eintrag abgleichen. Eine Vorschau zeigt zuerst, was geschrieb
 #: web/templates/pages/list_dns_zone.php
 msgid "Sync to provider"
 msgstr "Mit Provider abgleichen"
-
-#: web/templates/pages/list_dns_zone.php
-msgid "The name servers of this zone could not be checked: whether anyone reads it at the provider is not known."
-msgstr "Die Name-Server dieser Zone ließen sich nicht prüfen: Ob jemand sie beim Provider liest, ist nicht bekannt."
 
 #: web/templates/pages/list_dns_zone.php
 msgid "The provider holds more than one, which receivers do not accept: the one saved here replaces them."

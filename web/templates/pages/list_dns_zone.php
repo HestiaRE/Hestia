@@ -131,13 +131,16 @@ $dns_provider_rows = function (array $rows, ?callable $after = null): void {
 			<i class="fas fa-triangle-exclamation"></i>
 			<div>
 				<?php if ($v_delegation["STATUS"] === "unchecked") { ?>
-					<p><?= tohtml(_("Public DNS did not answer for the name servers of this zone: whether anyone reads it at the provider is not known.")) ?></p>
+					<p><?= tohtml(_("The name servers of this zone could not be checked: whether anyone reads it at the provider is not known.")) ?></p>
 				<?php } else { ?>
 					<p><?= tohtml(_("Nobody reads this zone at the provider: the public name servers of the domain are not those of the account. After a move the zone is often left behind there.")) ?></p>
 				<?php } ?>
 				<p class="u-text-small">
 					<?= tohtml(_("Provider")) ?>: <?= tohtml($v_delegation["VALUE"] !== "" ? $v_delegation["VALUE"] : "-") ?><br>
 					<?= tohtml(_("Public DNS")) ?>: <?= tohtml($v_delegation["ACTUAL"] !== "" ? $v_delegation["ACTUAL"] : "-") ?>
+					<?php if (($v_delegation["NOTE"] ?? "") !== "") { ?>
+						<br><?= tohtml($v_delegation["NOTE"]) ?>
+					<?php } ?>
 				</p>
 			</div>
 		</div>

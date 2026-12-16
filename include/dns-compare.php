@@ -259,6 +259,8 @@ final class Dig
 	public static bool $failed = false;
 	/** @var array<string, list<string>> */
 	public static array $seen = [];
+	/** @var array<string, string> */
+	public static array $status = [];
 
 	/** @phpstan-impure */
 	public static function failed(): bool
@@ -399,6 +401,7 @@ function dig(string $name, string $type): array
 		Dig::$failed = true;
 		return $vals;
 	}
+	Dig::$status[$key] = $status;
 	return Dig::$seen[$key] = $vals;
 }
 
@@ -1381,16 +1384,20 @@ sort($public);
 if (Dig::failed()) {
 	$status = "unchecked";
 	$note = "public DNS did not answer";
+} elseif (!$public && (Dig::$status[$zone . "\tNS"] ?? "") !== "NXDOMAIN") {
+	// A delegated domain always has name servers: an empty answer is the box's resolver speaking for itself.
+	$status = "unchecked";
+	$note = "the resolver of this box names no name servers for the domain, as systemd-resolved does for a name in /etc/hosts";
 } elseif (!$public) {
 	$status = "different";
-	$note = "public DNS names no name servers for the zone";
+	$note = "public DNS does not know the domain";
 } else {
 	$status = array_diff($public, $ns) ? "different" : "ok";
 	$note = $status === "ok" ? "" : "the public name servers are not the provider's";
 }
 $delegation = match ($status) {
 	"ok" => "",
-	"unchecked" => "public DNS did not answer for the zone's name servers",
+	"unchecked" => "the zone's name servers could not be checked: $note",
 	default => "the public name servers are not the provider's, nothing is written",
 };
 if ($planFor === null) {

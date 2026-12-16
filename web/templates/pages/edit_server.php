@@ -621,7 +621,7 @@
 							>
 						</div>
 						<div class="u-mb10">
-							<label for="v_repo" class="form-label">
+							<label for="v_snapshots" class="form-label">
 								<?= tohtml(_("Snapshots")) ?>
 							</label>
 							<input
@@ -633,7 +633,7 @@
 							>
 						</div>
 						<div class="u-mb10">
-							<label for="v_repo" class="form-label">
+							<label for="v_keep_daily" class="form-label">
 								<?= tohtml(_("Keep last daily backups")) ?>
 							</label>
 							<input
@@ -645,7 +645,7 @@
 							>
 						</div>
 						<div class="u-mb10">
-							<label for="v_repo" class="form-label">
+							<label for="v_keep_weekly" class="form-label">
 								<?= tohtml(_("Keep last weekly backups")) ?>
 							</label>
 							<input
@@ -657,7 +657,7 @@
 							>
 						</div>
 						<div class="u-mb10">
-							<label for="v_repo" class="form-label">
+							<label for="v_keep_monthly" class="form-label">
 								<?= tohtml(_("Keep last monthly backups")) ?>
 							</label>
 							<input
@@ -669,7 +669,7 @@
 							>
 						</div>
 						<div class="u-mb10">
-							<label for="v_repo" class="form-label">
+							<label for="v_keep_yearly" class="form-label">
 								<?= tohtml(_("Keep last yearly backups")) ?>
 							</label>
 							<input

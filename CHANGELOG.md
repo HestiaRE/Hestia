@@ -24,8 +24,8 @@ the releases of the command audit, into another.
   Below `log_level = warning` FPM dropped the date and pool from every worker line but still wrote it.
 - **Roundcube logged a deprecation on every page** (#1569). Its `bootstrap.php` switched `E_DEPRECATED` back on, and
   the OS PEAR under the panel PHP calls `get_class()` without an argument; the pool now fixes `error_reporting`.
-- **Panel actions logged `echo: write error: Broken pipe`** (#1569). The shell allowlist went through a pipe into
-  `grep -q`, which leaves at the first match; under FPM SIGPIPE is ignored, so the next `echo` complained.
+- **Panel actions logged `echo: write error: Broken pipe`** (#1569). The shell allowlist and the address list went into
+  `grep -q` or `head -n1`, which leave at the first line; under FPM SIGPIPE is ignored, so the next `echo` complained.
 
 ## v0.44 (2026-12-15)
 

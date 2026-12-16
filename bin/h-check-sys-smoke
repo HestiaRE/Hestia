@@ -2042,7 +2042,8 @@ if [ "$IMAP_SYSTEM" = 'dovecot' ]; then
 fi
 
 echo "-- logs --"
-check_log_clean "/var/log/hestia-php-fpm.log" "PHP (Fatal|Parse) error|\[emergency\]|\[alert\]" "panel FPM"
+# FPM writes "[date] ALERT: ", not nginx's [alert], and has no emergency level.
+check_log_clean "/var/log/hestia-php-fpm.log" "PHP (Fatal|Parse) error|\] ALERT: " "panel FPM"
 if [ -n "$PROXY_SYSTEM" ] || [ -n "${WEBMAIL_FRONT:-}" ]; then
 	check_log_clean "/var/log/nginx/error.log" "\[emerg\]|\[alert\]" "nginx"
 fi

@@ -17,9 +17,9 @@ the releases of the command audit, into another.
 
 - **The Bot Rate Limiting button sits on the settings page it opens** (#1575). It moved from the Server list to the
   toolbar of Server Settings and opens its section there, Web Server included; Firewall is second on the Server list.
-- **DNS records go out with a TTL of 900** (#1573), down from 14400 for derived records and 3600 for added ones, so
-  an address move reaches resolvers within a quarter of an hour. DKIM keeps 3600. The compare never looks at a TTL,
-  so records already at the provider keep theirs; only records written anew carry 900.
+- **New DNS records go out with a TTL of 900** (#1573), down from 14400 for derived records and 3600 for added ones.
+  DKIM keeps 3600, and NameSilo raises anything below 3600 to its minimum. The compare never looks at a TTL, so records
+  already at the provider, and added records already stored, keep theirs; a move is quick from the write after next.
 
 ### Fixed
 

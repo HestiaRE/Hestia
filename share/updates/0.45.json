@@ -92,6 +92,21 @@
         "/etc/exim4/exim4.conf.template"
       ],
       "reversible": false
+    },
+    {
+      "id": "suspend-503",
+      "description": "A web domain suspended by the administrator answers 503 with Retry-After instead of 200, so search engines keep the site and do not index the suspension page; an offline domain's 503 carries Retry-After too. The affected customers' web domains are rendered anew",
+      "conditions": [
+        {
+          "type": "suspend_vhost_behind"
+        }
+      ],
+      "action": {
+        "type": "function_call",
+        "function": "suspend_vhost_apply"
+      },
+      "paths": [],
+      "reversible": false
     }
   ]
 }

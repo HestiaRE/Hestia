@@ -227,6 +227,32 @@ upd_cond_suspended_user_open() {
 	return 1
 }
 
+# _upd_suspend_vhosts_behind: the customers, one per line, with a suspended or offline web domain whose rendered vhost
+# lacks the 503's Retry-After. A suspended customer is left out: their rebuild exits early, unsuspending renders anew.
+_upd_suspend_vhosts_behind() {
+	local f u d v
+	for f in "$CONF_DIR"/users/*/web.conf; do
+		[ -e "$f" ] || continue
+		grep -qx "SUSPENDED='yes'" "${f%/web.conf}/user.conf" 2> /dev/null && continue
+		u=${f%/web.conf}
+		u=${u##*/}
+		while IFS= read -r d; do
+			for v in "$HOMEDIR/$u/conf/web/$d"/nginx.conf "$HOMEDIR/$u/conf/web/$d"/apache2.conf; do
+				[ -e "$v" ] || continue
+				grep -q 'Retry-After' "$v" && continue
+				echo "$u"
+				continue 3
+			done
+		done < <(grep -E "(SUSPENDED|OFFLINE)='yes'" "$f" | sed -n "s/^DOMAIN='\([^']*\)'.*/\1/p")
+	done
+}
+
+# suspend_vhost_behind: a suspended or offline web domain still answering as before 0.45, 200 for a suspension and
+# a 503 without Retry-After. Not covered: the HTTPS vhost alone, which the rebuild renders together with the other.
+upd_cond_suspend_vhost_behind() {
+	[ -n "$(_upd_suspend_vhosts_behind)" ]
+}
+
 # fpm_per_customer_behind: a domain or file manager pool of a customer still in a version master's pool.d, an installed
 # version without the customer master unit, or a customer's pool dir whose master is not enabled. Pools are found from
 # the records, so an operator's own pool in pool.d stays where it is and keeps none of this true. Not covered: a master
@@ -538,7 +564,8 @@ UPDATE_CALLABLE=(proc_hardening_apply customer_php_limit_apply panel_session_cle
 	nginx_early_data_off_apply exim_null_sender_domain_apply dovecot_mail_compress_apply
 	php_meta_off_apply backup_export_protect_apply opcache_isolation_apply web_isolation_apply fpm_per_customer_apply
 	apache_cgi_off_apply apache_nocgi_apply exim_local_delivery_off_apply sieve_lda_conf_apply light_green_theme_off_apply
-	panel_logo_csp_apply pma_accent_apply customer_fpm_unit_apply suspended_user_lock_apply exim_local_submission_apply)
+	panel_logo_csp_apply pma_accent_apply customer_fpm_unit_apply suspended_user_lock_apply exim_local_submission_apply
+	suspend_vhost_apply)
 
 upd_act_key_set() {
 	[ "$(upd_key_value "$1")" = "$2" ] && return 0
@@ -655,6 +682,9 @@ upd_condition() {
 			"upd_cond_$t" "$@"
 			;;
 		fpm_per_customer_behind | apache_cgi_present | customer_fpm_unit_behind | suspended_user_open)
+			"upd_cond_$t" "$@"
+			;;
+		suspend_vhost_behind)
 			"upd_cond_$t" "$@"
 			;;
 		*)
@@ -1239,6 +1269,26 @@ apache_nocgi_apply() {
 	if ! systemctl reload apache2 > /dev/null 2>&1; then
 		rm -f "$t"
 		echo "Warning: apache2 did not reload, $t stays out until the next update: journalctl -u apache2" >&2
+	fi
+	return 0
+}
+
+# suspend_vhost_apply: the customers suspend_vhost_behind names get their web domains rendered anew.
+suspend_vhost_apply() {
+	local u failed='' web proxy
+	web=$(upd_key_value WEB_SYSTEM)
+	proxy=$(upd_key_value PROXY_SYSTEM)
+	while IFS= read -r u; do
+		"$BIN/h-rebuild-web-domains" "$u" no > /dev/null 2>&1 || failed="$failed $u"
+	done < <(_upd_suspend_vhosts_behind)
+	[ -z "$failed" ] || echo "Warning: the web rebuild failed for$failed, run h-rebuild-web-domains USER" >&2
+	if [ "$web" = 'apache2' ]; then
+		apache2ctl -t > /dev/null 2>&1 && systemctl reload apache2 > /dev/null 2>&1 \
+			|| echo "[ ! ] apache2 did not take the rebuilt vhosts: apache2ctl -t" >&2
+	fi
+	if [ "$proxy" = 'nginx' ] || [ "$web" = 'nginx' ]; then
+		nginx -t > /dev/null 2>&1 && systemctl reload nginx > /dev/null 2>&1 \
+			|| echo "[ ! ] nginx did not take the rebuilt vhosts: nginx -t" >&2
 	fi
 	return 0
 }

@@ -13,6 +13,12 @@
 
     IncludeOptional %home%/%user%/conf/web/%domain%/apache2.forcessl.conf*
 
+    # 503, so a search engine keeps the site and does not index this page.
+    ErrorDocument 503 /suspended/index.html
+    Alias /suspended/ %docroot%/
+    RedirectMatch 503 ^/(?!suspended/)
+    Header always set Retry-After "86400" "expr=%{REQUEST_STATUS} == 503"
+
     <Directory %docroot%>
         AllowOverride All
         Options -Indexes
@@ -35,6 +41,12 @@
     CustomLog /var/log/%web_system%/domains/%domain%.bytes bytes
     CustomLog /var/log/%web_system%/domains/%domain%.log combined
     ErrorLog /var/log/%web_system%/domains/%domain%.error.log
+
+    # 503, so a search engine keeps the site and does not index this page.
+    ErrorDocument 503 /suspended/index.html
+    Alias /suspended/ %docroot%/
+    RedirectMatch 503 ^/(?!suspended/)
+    Header always set Retry-After "86400" "expr=%{REQUEST_STATUS} == 503"
 
     <Directory %docroot%>
         AllowOverride All

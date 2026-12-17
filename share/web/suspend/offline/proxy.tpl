@@ -19,8 +19,13 @@ server {
 		return 404;
 	}
 
-	error_page 503 /index.html;
-	location = /index.html { }
+	# 503, so a search engine keeps the site and does not index this page.
+	error_page 503 /suspended.html;
+	location = /suspended.html {
+		internal;
+		add_header Retry-After 3600 always;
+		try_files /index.html =503;
+	}
 	location / { return 503; }
 
 	include %home%/%user%/conf/web/%domain%/nginx.conf_lets*;
@@ -53,8 +58,14 @@ server {
 		return 404;
 	}
 
-	error_page 503 /index.html;
-	location = /index.html { }
+	# 503, so a search engine keeps the site and does not index this page.
+	error_page 503 /suspended.html;
+	location = /suspended.html {
+		internal;
+		include %home%/%user%/conf/web/%domain%/nginx.hsts.conf*;
+		add_header Retry-After 3600 always;
+		try_files /index.html =503;
+	}
 	location / { return 503; }
 
 	include %home%/%user%/conf/web/%domain%/nginx.ssl.conf_lets*;

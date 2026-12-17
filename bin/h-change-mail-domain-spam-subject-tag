@@ -44,7 +44,7 @@ tag_file="$HOMEDIR/$user/conf/mail/$domain/spam_subject_tag"
 rm -f "$tag_file"
 printf '%s' "$tag" > "$tag_file"
 chown -h $MAIL_USER:mail "$tag_file"
-chmod 660 "$tag_file"
+chmod 640 "$tag_file"
 
 add_object_key 'mail' 'DOMAIN' "$domain" 'U_SPAM_SUBJECT_TAG' 'ACCOUNTS'
 update_object_value 'mail' 'DOMAIN' "$domain" '$U_SPAM_SUBJECT_TAG' "$tag"

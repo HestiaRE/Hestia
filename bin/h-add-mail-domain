@@ -144,14 +144,8 @@ if [[ "$MAIL_SYSTEM" =~ exim ]]; then
 		fi
 	fi
 
-	chmod 771 $HOMEDIR/$user/conf/mail/$domain
-	chmod 660 $HOMEDIR/$user/conf/mail/$domain/*
-
-	chown -R $MAIL_USER:mail $HOMEDIR/$user/conf/mail/$domain
-	if [ "$IMAP_SYSTEM" = 'dovecot' ]; then
-		chown -R dovecot:mail $HOMEDIR/$user/conf/mail/$domain/passwd
-	fi
-	chown $MAIL_USER:mail $HOMEDIR/$user/conf/mail/$domain/accounts
+	mail_conf_dir_secure "$user" "$domain"
+	check_result $? "Unable to set the permissions of $HOMEDIR/$user/conf/mail/$domain"
 	home_dir_own "$user" "mail/$domain_idn" "$user:mail" 770
 fi
 

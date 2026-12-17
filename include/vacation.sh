@@ -102,7 +102,7 @@ vacation_exim_file() { # USER DOMAIN ACCOUNT
 vacation_exim_write() { # USER DOMAIN ACCOUNT MSGFILE
 	local f
 	f=$(vacation_exim_file "$1" "$2" "$3")
-	cp -f "$4" "$f" && chown "${MAIL_USER:-Debian-exim}:mail" "$f" && chmod 660 "$f"
+	cp -f "$4" "$f" && chown "${MAIL_USER:-Debian-exim}:mail" "$f" && chmod 640 "$f"
 }
 
 # Live answer for the listers: "ACCOUNT yes|no" per line, one php run for all of them.
@@ -151,7 +151,7 @@ vacation_domain_sync() { # USER DOMAIN DIR
 				&& chmod 660 "$USER_DATA/mail/$acc@$domain.msg" \
 				&& cp -f "$msg" "$dir/autoreply.$acc.msg" \
 				&& chown "${MAIL_USER:-Debian-exim}:mail" "$dir/autoreply.$acc.msg" \
-				&& chmod 660 "$dir/autoreply.$acc.msg" \
+				&& chmod 640 "$dir/autoreply.$acc.msg" \
 				&& update_object_value "mail/$domain" 'ACCOUNT' "$acc" '$AUTOREPLY' 'yes' \
 				&& echo "$acc" || rc=1
 		elif [ "$st" = 'no' ]; then

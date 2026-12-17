@@ -1223,6 +1223,32 @@ smtp_relay_write() { # FILE OWNER MODE HOST PORT USER PASS
 	return 1
 }
 
+# mail_conf_dir_secure USER DOMAIN: only root adds files to conf/mail/DOMAIN. nginx and apache include its *.conf_* as
+# root, and dovecot gives every mail process the group mail, which could write here; exim and dovecot only read. A
+# *.conf* root does not own is never ours and is parked, not included. ssl/ is mail_ssl_modes'.
+mail_conf_dir_secure() {
+	local park="$CONF_DIR/users/$1/mail-parked/$2" mail_user="${MAIL_USER:-Debian-exim}" f
+	local -a owners=(-user root)
+	for f in "$mail_user" dovecot; do
+		id -u "$f" > /dev/null 2>&1 && owners+=(-o -user "$f")
+	done
+	# home_cd walks there without following a link; everything below acts on names in this directory only.
+	(
+		home_cd "$1" "conf/mail/$2" || exit 1
+		chown root:mail . && chmod 751 . || exit 1
+		while IFS= read -r -d '' f; do
+			(umask 077 && mkdir -p -- "$park") && mv -f -- "$f" "$park/${f#./}.$(date +%s)" \
+				&& echo "Warning: $HOMEDIR/$1/conf/mail/$2/${f#./} was not root's, parked in $park" >&2
+		done < <(find . -mindepth 1 -maxdepth 1 -name '*.conf*' ! -user root -print0)
+		find . -maxdepth 1 -type f -name '*.conf*' -user root -exec chmod go-w {} +
+		find . -maxdepth 1 -type f ! -name '*.conf*' \( "${owners[@]}" \) \
+			-exec chown -h "$mail_user:mail" {} + -exec chmod 640 {} +
+		if [ "$IMAP_SYSTEM" = 'dovecot' ] && [ -f passwd ] && [ ! -L passwd ]; then
+			chown -h dovecot:mail passwd
+		fi
+	)
+}
+
 # The addresses a mail domain sends from, as exim reads them: the web domain's, else the user's first. Needs ip.sh.
 mail_outgoing_ip_write() { # USER DOMAIN
 	local d="$HOMEDIR/$1/conf/mail/$2" v4 v6
@@ -1237,10 +1263,10 @@ mail_outgoing_ip_write() { # USER DOMAIN
 	[ -n "$v6" ] && [ -e "$CONF_DIR/ips/$v6" ] || v6=''
 	rm -f "$d/ip" "$d/ipv6"
 	if [ -n "$v4" ]; then
-		echo "$v4" > "$d/ip" && chown "${MAIL_USER:-Debian-exim}:mail" "$d/ip" && chmod 660 "$d/ip" || return 1
+		echo "$v4" > "$d/ip" && chown "${MAIL_USER:-Debian-exim}:mail" "$d/ip" && chmod 640 "$d/ip" || return 1
 	fi
 	if [ -n "$v6" ]; then
-		echo "$v6" > "$d/ipv6" && chown "${MAIL_USER:-Debian-exim}:mail" "$d/ipv6" && chmod 660 "$d/ipv6" || return 1
+		echo "$v6" > "$d/ipv6" && chown "${MAIL_USER:-Debian-exim}:mail" "$d/ipv6" && chmod 640 "$d/ipv6" || return 1
 	fi
 	return 0
 }
@@ -1374,7 +1400,7 @@ mail_dkim_selector_write() { # USER DOMAIN [SELECTOR]
 		return
 	}
 	t=$(mktemp "$f.XXXXXX") || return 1
-	if printf 'selector:%s\n' "$3" > "$t" && chown "$MAIL_USER:mail" "$t" && chmod 660 "$t" && mv -fT "$t" "$f"; then
+	if printf 'selector:%s\n' "$3" > "$t" && chown "$MAIL_USER:mail" "$t" && chmod 640 "$t" && mv -fT "$t" "$f"; then
 		return 0
 	fi
 	rm -f "$t"

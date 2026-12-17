@@ -68,6 +68,30 @@
         "/etc/logrotate.d/hestia"
       ],
       "reversible": true
+    },
+    {
+      "id": "exim-local-submission",
+      "description": "Mail submitted from the box itself (sendmail -bs, an application on loopback) skips exim's HELO and DNS checks, which dropped an application saying HELO 127.0.0.1. Patched into a file the operator may have edited",
+      "conditions": [
+        {
+          "type": "key_is",
+          "name": "MAIL_SYSTEM",
+          "value": "exim4"
+        },
+        {
+          "type": "file_patch_pending",
+          "source": "share/updates/patches/0.45/exim-local-submission.patch",
+          "target": "/etc/exim4/exim4.conf.template"
+        }
+      ],
+      "action": {
+        "type": "function_call",
+        "function": "exim_local_submission_apply"
+      },
+      "paths": [
+        "/etc/exim4/exim4.conf.template"
+      ],
+      "reversible": false
     }
   ]
 }

@@ -290,11 +290,15 @@ user_notes_install() {
 source "$HESTIA/include/sysreg.sh"
 
 source_conf() {
-	while IFS='= ' read -r lhs rhs; do
-		if [[ ! $lhs =~ ^\ *# && -n $lhs ]]; then
-			# A config key is a plain identifier, never an array subscript: `declare -g $lhs=` would
-			# evaluate a command substitution smuggled into `key[$(...)]` (GHSA-xffx-jj33-p2px).
+	# A key is followed by "=", never a space alone, or a value holding a line break could bind a key of its own.
+	local line lhs rhs key_value='^ *([A-Za-z_][A-Za-z0-9_]*) *= *(.*)$'
+	while IFS= read -r line; do
+		if [[ $line =~ $key_value ]]; then
+			lhs=${BASH_REMATCH[1]}
+			rhs=${BASH_REMATCH[2]}
+			# Also held on its own (check-tree): `declare -g $lhs=` evaluates `key[$(...)]` (GHSA-xffx-jj33-p2px).
 			[[ $lhs =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] || continue
+			rhs="${rhs%"${rhs##*[! ]}"}"
 			# PATH and BIN pass the identifier check above. Loud, because a record carrying one is an attack.
 			if is_protected_key "$lhs"; then
 				echo "Warning: $1 tries to bind the protected name $lhs - ignored" >&2
@@ -2355,7 +2359,8 @@ is_ip_status_format_valid() {
 
 # Comment validator
 is_comment_format_valid() {
-	if ! [[ "$1" =~ ^[[:alnum:]][[:alnum:][:space:]._-]{0,64}[[:alnum:]]$ ]]; then
+	# A space, not [[:space:]]: a line break or a tab would end up in the record line.
+	if ! [[ "$1" =~ ^[[:alnum:]][[:alnum:]\ ._-]{0,64}[[:alnum:]]$ ]]; then
 		check_result "$E_INVALID" "invalid $2 format :: $1"
 	fi
 }

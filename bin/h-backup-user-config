@@ -31,11 +31,16 @@ start_time=$(date '+%s')
 tmpdir=$(restic_meta_dir "$user")
 dumpdir=$(restic_dump_dir "$user")
 
-rm -rf "$tmpdir" "$dumpdir"
-mkdir -p "$tmpdir" "$dumpdir"
-# Visible but not enterable.
-chown root:root "$dumpdir"
-chmod 0700 "$dumpdir"
+rm -rf "$tmpdir"
+mkdir -p "$tmpdir"
+# The customer can rename .dumps at any time: made without -p, so a planted name fails, entered without following a
+# link, then written through the open descriptor, so a swap cannot redirect a root write. Visible, not enterable.
+home_run "$user" . -- rm -rf -- .dumps
+(umask 077 && home_run "$user" . -- mkdir -m 0700 -- .dumps) || check_result "$E_FORBIDEN" "cannot create $dumpdir"
+home_cd "$user" .dumps && exec {dump_fd}< . && cd / || check_result "$E_FORBIDEN" "cannot enter $dumpdir"
+[ "$(stat -L -c '%u:%g:%a' "/proc/$$/fd/$dump_fd")" = '0:0:700' ] && [ -z "$(ls -A "/proc/$$/fd/$dump_fd")" ] \
+	|| check_result "$E_FORBIDEN" "$dumpdir is not the empty root directory just made"
+dumpdir="/proc/$$/fd/$dump_fd"
 
 backup_user_dir "$user"
 
@@ -266,7 +271,6 @@ if [ -n "$DB_SYSTEM" ] && [ "$DB" != '*' ]; then
 		grep -F "DB='$database'" $conf > hestia/db.conf
 
 		# Raw: compressing here would kill restic's deduplication.
-		mkdir -p "$dumpdir"
 		dump="$dumpdir/$database.$TYPE.sql"
 		grants="$tmpdir/db/$database/conf/$database.$TYPE.$DBUSER"
 		if [ ! -f "$dump" ]; then

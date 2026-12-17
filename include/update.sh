@@ -537,7 +537,7 @@ UPDATE_CALLABLE=(proc_hardening_apply customer_php_limit_apply panel_session_cle
 	exim_authresults_apply mysql_grants_escape_apply filemanager_route_apply
 	nginx_early_data_off_apply exim_null_sender_domain_apply dovecot_mail_compress_apply
 	php_meta_off_apply backup_export_protect_apply opcache_isolation_apply web_isolation_apply fpm_per_customer_apply
-	apache_cgi_off_apply apache_nocgi_apply exim_local_delivery_off_apply sieve_lda_conf_apply light_green_theme_off_apply
+	apache_cgi_off_apply apache_nocgi_apply apache_dotfiles_apply exim_local_delivery_off_apply sieve_lda_conf_apply light_green_theme_off_apply
 	panel_logo_csp_apply pma_accent_apply customer_fpm_unit_apply suspended_user_lock_apply)
 
 upd_act_key_set() {
@@ -1225,9 +1225,9 @@ apache_cgi_off_apply() {
 
 # A reload, not a restart, and only after the config test. Without a loaded deny the file goes again, so the entry stays
 # open: on a config the deny breaks, and on a reload that fails.
-apache_nocgi_apply() {
-	local t=/etc/apache2/conf.d/hestia-nocgi.conf
-	cp -f "$HESTIA/share/apache2/hestia-nocgi.conf" "$t" || {
+apache_conf_d_apply() { # NAME: share/apache2/NAME into /etc/apache2/conf.d
+	local t="/etc/apache2/conf.d/$1"
+	cp -f "$HESTIA/share/apache2/$1" "$t" || {
 		echo "Warning: $t could not be written" >&2
 		return 0
 	}
@@ -1242,6 +1242,9 @@ apache_nocgi_apply() {
 	fi
 	return 0
 }
+
+apache_nocgi_apply() { apache_conf_d_apply hestia-nocgi.conf; }
+apache_dotfiles_apply() { apache_conf_d_apply hestia-dotfiles.conf; }
 
 # suspended_user_lock_apply: every suspended account and its second accounts expired, and locked unless the policy lets
 # them look, as h-suspend-user does.

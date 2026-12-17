@@ -68,6 +68,34 @@
         "/etc/logrotate.d/hestia"
       ],
       "reversible": true
+    },
+    {
+      "id": "apache-deny-dotfiles",
+      "description": "apache refuses every dot path but /.well-known/ server-wide, as nginx does in front of it: in the both model every process on the box reached a customer's .env through the backend port, apache-only served it publicly. apache reloads after its config test, and the entry stays open until it has. nginx-only gets it with the switch back to apache",
+      "conditions": [
+        {
+          "type": "key_is",
+          "name": "WEB_SYSTEM",
+          "value": "apache2"
+        },
+        {
+          "type": "command_exists",
+          "name": "apache2ctl"
+        },
+        {
+          "type": "file_differs",
+          "source": "share/apache2/hestia-dotfiles.conf",
+          "target": "/etc/apache2/conf.d/hestia-dotfiles.conf"
+        }
+      ],
+      "action": {
+        "type": "function_call",
+        "function": "apache_dotfiles_apply"
+      },
+      "paths": [
+        "/etc/apache2/conf.d/hestia-dotfiles.conf"
+      ],
+      "reversible": false
     }
   ]
 }

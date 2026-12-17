@@ -268,6 +268,15 @@ function deny_root_target(): void
 // about today's body into a checked promise, and callers are entitled to drop their own is_array()
 // on the strength of it. It also states the limit - a command whose JSON is a SCALAR loses its
 // value here, silently, so those callers take cli_value() below.
+// The webmail address of one domain from h-list-mail-domain json, https with the mail SSL; "" while webmail is off.
+function mail_webmail_url(array $mail_domain): string
+{
+	if (empty($mail_domain["WEBMAIL"]) || $mail_domain["WEBMAIL"] === "disabled" || empty($mail_domain["WEBMAIL_ALIAS"])) {
+		return "";
+	}
+	return (($mail_domain["SSL"] ?? "") === "yes" ? "https://" : "http://") . $mail_domain["WEBMAIL_ALIAS"];
+}
+
 function cli_json($cmd): array
 {
 	$output = [];

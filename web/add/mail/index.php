@@ -24,6 +24,7 @@ if (!empty($v_domain)) {
 	$data = json_decode(implode("", $output), true);
 	unset($output);
 	$v_webmail_alias = $data[$v_domain]["WEBMAIL_ALIAS"];
+	$v_webmail_url = mail_webmail_url($data[$v_domain] ?? []);
 }
 
 // One gate per conditional control, for render and POST alike; on a new domain "not installed" means "off".

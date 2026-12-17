@@ -453,7 +453,7 @@ echo "Build version ${BUILD_VER}${_build_release}, with Nginx version $NGINX_V, 
 HESTIA_V="${BUILD_VER}_${BUILD_ARCH}"
 # List of supported OS releases for Hestia used for crossbuilding.
 supported_os="debian11 debian12 debian13 ubuntu22.04 ubuntu24.04 ubuntu26.04"
-OPENSSL_V='3.5.9'
+OPENSSL_V='3.5.10'
 PCRE_V='10.49'
 ZLIB_V='1.4'
 
@@ -473,7 +473,7 @@ timestamp() {
 if [ "$dontinstalldeps" != 'true' ]; then
 	# Install needed software
 	# Set package dependencies for compiling
-	SOFTWARE='wget tar git curl ca-certificates build-essential libxml2-dev libz-dev libzip-dev libgmp-dev libcurl4-openssl-dev unzip openssl libssl-dev pkg-config libsqlite3-dev libonig-dev lsb-release'
+	SOFTWARE='wget tar git curl ca-certificates build-essential libxml2-dev libz-dev libzip-dev libgmp-dev libcurl4-openssl-dev unzip openssl libssl-dev pkg-config libsqlite3-dev libonig-dev libsodium-dev libpq-dev libbz2-dev libpng-dev libjpeg-dev lsb-release'
 	echo "Updating system APT repositories..."
 	apt-get -qq update
 	echo "Installing dependencies for compilation..."
@@ -752,6 +752,12 @@ if [ "$PHP_B" = true ]; then
 			--with-curl \
 			--with-zip \
 			--with-gmp \
+			--with-sodium \
+			--with-pgsql \
+			--with-bz2 \
+			--with-zlib \
+			--enable-gd \
+			--with-jpeg \
 			--enable-mbstring
 	fi
 
@@ -794,12 +800,13 @@ if [ "$PHP_B" = true ]; then
 
 	# Extract correct libs as depends
 	PHP_BIN="$BUILD_DIR_HESTIAPHP/usr/local/hestia/php/sbin/hestia-php"
-	LIBZIP_DEP=$(detect_pkg_from_elf "$PHP_BIN" "libzip")
-	ONIG_DEP=$(detect_pkg_from_elf "$PHP_BIN" "libonig")
-	sed -i \
-		-e "s/@LIBZIP_DEP@/${LIBZIP_DEP}/g" \
-		-e "s/@ONIG_DEP@/${ONIG_DEP}/g" \
-		"$BUILD_DIR_HESTIAPHP/DEBIAN/control"
+	# Libraries not found in the binary are skipped, so Depends never gets empty entries
+	LIB_DEPS=""
+	for lib in libzip libonig libsodium libpq libbz2 libpng libjpeg; do
+		lib_pkg=$(detect_pkg_from_elf "$PHP_BIN" "$lib")
+		[ -n "$lib_pkg" ] && LIB_DEPS="${LIB_DEPS}, ${lib_pkg}"
+	done
+	sed -i "s/@LIB_DEPS@/${LIB_DEPS}/g" "$BUILD_DIR_HESTIAPHP/DEBIAN/control"
 
 	get_branch_file 'src/deb/php/copyright' "$BUILD_DIR_HESTIAPHP/DEBIAN/copyright"
 	get_branch_file 'src/deb/php/postinst' "$BUILD_DIR_HESTIAPHP/DEBIAN/postinst"

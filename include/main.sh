@@ -618,7 +618,7 @@ package_key_value() {
 is_package_full() {
 	case "$1" in
 		WEB_DOMAINS) used=$(wc -l $USER_DATA/web.conf) ;;
-		WEB_ALIASES) used=$(echo $aliases | tr ',' '\n' | wc -l) ;;
+		WEB_ALIASES) used=$(echo "$aliases" | tr ',' '\n' | grep -c .) ;;
 		MAIL_DOMAINS) used=$(wc -l $USER_DATA/mail.conf) ;;
 		MAIL_ACCOUNTS) used=$(wc -l $USER_DATA/mail/$domain.conf) ;;
 		DATABASES) used=$(wc -l $USER_DATA/db.conf) ;;

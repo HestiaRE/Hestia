@@ -25,6 +25,9 @@ the releases of the command audit, into another.
 
 ### Fixed
 
+- **Apache served dot files such as `.env` and `.git/`** (#1579). nginx refuses every dot path but `/.well-known/`,
+  the Apache vhost only `.ht*`: apache-only served them publicly, and in front of nginx every process on the box reached
+  them through the backend port. Apache now refuses the same set server-wide, which no `.htaccess` can lift.
 - **A zone in /etc/hosts or named like the box read as delegated elsewhere** (#1573). systemd-resolved 259 answers
   such a name itself, NS with nothing, and the zone page said nobody reads the zone at the provider. The DNS compare
   now asks resolved's uplinks directly, as the PTR check already did; the zone page shows the delegation's note.

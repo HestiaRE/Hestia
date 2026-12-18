@@ -96,6 +96,27 @@
         "/etc/apache2/conf.d/hestia-dotfiles.conf"
       ],
       "reversible": false
+    },
+    {
+      "id": "apache-docker-dotfiles",
+      "description": "A docker domain on apache keeps dot paths but /.well-known/ from its container as well: ProxyPass hands a request on before hestia-dotfiles.conf is asked, so a container's .env was public on apache-only. The web domains of every customer with such a vhost are rendered anew; a suspended customer takes it with h-unsuspend-user",
+      "conditions": [
+        {
+          "type": "key_is",
+          "name": "WEB_SYSTEM",
+          "value": "apache2"
+        },
+        {
+          "type": "docker_vhost_dotfiles_open"
+        }
+      ],
+      "action": {
+        "type": "function_call",
+        "function": "docker_vhost_dotfiles_apply"
+      },
+      "after": "0.45/apache-deny-dotfiles",
+      "paths": [],
+      "reversible": false
     }
   ]
 }

@@ -212,6 +212,26 @@ upd_cond_customer_fpm_unit_behind() {
 	return 1
 }
 
+# docker_vhost_dotfiles_open: an apache vhost of a customer who is not suspended, rendered from the docker template
+# without the dot path exemption, so ProxyPass hands a .env to the container before hestia-dotfiles.conf sees it. Found
+# by content in the homes; a suspended customer takes it when h-unsuspend-user renders anew.
+upd_cond_docker_vhost_dotfiles_open() {
+	[ -n "$(_upd_docker_vhosts_open)" ]
+}
+
+_upd_docker_vhosts_open() { # the customers, one per line
+	local f u
+	for f in "$HOMEDIR"/*/conf/web/*/apache2.conf "$HOMEDIR"/*/conf/web/*/apache2.ssl.conf; do
+		[ -e "$f" ] || continue
+		grep -q 'Docker Proxy Domain Template' "$f" || continue
+		grep -qF 'ProxyPassMatch "/\.(?!well-known/)" "!"' "$f" && continue
+		u=${f#"$HOMEDIR"/}
+		u=${u%%/*}
+		[ -f "$CONF_DIR/users/$u/user.conf" ] || continue
+		grep -q "^SUSPENDED='yes'" "$CONF_DIR/users/$u/user.conf" || echo "$u"
+	done | sort -u
+}
+
 # suspended_user_open: a suspended account that SSH and SFTP still let in, as the policy for a read-only look did
 # before 0.44. The account's own expiry decides; its second accounts were open or closed with it.
 upd_cond_suspended_user_open() {
@@ -537,7 +557,8 @@ UPDATE_CALLABLE=(proc_hardening_apply customer_php_limit_apply panel_session_cle
 	exim_authresults_apply mysql_grants_escape_apply filemanager_route_apply
 	nginx_early_data_off_apply exim_null_sender_domain_apply dovecot_mail_compress_apply
 	php_meta_off_apply backup_export_protect_apply opcache_isolation_apply web_isolation_apply fpm_per_customer_apply
-	apache_cgi_off_apply apache_nocgi_apply apache_dotfiles_apply exim_local_delivery_off_apply sieve_lda_conf_apply light_green_theme_off_apply
+	apache_cgi_off_apply apache_nocgi_apply apache_dotfiles_apply docker_vhost_dotfiles_apply exim_local_delivery_off_apply
+	sieve_lda_conf_apply light_green_theme_off_apply
 	panel_logo_csp_apply pma_accent_apply customer_fpm_unit_apply suspended_user_lock_apply)
 
 upd_act_key_set() {
@@ -655,6 +676,9 @@ upd_condition() {
 			"upd_cond_$t" "$@"
 			;;
 		fpm_per_customer_behind | apache_cgi_present | customer_fpm_unit_behind | suspended_user_open)
+			"upd_cond_$t" "$@"
+			;;
+		docker_vhost_dotfiles_open)
 			"upd_cond_$t" "$@"
 			;;
 		*)
@@ -1245,6 +1269,23 @@ apache_conf_d_apply() { # NAME: share/apache2/NAME into /etc/apache2/conf.d
 
 apache_nocgi_apply() { apache_conf_d_apply hestia-nocgi.conf; }
 apache_dotfiles_apply() { apache_conf_d_apply hestia-dotfiles.conf; }
+
+# docker_vhost_dotfiles_apply: the web domains of every customer docker_vhost_dotfiles_open names rendered anew, then
+# apache reloaded once it accepts them.
+docker_vhost_dotfiles_apply() {
+	local u failed=''
+	while IFS= read -r u; do
+		[ -n "$u" ] || continue
+		"$BIN/h-rebuild-web-domains" "$u" no > /dev/null 2>&1 || failed="$failed $u"
+	done < <(_upd_docker_vhosts_open)
+	[ -z "$failed" ] || echo "Warning: the web rebuild failed for$failed, run h-rebuild-web-domains USER" >&2
+	if apache2ctl -t > /dev/null 2>&1; then
+		systemctl reload apache2 > /dev/null 2>&1 || echo "Warning: apache2 did not reload: journalctl -u apache2" >&2
+	else
+		echo "[ ! ] apache2 rejects the rebuilt vhosts and keeps the old ones loaded: apache2ctl -t" >&2
+	fi
+	return 0
+}
 
 # suspended_user_lock_apply: every suspended account and its second accounts expired, and locked unless the policy lets
 # them look, as h-suspend-user does.

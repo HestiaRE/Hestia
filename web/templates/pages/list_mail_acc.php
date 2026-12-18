@@ -1,9 +1,3 @@
-<?php
-$v_webmail_alias = "webmail";
-if (!empty($_SESSION["WEBMAIL_ALIAS"])) {
-	$v_webmail_alias = $_SESSION["WEBMAIL_ALIAS"];
-}
-?>
 <!-- Begin toolbar -->
 <div class="toolbar">
 	<div class="toolbar-inner">
@@ -197,11 +191,11 @@ if (!empty($_SESSION["WEBMAIL_ALIAS"])) {
 					<ul class="units-table-row-actions">
 						<?php if ($read_only === "true") { ?>
 							<!-- Restrict the ability to edit, delete, or suspend domain items when impersonating 'admin' account -->
-							<?php if ($data[$key]["SUSPENDED"] != "yes") { ?>
+							<?php if ($data[$key]["SUSPENDED"] != "yes" && $v_webmail_url !== "") { ?>
 								<li class="units-table-row-action" data-key-action="href">
 									<a
 										class="units-table-row-action-link"
-										href="http://<?= tohtml($v_webmail_alias) ?>.<?= tohtml($_GET["domain"]) ?>/?<?= tohtml(http_build_query(["_user" => $key . '@' . $_GET["domain"]])) ?>"
+										href="<?= tohtml($v_webmail_url) ?>/?<?= tohtml(http_build_query(["_user" => $key . '@' . $_GET["domain"]])) ?>"
 										target="_blank"
 										title="<?= tohtml(_("Open Webmail")) ?>"
 									>
@@ -213,11 +207,11 @@ if (!empty($_SESSION["WEBMAIL_ALIAS"])) {
 						<?php } else { ?>
 							<?php if ($data[$key]["SUSPENDED"] == "no") { ?>
 								<?php if ($_SESSION["WEBMAIL_SYSTEM"]) { ?>
-									<?php if (!empty($v_domain_webmail)) { ?>
+									<?php if ($v_webmail_url !== "") { ?>
 										<li class="units-table-row-action" data-key-action="href">
 											<a
 												class="units-table-row-action-link"
-												href="http://<?= tohtml($v_webmail_alias) ?>.<?= tohtml($_GET["domain"]) ?>/?<?= tohtml(http_build_query(["_user" => $key . '@' . $_GET["domain"]])) ?>"
+												href="<?= tohtml($v_webmail_url) ?>/?<?= tohtml(http_build_query(["_user" => $key . '@' . $_GET["domain"]])) ?>"
 												target="_blank"
 												title="<?= tohtml(_("Open Webmail")) ?>"
 											>

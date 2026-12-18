@@ -4,7 +4,8 @@
 #
 # example: h-add-web-domain-backend admin example.com default yes
 #
-# Writes the PHP-FPM pool of a web domain from its record and a pool profile.
+# Writes the PHP-FPM pool of a web domain from its record and a pool profile. PHP none and a docker domain get none:
+# their pool goes, and the customer's PHP master follows.
 
 user=$1
 domain=$2

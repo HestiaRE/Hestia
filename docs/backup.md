@@ -194,12 +194,19 @@ exclusion list and a copy of the repository key. Without restic and without the 
 stays knowable what a customer had.
 
 **One stage per run**, `/backup/restic-stage.$user/` (root, 0700), gone when the run ends:
-`meta/` becomes the package, `dumps/` holds the database dumps raw and goes into the repository
+`meta/` becomes the package, `dumps/` holds the database dumps and goes into the repository
 as the snapshot's second path beside the home. Outside the home, because the customer owns it and
 could swap a directory there before restic reads it, and the restore imports a dump with the
-admin account; the restore takes the dumps from the path the snapshot names. Raw on purpose: it
-deduplicates against the previous snapshot far better than compressed, which shifts every block
-boundary on each change.
+admin account; the restore takes the dumps from the path the snapshot names. The price: the stage
+sits on the disk of `/backup`, not of `/home` - `BACKUP_TEMP` moves it - and it no longer counts
+against the customer's quota.
+
+**`BACKUPS_STAGE` in the package** decides how the dumps lie there. `raw` (default) deduplicates
+against the previous snapshot far better, since a compressor shifts every block boundary on each
+change; on a real 8.8 GB Magento dump a later run added about 60 MB raw against 130-140 MB with
+gzip. `gzip` streams the dump through `gzip --rsyncable`, so the stage needs the compressed size
+only, for a repository that grows faster. The space check measures with the same codec, and the
+restore goes by what the snapshot carries, so changing the value later breaks no older snapshot.
 
 Snapshot and package are paired in **both** directions - the snapshot carries a
 `meta:$user.<stamp>` tag, the package names the snapshot id. A package counts as an

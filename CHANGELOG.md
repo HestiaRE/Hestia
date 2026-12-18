@@ -13,6 +13,12 @@ the releases of the command audit, into another.
 
 ## Unreleased
 
+### Added
+
+- **restic dumps can lie compressed** (#825). The package value `BACKUPS_STAGE` takes `gzip` beside the default `raw`:
+  the dump streams through `gzip --rsyncable`, so the run needs only the compressed size free, for a repository that
+  grows faster, since a raw dump deduplicates far better. The restore goes by what the snapshot carries.
+
 ### Changed
 
 - **The darkred accent is dark red in the dark theme too** (#1577). It read almost pink there; it now takes

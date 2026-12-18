@@ -15,7 +15,7 @@ source $HESTIA/include/main.sh
 source_conf "$HESTIA/conf/hestia.conf"
 json_list() {
 	echo '{'
-	json_escape PACKAGE WEB_TEMPLATE BACKEND_TEMPLATE PROXY_TEMPLATE WEB_DOMAINS WEB_ALIASES MAIL_DOMAINS MAIL_ACCOUNTS RATE_LIMIT DATABASES CRON_JOBS DISK_QUOTA DOCKER_LIMIT BANDWIDTH SHELL BACKUPS BACKUPS_MODE TIME DATE
+	json_escape PACKAGE WEB_TEMPLATE BACKEND_TEMPLATE PROXY_TEMPLATE WEB_DOMAINS WEB_ALIASES MAIL_DOMAINS MAIL_ACCOUNTS RATE_LIMIT DATABASES CRON_JOBS DISK_QUOTA DOCKER_LIMIT BANDWIDTH SHELL BACKUPS BACKUPS_MODE BACKUPS_STAGE TIME DATE
 	printf '    "%s": {\n' "$PACKAGE"
 	printf '        "WEB_TEMPLATE": "%s",\n' "$WEB_TEMPLATE"
 	printf '        "BACKEND_TEMPLATE": "%s",\n' "$BACKEND_TEMPLATE"
@@ -33,6 +33,7 @@ json_list() {
 	printf '        "SHELL": "%s",\n' "$SHELL"
 	printf '        "BACKUPS": "%s",\n' "$BACKUPS"
 	printf '        "BACKUPS_MODE": "%s",\n' "${BACKUPS_MODE:-full}"
+	printf '        "BACKUPS_STAGE": "%s",\n' "${BACKUPS_STAGE:-raw}"
 	printf '        "TIME": "%s",\n' "$TIME"
 	printf '        "DATE": "%s"\n' "$DATE"
 	echo '    }'

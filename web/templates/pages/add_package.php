@@ -74,6 +74,17 @@
 					<?php endif; ?>
 				</select>
 			</div>
+			<?php if ($offer_backups_stage) { ?>
+				<div class="u-mb10">
+					<label for="v_backups_stage" class="form-label"><?= tohtml(_("restic database dumps")) ?></label>
+					<select class="form-select" name="v_backups_stage" id="v_backups_stage">
+						<option value="raw"><?= tohtml(_("Uncompressed (smallest repository)")) ?></option>
+						<option value="gzip" <?php if ('gzip' == trim($v_backups_stage, "'")): ?>
+							selected
+						<?php endif; ?>><?= tohtml(_("gzip (less temporary space)")) ?></option>
+					</select>
+				</div>
+			<?php } ?>
 			<details class="collapse" id="web-options">
 				<summary class="collapse-header">
 					<?= tohtml(_("WEB")) ?>

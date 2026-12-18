@@ -1618,12 +1618,13 @@ restic_excludes() {
 # What the dumps really weigh, measured with the command that writes them: a probe with its own
 # command line drifts. Bytes; a failed dump returns 1 and no number.
 restic_dump_size_measured() {
-	local _u="$1" _line _db _type _sum=0 _bytes _rc _scratch
+	local _u="$1" _line _db _type _sum=0 _bytes _rc _scratch _pack=(cat)
 	local database TYPE HOST USER PASSWORD PORT mycnf host_str
 	[ -f "$CONF_DIR/users/$_u/db.conf" ] || {
 		echo 0
 		return 0
 	}
+	restic_stage_gzip "$_u" && _pack=(gzip --rsyncable -n)
 	_scratch=$(mktemp -d) || return 1
 	while read -r _line; do
 		_db=$(sed -n "s/.*DB='\([^']*\)'.*/\1/p" <<< "$_line")
@@ -1640,12 +1641,12 @@ restic_dump_size_measured() {
 			case "$_type" in
 				mysql)
 					mysql_connect "$HOST"
-					mysql_dump /dev/stdout "$_db" | wc -c
+					mysql_dump /dev/stdout "$_db" | "${_pack[@]}" | wc -c
 					exit "${PIPESTATUS[0]}"
 					;;
 				pgsql)
 					psql_connect "$HOST"
-					psql_dump /dev/stdout "$_db" | wc -c
+					psql_dump /dev/stdout "$_db" | "${_pack[@]}" | wc -c
 					exit "${PIPESTATUS[0]}"
 					;;
 				*) exit 1 ;;
@@ -1750,6 +1751,11 @@ restic_meta_unpack() {
 restic_stage_dir() { echo "${BACKUP_TEMP:-$BACKUP}/restic-stage.$1"; }
 restic_meta_dir() { echo "$(restic_stage_dir "$1")/meta"; }
 restic_dump_dir() { echo "$(restic_stage_dir "$1")/dumps"; }
+# restic_stage_gzip USER: the package's BACKUPS_STAGE. Raw dumps deduplicate best; gzip --rsyncable buys stage space
+# with a faster growing repository. Anything but gzip is raw.
+restic_stage_gzip() {
+	[ "$(sed -n "s/^.*BACKUPS_STAGE='\([^']*\)'.*/\1/p" "$CONF_DIR/users/$1/user.conf" 2> /dev/null | head -1)" = 'gzip' ]
+}
 
 # restic_snapshot_dump_dir USER SNAPSHOT: where SNAPSHOT keeps the dumps, the path beside the home that root named, so a
 # changed BACKUP_TEMP does not lose them.

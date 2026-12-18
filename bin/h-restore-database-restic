@@ -6,7 +6,7 @@
 # example: h-restore-database-restic user snapshot 'user_database,user_database2'
 # example: h-restore-database-restic user snapshot '*'
 #
-# Restores databases from the raw dumps of a restic snapshot.
+# Restores databases from the dumps of a restic snapshot, raw or gzip.
 
 user=$1
 snapshot=$2
@@ -102,9 +102,15 @@ for db in "${databases[@]}"; do
 			restore_parse_record prev_db_keys "$(grep -F "DB='$db'" $USER_DATA/db.conf)"
 		fi
 
-		restic --repo "$REPO$user" --password-file "$USER_DATA/restic.conf" dump "$snapshot" \
-			"$dump_dir/$db.$TYPE.sql" > "$tmpdir/$db.$TYPE.sql"
-		if [ "$?" -ne 0 ] || [ ! -s "$tmpdir/$db.$TYPE.sql" ]; then
+		# By what the snapshot carries, not by the package: BACKUPS_STAGE may have changed since.
+		src="$dump_dir/$db.$TYPE.sql"
+		out="$tmpdir/$db.$TYPE.sql"
+		if ! restic --repo "$REPO$user" --password-file "$USER_DATA/restic.conf" dump "$snapshot" "$src" \
+			> "$out" 2> /dev/null; then
+			restic --repo "$REPO$user" --password-file "$USER_DATA/restic.conf" dump "$snapshot" "$src.gz" \
+				> "$out.gz" && gzip -df "$out.gz"
+		fi
+		if [ "$?" -ne 0 ] || [ ! -s "$out" ]; then
 			check_result "$E_NOTEXIST" "snapshot $snapshot carries no dump for $db"
 		fi
 

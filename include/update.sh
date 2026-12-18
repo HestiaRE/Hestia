@@ -248,9 +248,9 @@ upd_cond_suspended_user_open() {
 }
 
 # mail_conf_open: a mail domain's conf/mail directory that is not root's 751, holds a file others than root may write,
-# an nginx.* or apache2.* root does not own, or another file neither root, exim nor dovecot owns. Found from the directories, so a domain without a record counts as well; a home
-# whose name is no account does not, as mail_conf_perms_apply leaves it. Not covered: ssl/ (mail_ssl_modes) and a
-# domain directory that is a link.
+# an nginx.* or apache2.* root does not own, or another file neither root, exim nor dovecot owns. Found from the
+# directories, so a domain without a record counts as well; a home whose name is no account does not, as
+# mail_conf_perms_apply leaves it. Not covered: ssl/ (mail_ssl_modes) and a domain directory that is a link.
 upd_cond_mail_conf_open() {
 	local d u f
 	local -a incl=(\( -name 'nginx.*' -o -name 'apache2.*' \)) mine=(-user root)

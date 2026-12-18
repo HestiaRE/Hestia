@@ -1,10 +1,10 @@
 #!/bin/bash
-# info: stage a restic run - metadata into the package directory, raw dumps into the home
+# info: stage a restic run - metadata and raw database dumps into the run's stage
 # options: USER
 #
 # example: h-backup-user-config admin
 #
-# Readable metadata into the package directory, raw database dumps into the stage beside it (restic_dump_dir).
+# Readable metadata and raw database dumps into the run's stage (restic_stage_dir).
 
 user=$1
 
@@ -27,16 +27,14 @@ is_object_unsuspended 'user' 'USER' "$user"
 
 start_time=$(date '+%s')
 
-# Derived, never arguments: both are removed as root below.
+# Derived, never arguments: the stage is removed as root below.
+stage=$(restic_stage_dir "$user")
 tmpdir=$(restic_meta_dir "$user")
 dumpdir=$(restic_dump_dir "$user")
 
-rm -rf "$tmpdir" "$dumpdir"
-mkdir -p "$tmpdir"
+rm -rf "$stage"
 # Without -p: a name someone else put there first fails instead of being written into.
-(umask 077 && mkdir -- "$dumpdir") || check_result "$E_FORBIDEN" "cannot create $dumpdir"
-# A stage of an older run in the home goes, as the customer's.
-home_run "$user" . -- rm -rf -- .dumps
+(umask 077 && mkdir -- "$stage" && mkdir -- "$tmpdir" "$dumpdir") || check_result "$E_FORBIDEN" "cannot create $stage"
 
 backup_user_dir "$user"
 

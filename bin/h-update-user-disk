@@ -23,8 +23,8 @@ IFS=$(echo -en "\n\b")
 
 disk_usage='0'
 # The Docker image store counts here, unlike in h-backup-user: this is what the customer occupies, the
-# archive leaves out what is pulled again. .dumps is the restic stage, not customer data.
-disk_usage=$(du -shm $HOMEDIR/$user --exclude $HOMEDIR/$user/web --exclude $HOMEDIR/$user/mail --exclude $HOMEDIR/$user/conf --exclude $HOMEDIR/$user/.dumps | cut -f 1)
+# archive leaves out what is pulled again.
+disk_usage=$(du -shm $HOMEDIR/$user --exclude $HOMEDIR/$user/web --exclude $HOMEDIR/$user/mail --exclude $HOMEDIR/$user/conf | cut -f 1)
 
 IFS=$OLDIFS
 

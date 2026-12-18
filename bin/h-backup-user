@@ -749,9 +749,9 @@ if [ "$USER" != '*' ]; then
 	set -f
 	i=0
 
-	# leftovers (what a restore handed over) and .dumps (the restic stage) are reserved names: archiving them grows
-	# the archive or carries raw dumps. Fixed list here, not backup-excludes.conf, which the customer can edit.
-	for udir in $(ls -a | grep -E -v "^conf$|^web$|^dns$|^tmp$|^mail$|^leftovers$|^\.dumps$|^\.\.$|^\.$"); do
+	# leftovers (what a restore handed over) is a reserved name: archiving it grows the archive. Fixed list here, not
+	# backup-excludes.conf, which the customer can edit.
+	for udir in $(ls -a | grep -E -v "^conf$|^web$|^dns$|^tmp$|^mail$|^leftovers$|^\.\.$|^\.$"); do
 		exclusion=$(echo "$USER" | tr ',' '\n' | grep -Fx -- "$udir")
 		if [ -z "$exclusion" ]; then
 			((i++))

@@ -55,14 +55,15 @@ fi
 
 stamp=$(date +"%Y-%m-%d_%H-%M-%S")
 backup_stamp_settle
+stage=$(restic_stage_dir "$user")
 meta_dir=$(restic_meta_dir "$user")
 dump_dir=$(restic_dump_dir "$user")
 meta_pkg="$BACKUP/$user/$user.$stamp.meta.tgz"
 backup_user_dir "$user"
 # Every exit removes the stage, not just the successful one.
-trap 'rm -rf "$meta_dir" "$dump_dir"; queue_job_exit' EXIT
+trap 'rm -rf "$stage"; queue_job_exit' EXIT
 # Leftovers first, or yesterday's dump counts as occupied space in the check below.
-rm -rf "$meta_dir" "$dump_dir"
+rm -rf "$stage"
 
 # Measured, not estimated: one dry dump per database says what the stage will really hold.
 need=$(restic_dump_size_measured "$user") \
@@ -89,7 +90,7 @@ case "$REPO" in
 esac
 # The stage's parent stands in for the stage, not yet created. The repository is an argument only when local, so a
 # missing directory is an error rather than a silently dropped demand.
-budget=("${dump_dir%/*}:$need")
+budget=("${stage%/*}:$need")
 [ -n "$repo_dir" ] && budget+=("$repo_dir:$repo_need")
 refusal=$(space_budget_refused "${budget[@]}") || {
 	case "$?" in
@@ -152,7 +153,7 @@ fi
 # The panel pool reads it, the customer must not: it carries pam and the key.
 chown hestia:hestia "$meta_pkg"
 chmod 0640 "$meta_pkg"
-rm -rf "$meta_dir" "$dump_dir"
+rm -rf "$stage"
 echo "$(date "+%F %T") Metadata: $meta_pkg (snapshot $snap_id)" \
 	| tee -a $BACKUP/$user/$user.log
 

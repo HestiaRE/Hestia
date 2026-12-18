@@ -40,7 +40,7 @@ is_restic_repo_configured
 tmpdir=$(mktemp -p "${BACKUP_TEMP:-$BACKUP}" -d) || check_result "$E_NOTEXIST" "Can't create tmp dir"
 trap 'rm -rf "$tmpdir"; queue_job_exit' EXIT
 
-dump_dir=$(restic_snapshot_dump_dir "$user" "$snapshot") || check_result "$E_CONNECT" "cannot read snapshot $snapshot of $user"
+dump_dir=$(restic_snapshot_dump_dir "$user" "$snapshot") || check_result "$E_NOTEXIST" "snapshot $snapshot of $user names no dump stage"
 
 # The metadata is the package beside the repository, not part of the snapshot.
 meta_pkg=$(restic_pkg_for_snapshot "$user" "$snapshot")

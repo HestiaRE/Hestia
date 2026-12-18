@@ -1210,7 +1210,7 @@ mail_ssl_modes() { # USER DOMAIN
 }
 
 # SMTP relay credentials, in clear text for exim, so never with a world bit: box-wide 640 root:Debian-exim, per domain
-# 660 Debian-exim:mail, the modes rebuild_mail_domain_conf gives every file of conf/mail/<domain>. cat > under the
+# 640 Debian-exim:mail, the modes mail_conf_dir_secure gives every data file of conf/mail/<domain>. cat > under the
 # umask left both 644 (#1142).
 smtp_relay_write() { # FILE OWNER MODE HOST PORT USER PASS
 	local tmp

@@ -43,7 +43,7 @@ case "$file" in
 	*) check_result "$E_FORBIDEN" "$file is outside $HOMEDIR/$user" ;;
 esac
 case "$file" in
-	"$(restic_dump_dir "$user")" | "$(restic_dump_dir "$user")"/*)
+	"$(restic_dump_dir_legacy "$user")" | "$(restic_dump_dir_legacy "$user")"/*)
 		check_result "$E_FORBIDEN" "$file is the raw dump stage, restore the database instead"
 		;;
 esac

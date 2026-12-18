@@ -87,9 +87,9 @@ case "$REPO" in
 		fi
 		;;
 esac
-# The home stands in for the stage (not yet created, same filesystem). The repository is an argument only when local,
-# so a missing directory is an error rather than a silently dropped demand.
-budget=("$HOMEDIR/$user:$need")
+# The stage's parent stands in for the stage, not yet created. The repository is an argument only when local, so a
+# missing directory is an error rather than a silently dropped demand.
+budget=("${dump_dir%/*}:$need")
 [ -n "$repo_dir" ] && budget+=("$repo_dir:$repo_need")
 refusal=$(space_budget_refused "${budget[@]}") || {
 	case "$?" in
@@ -120,7 +120,7 @@ while read -r _x; do
 	[ -n "$_x" ] && restic_opts+=(--exclude "$_x")
 done < <(restic_excludes "$user")
 ionice -c2 -n7 nice -n 19 restic --repo "$REPO$user" --limit-upload 10240 "${restic_opts[@]}" \
-	--password-file $USER_DATA/restic.conf --tag "meta:$user.$stamp" backup /home/$user
+	--password-file $USER_DATA/restic.conf --tag "meta:$user.$stamp" backup /home/$user "$dump_dir"
 
 if [ $? -ne 0 ]; then
 	echo "Unable to create the backup" | $SENDMAIL -s "$subj" "$email" "yes"

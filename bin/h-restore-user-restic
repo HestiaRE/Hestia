@@ -78,9 +78,9 @@ if [ -n "$cron" ] && [ "$cron" != 'no' ]; then
 fi
 if [ "$udir" = "yes" ]; then
 	echo "[ * ] Restore user files"
-	# The stage is root-owned raw dumps: the database restore takes them from the snapshot itself.
+	# An older snapshot staged root-owned raw dumps in the home: the database restore takes them from the snapshot.
 	restic_restore_home "$user" "$snapshot" "" --exclude "/home/$user/web/" --exclude "/home/$user/conf" \
-		--exclude "/home/$user/mail" --exclude "$(restic_dump_dir "$user")" || check_result "$?" "Unable to restore user folders"
+		--exclude "/home/$user/mail" --exclude "$(restic_dump_dir_legacy "$user")" || check_result "$?" "Unable to restore user folders"
 fi
 
 rebuild_user_conf

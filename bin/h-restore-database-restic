@@ -40,6 +40,8 @@ is_restic_repo_configured
 tmpdir=$(mktemp -p "${BACKUP_TEMP:-$BACKUP}" -d) || check_result "$E_NOTEXIST" "Can't create tmp dir"
 trap 'rm -rf "$tmpdir"; queue_job_exit' EXIT
 
+dump_dir=$(restic_snapshot_dump_dir "$user" "$snapshot") || check_result "$E_CONNECT" "cannot read snapshot $snapshot of $user"
+
 # The metadata is the package beside the repository, not part of the snapshot.
 meta_pkg=$(restic_pkg_for_snapshot "$user" "$snapshot")
 if [ -z "$meta_pkg" ]; then
@@ -101,7 +103,7 @@ for db in "${databases[@]}"; do
 		fi
 
 		restic --repo "$REPO$user" --password-file "$USER_DATA/restic.conf" dump "$snapshot" \
-			"$(restic_dump_dir "$user")/$db.$TYPE.sql" > "$tmpdir/$db.$TYPE.sql"
+			"$dump_dir/$db.$TYPE.sql" > "$tmpdir/$db.$TYPE.sql"
 		if [ "$?" -ne 0 ] || [ ! -s "$tmpdir/$db.$TYPE.sql" ]; then
 			check_result "$E_NOTEXIST" "snapshot $snapshot carries no dump for $db"
 		fi

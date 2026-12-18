@@ -4,7 +4,7 @@
 #
 # example: h-backup-user-config admin
 #
-# Readable metadata into the package directory, raw database dumps into $HOMEDIR/$user/.dumps.
+# Readable metadata into the package directory, raw database dumps into the stage beside it (restic_dump_dir).
 
 user=$1
 
@@ -31,16 +31,12 @@ start_time=$(date '+%s')
 tmpdir=$(restic_meta_dir "$user")
 dumpdir=$(restic_dump_dir "$user")
 
-rm -rf "$tmpdir"
+rm -rf "$tmpdir" "$dumpdir"
 mkdir -p "$tmpdir"
-# The customer can rename .dumps at any time: made without -p, so a planted name fails, entered without following a
-# link, then written through the open descriptor, so a swap cannot redirect a root write. Visible, not enterable.
+# Without -p: a name someone else put there first fails instead of being written into.
+(umask 077 && mkdir -- "$dumpdir") || check_result "$E_FORBIDEN" "cannot create $dumpdir"
+# A stage of an older run in the home goes, as the customer's.
 home_run "$user" . -- rm -rf -- .dumps
-(umask 077 && home_run "$user" . -- mkdir -m 0700 -- .dumps) || check_result "$E_FORBIDEN" "cannot create $dumpdir"
-home_cd "$user" .dumps && exec {dump_fd}< . && cd / || check_result "$E_FORBIDEN" "cannot enter $dumpdir"
-[ "$(stat -L -c '%u:%g:%a' "/proc/$$/fd/$dump_fd")" = '0:0:700' ] && [ -z "$(ls -A "/proc/$$/fd/$dump_fd")" ] \
-	|| check_result "$E_FORBIDEN" "$dumpdir is not the empty root directory just made"
-dumpdir="/proc/$$/fd/$dump_fd"
 
 backup_user_dir "$user"
 

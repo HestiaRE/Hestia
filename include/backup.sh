@@ -1745,7 +1745,20 @@ restic_meta_unpack() {
 
 # Derived, never an argument: the stager removes both as root.
 restic_meta_dir() { echo "${BACKUP_TEMP:-$BACKUP}/restic-meta.$1"; }
-restic_dump_dir() { echo "$HOMEDIR/$1/.dumps"; }
+# The dumps stage beside the metadata, outside the home: there the customer could swap the directory between the dump and
+# restic's read, and the restore imports with the admin account. Snapshots before 0.45 keep them in ~/.dumps.
+restic_dump_dir() { echo "${BACKUP_TEMP:-$BACKUP}/restic-dumps.$1"; }
+restic_dump_dir_legacy() { echo "$HOMEDIR/$1/.dumps"; }
+
+# restic_snapshot_dump_dir USER SNAPSHOT: where SNAPSHOT keeps the dumps. root names every path a snapshot holds, so the
+# one that is not the home is the stage; a snapshot of the home alone is from before 0.45.
+restic_snapshot_dump_dir() {
+	local json p
+	json=$(restic --repo "$REPO$1" --password-file "$CONF_DIR/users/$1/restic.conf" --json snapshots "$2" 2> /dev/null) \
+		|| return 1
+	p=$(jq -r --arg h "$HOMEDIR/$1" '.[0].paths[]? | select(. != $h)' <<< "$json" | head -1)
+	echo "${p:-$(restic_dump_dir_legacy "$1")}"
+}
 
 # restic_restore_home USER SNAPSHOT REL [--exclude PATH]...: /home/USER/REL from SNAPSHOT, REL empty for the whole home.
 # restic writes as root into a stage beside the homes, where the customer swaps nothing; the customer then hardlinks it

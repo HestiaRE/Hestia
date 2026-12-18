@@ -67,7 +67,7 @@ Within a run, each member is written as a diff only if that saves at least half
 /backup/$user/$user.log
 /backup/$user/$user.<stamp>.meta.tgz    restic only: the readable metadata package
 /backup/<repo>/$user/                   restic only: one repository per customer
-/home/$user/.dumps/                     restic only: the staging tree, raw
+/backup/restic-dumps.$user/             restic only: the raw dumps during a run (BACKUP_TEMP if set)
 ```
 
 A hand-placed migration archive may also lie **flat in `/backup/`**. Those two places
@@ -193,9 +193,12 @@ but only with a shared key - and then every customer could read every backup.
 exclusion list and a copy of the repository key. Without restic and without the key it
 stays knowable what a customer had.
 
-**Payload goes into the repository**, staged raw under `/home/$user/.dumps`. Raw on
-purpose: it deduplicates against the previous snapshot far better than compressed, which
-shifts every block boundary on each change.
+**Payload goes into the repository**: the home, and the database dumps staged raw in
+`/backup/restic-dumps.$user` as a second path of the same snapshot. Outside the home, because the
+customer owns it and could swap a directory there between the dump and restic's read, and the
+restore imports a dump with the admin account. Raw on purpose: it deduplicates against the
+previous snapshot far better than compressed, which shifts every block boundary on each change.
+A snapshot from before 0.45 keeps its dumps in `/home/$user/.dumps`; the restore reads either.
 
 Snapshot and package are paired in **both** directions - the snapshot carries a
 `meta:$user.<stamp>` tag, the package names the snapshot id. A package counts as an

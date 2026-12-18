@@ -30,9 +30,12 @@ the releases of the command audit, into another.
   its `*.conf_*`. It is now root's 751 with files at 640; exim and dovecot only read there. The update sets every
   domain so and parks an `nginx.*` or `apache2.*` file root does not own in `/etc/hestia/users/USER/mail-parked`,
   naming it; that directory stays on the box and out of backups.
-- **A restic run could be made to write its database dumps elsewhere** (upstream 1.10.11). `~/.dumps` was made with
-  `mkdir -p` and then chowned, so a link the customer put there in time was followed. It is now made only when absent,
-  entered without following a link, checked to be root's empty 700, and written through the open directory.
+- **A restic run could be made to write or read its database dumps elsewhere** (upstream 1.10.11). `~/.dumps` was
+  made with `mkdir -p` and then chowned, so a link the customer put there in time was followed, and the customer could
+  swap the directory before restic read it, for a dump the restore then imported with the admin account. The dumps now
+  stage in `/backup/restic-dumps.USER`, root's, as a second path of the snapshot; the restore takes them from the path
+  the snapshot names and reads `~/.dumps` only for a snapshot from before. The first run after the update rescans the
+  home, as the snapshot's paths changed; nothing is uploaded twice.
 - **A zone in /etc/hosts or named like the box read as delegated elsewhere** (#1573). systemd-resolved 259 answers
   such a name itself, NS with nothing, and the zone page said nobody reads the zone at the provider. The DNS compare
   now asks resolved's uplinks directly, as the PTR check already did; the zone page shows the delegation's note.

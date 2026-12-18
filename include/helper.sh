@@ -882,6 +882,13 @@ exim_local_delivery_off_apply() {
 	exim_template_patch 0.43/exim-local-delivery.patch
 }
 
+# An application on the box saying HELO 127.0.0.1 was dropped as a bare IP.
+exim_local_submission_apply() {
+	exim_template_patch 0.45/exim-local-submission.patch \
+		|| echo '[ ! ] /etc/exim4/exim4.conf.template did not take the accept for local submissions'
+	return 0
+}
+
 # Same line as share/panel-caddy/hestia.conf, after the header block.
 panel_logo_csp_apply() {
 	local l='    header /images/custom/* Content-Security-Policy "default-src '"'none'; style-src 'unsafe-inline'; sandbox"'"'

@@ -132,6 +132,45 @@
       },
       "paths": [],
       "reversible": false
+    },
+    {
+      "id": "exim-local-submission",
+      "description": "Mail submitted from the box itself (sendmail -bs, an application on loopback) skips exim's HELO and DNS checks, which dropped an application saying HELO 127.0.0.1. Patched into a file the operator may have edited",
+      "conditions": [
+        {
+          "type": "key_is",
+          "name": "MAIL_SYSTEM",
+          "value": "exim4"
+        },
+        {
+          "type": "file_patch_pending",
+          "source": "share/updates/patches/0.45/exim-local-submission.patch",
+          "target": "/etc/exim4/exim4.conf.template"
+        }
+      ],
+      "action": {
+        "type": "function_call",
+        "function": "exim_local_submission_apply"
+      },
+      "paths": [
+        "/etc/exim4/exim4.conf.template"
+      ],
+      "reversible": false
+    },
+    {
+      "id": "suspend-503",
+      "description": "A web domain suspended by the administrator answers 503 with Retry-After instead of 200, so search engines keep the site and do not index the suspension page; an offline domain's 503 carries Retry-After too. The affected customers' web domains are rendered anew",
+      "conditions": [
+        {
+          "type": "suspend_vhost_behind"
+        }
+      ],
+      "action": {
+        "type": "function_call",
+        "function": "suspend_vhost_apply"
+      },
+      "paths": [],
+      "reversible": false
     }
   ]
 }

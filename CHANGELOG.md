@@ -45,6 +45,20 @@ the releases of the command audit, into another.
   swap the directory before restic read it, for a dump the restore then imported with the admin account. A run now
   stages in one root directory outside the home, `/backup/restic-stage.USER` (metadata and dumps), gone when it ends;
   the dumps are the snapshot's second path, and the restore takes them from there.
+- **A web domain suspended by the administrator answered 200** (upstream 1.10.11). Search engines indexed the
+  suspension page in place of the site; it now answers 503 with `Retry-After`, and an offline domain's 503 carries one
+  too. The update renders the affected domains anew.
+- **Exim dropped mail an application on the box handed it over loopback** (upstream 1.10.11). A HELO of `127.0.0.1`
+  or `[127.0.0.1]` hit the bare-IP and own-address checks meant for the outside; submissions from the box now skip them.
+- **A package with no web aliases could add no web domain** (upstream 1.10.11). An empty alias list counted as one
+  alias; it now counts as none, and such a package gets no www alias either.
+- **A config line without "=" still bound a key** (upstream 1.10.11). `source_conf` split at a space as well, so a
+  value that ran over a line could set a key of its own; a firewall comment now holds spaces but no tab or line break.
+- **A web domain turned into a docker domain left its PHP pool running.** The pool file went, but the customer's PHP
+  master was not told: it kept the pool loaded, or ran on with none. It now drops the pool or stops.
+- Panel: the webmail address in the mail account settings, the account list and the credentials mail follows the
+  domain, https with mail SSL and absent while webmail is off; the Cron tooltip shows the job count, not the web
+  domains; the FTP credentials mail uses the `ftp_credentials` template the examples ship (all upstream 1.10.11).
 - **A zone in /etc/hosts or named like the box read as delegated elsewhere** (#1573). systemd-resolved 259 answers
   such a name itself, NS with nothing, and the zone page said nobody reads the zone at the provider. The DNS compare
   now asks resolved's uplinks directly, as the PTR check already did; the zone page shows the delegation's note.

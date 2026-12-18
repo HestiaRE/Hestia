@@ -5,7 +5,7 @@
 # example: h-add-web-domain admin wonderland.com 192.18.22.43 yes www.wonderland.com
 #
 # Adds a web domain on IP, or on the user's default address. Without ALIASES it gets a www alias (none on a
-# subdomain); "none" means no alias at all. An address with a NAME adds <domain-dashed>.<name> for testing.
+# subdomain or in a package without aliases); "none" means no alias at all. An address with a NAME adds <domain-dashed>.<name> for testing.
 
 user=$1
 domain=$2
@@ -152,7 +152,8 @@ if [ -n "$WEB_BACKEND" ]; then
 	check_result $? "Backend error" > /dev/null
 fi
 
-if [ "$aliases" = 'none' ]; then
+# A package without aliases gets no www either.
+if [ "$aliases" = 'none' ] || [ "$WEB_ALIASES" = '0' ]; then
 	ALIAS=''
 else
 	ALIAS="www.$domain"

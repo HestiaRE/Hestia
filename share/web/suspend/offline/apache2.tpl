@@ -16,6 +16,7 @@
     ErrorDocument 503 /offline/index.html
     Alias /offline/ %docroot%/
     RedirectMatch 503 ^/(?!offline/|\.well-known/)
+    Header always set Retry-After "3600" "expr=%{REQUEST_STATUS} == 503"
     IncludeOptional %home%/%user%/conf/web/%domain%/%web_system%.conf_letsencrypt
 
     <Directory %docroot%>
@@ -44,6 +45,7 @@
     ErrorDocument 503 /offline/index.html
     Alias /offline/ %docroot%/
     RedirectMatch 503 ^/(?!offline/|\.well-known/)
+    Header always set Retry-After "3600" "expr=%{REQUEST_STATUS} == 503"
     IncludeOptional %home%/%user%/conf/web/%domain%/%web_system%.ssl.conf_letsencrypt
 
     <Directory %docroot%>

@@ -156,6 +156,9 @@ acl_check_mail:
 	deny    condition     = ${if eq{$sender_helo_name}{}}
 			message       = HELO required before MAIL
 
+	# Submissions from the box itself (sendmail -bs, an application on loopback) skip the HELO and DNS checks below.
+	accept  hosts         = : +relay_from_hosts
+
 	drop    !authenticated = *
 			condition     = ${if isip{$sender_helo_name}}
 			message       = HELO is a bare IP address: $sender_helo_name (see RFC 5321 4.1.3)

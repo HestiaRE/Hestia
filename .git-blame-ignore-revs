@@ -72,3 +72,5 @@ b0f16e242018a1ac7e3a90b6652ef636ecd012e0
 f25b4ff922964705c70bca391f2293c56f0ea40e
 # [#1581] mail_conf_open comment wrapped to 120 columns
 e4fc2a604561667366c09a1f787e998cb98165b7
+# [#1584] h-add-web-domain-backend header names the domains without a pool
+00b9b53f46d91936e5b4c61300bba10aab4086be

@@ -396,9 +396,9 @@ BACKUP_CONTAINER='hestia'
 
 # BACKUP_USER_DATA_CORE: data-dir entries that travel in NEITHER direction, rebuilt per object
 # (web|mail|db|cron.conf, mail), box-local (backup.conf, dns-move.conf, notes-restored.conf, php-restored,
-# web-restored), gone (dns), or secret (restic.conf, auth.log).
+# web-restored, mail-parked), gone (dns), or secret (restic.conf, auth.log).
 BACKUP_USER_DATA_CORE='web.conf mail.conf db.conf cron.conf mail backup.conf dns-move.conf notes-restored.conf dns.conf dns
-restic.conf auth.log php-restored web-restored'
+restic.conf auth.log php-restored web-restored mail-parked'
 BACKUP_USER_DATA_CORE=${BACKUP_USER_DATA_CORE//$'\n'/ }
 # user_php_ini_copy SRC DEST: the admin's PHP ini of a customer (the record dir's php/), regular *.ini files only, at
 # the top or in a version dir. DEST is replaced, but left alone without SRC: an older snapshot has none. rc 1 when a

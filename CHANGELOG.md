@@ -28,7 +28,8 @@ the releases of the command audit, into another.
 - **A mail process could add configuration that nginx and apache load as root** (upstream 1.10.11). A mail domain's
   `conf/mail` directory was 771 with group mail, which dovecot gives every mail process, and the webmail vhosts include
   its `*.conf_*`. It is now root's 751 with files at 640; exim and dovecot only read there. The update sets every
-  domain so and parks a `*.conf*` file root does not own in `/etc/hestia/users/USER/mail-parked`, naming it.
+  domain so and parks an `nginx.*` or `apache2.*` file root does not own in `/etc/hestia/users/USER/mail-parked`,
+  naming it; that directory stays on the box and out of backups.
 - **A restic run could be made to write its database dumps elsewhere** (upstream 1.10.11). `~/.dumps` was made with
   `mkdir -p` and then chowned, so a link the customer put there in time was followed. It is now made only when absent,
   entered without following a link, checked to be root's empty 700, and written through the open directory.

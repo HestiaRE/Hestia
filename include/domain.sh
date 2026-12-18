@@ -1223,12 +1223,12 @@ smtp_relay_write() { # FILE OWNER MODE HOST PORT USER PASS
 	return 1
 }
 
-# mail_conf_dir_secure USER DOMAIN: only root adds files to conf/mail/DOMAIN. nginx and apache include its *.conf_* as
-# root, and dovecot gives every mail process the group mail, which could write here; exim and dovecot only read. A
-# *.conf* root does not own is never ours and is parked, not included. ssl/ is mail_ssl_modes'.
+# mail_conf_dir_secure USER DOMAIN: only root adds files to conf/mail/DOMAIN. nginx and apache include its nginx.* and
+# apache2.* as root, and dovecot gives every mail process the group mail, which could write here; exim and dovecot only
+# read. Such a file root does not own is never ours and is parked; any other file goes to exim. ssl/ is mail_ssl_modes'.
 mail_conf_dir_secure() {
 	local park="$CONF_DIR/users/$1/mail-parked/$2" mail_user="${MAIL_USER:-Debian-exim}" f
-	local -a owners=(-user root)
+	local -a incl=(\( -name 'nginx.*' -o -name 'apache2.*' \)) owners=(-user root)
 	for f in "$mail_user" dovecot; do
 		id -u "$f" > /dev/null 2>&1 && owners+=(-o -user "$f")
 	done
@@ -1239,10 +1239,11 @@ mail_conf_dir_secure() {
 		while IFS= read -r -d '' f; do
 			(umask 077 && mkdir -p -- "$park") && mv -f -- "$f" "$park/${f#./}.$(date +%s)" \
 				&& echo "Warning: $HOMEDIR/$1/conf/mail/$2/${f#./} was not root's, parked in $park" >&2
-		done < <(find . -mindepth 1 -maxdepth 1 -name '*.conf*' ! -user root -print0)
-		find . -maxdepth 1 -type f -name '*.conf*' -user root -exec chmod go-w {} +
-		find . -maxdepth 1 -type f ! -name '*.conf*' \( "${owners[@]}" \) \
-			-exec chown -h "$mail_user:mail" {} + -exec chmod 640 {} +
+		done < <(find . -mindepth 1 -maxdepth 1 "${incl[@]}" ! -user root -print0)
+		find . -maxdepth 1 -type f "${incl[@]}" -user root -exec chmod go-w {} +
+		find . -maxdepth 1 -type f ! "${incl[@]}" ! \( "${owners[@]}" \) \
+			-printf "Warning: $HOMEDIR/$1/conf/mail/$2/%P was owned by %u, taken over\\n" >&2
+		find . -maxdepth 1 -type f ! "${incl[@]}" -exec chown -h "$mail_user:mail" {} + -exec chmod 640 {} +
 		if [ "$IMAP_SYSTEM" = 'dovecot' ] && [ -f passwd ] && [ ! -L passwd ]; then
 			chown -h dovecot:mail passwd
 		fi

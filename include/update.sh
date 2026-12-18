@@ -228,19 +228,23 @@ upd_cond_suspended_user_open() {
 }
 
 # mail_conf_open: a mail domain's conf/mail directory that is not root's 751, holds a file others than root may write,
-# or a *.conf* root does not own. Found from the directories, so a domain without a record counts as well; a home
+# an nginx.* or apache2.* root does not own, or another file neither root, exim nor dovecot owns. Found from the directories, so a domain without a record counts as well; a home
 # whose name is no account does not, as mail_conf_perms_apply leaves it. Not covered: ssl/ (mail_ssl_modes) and a
 # domain directory that is a link.
 upd_cond_mail_conf_open() {
-	local d u
+	local d u f
+	local -a incl=(\( -name 'nginx.*' -o -name 'apache2.*' \)) mine=(-user root)
+	for f in "${MAIL_USER:-Debian-exim}" dovecot; do
+		id -u "$f" > /dev/null 2>&1 && mine+=(-o -user "$f")
+	done
 	for d in "$HOMEDIR"/*/conf/mail/*; do
 		[ -e "$d" ] || continue
 		[ -d "$d" ] && [ ! -L "$d" ] || continue
 		u=${d#"$HOMEDIR"/}
 		[ -d "$CONF_DIR/users/${u%%/*}" ] || continue
 		[ "$(stat -c '%U:%G %a' "$d")" = 'root:mail 751' ] || return 0
-		[ -z "$(find "$d" -mindepth 1 -maxdepth 1 \( -type f -perm /022 -o -name '*.conf*' ! -user root \) -print -quit)" ] \
-			|| return 0
+		[ -z "$(find "$d" -mindepth 1 -maxdepth 1 \( -type f -perm /022 -o "${incl[@]}" ! -user root \
+			-o -type f ! "${incl[@]}" ! \( "${mine[@]}" \) \) -print -quit)" ] || return 0
 	done
 	return 1
 }

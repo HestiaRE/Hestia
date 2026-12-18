@@ -260,6 +260,10 @@ A domain's own confs (`{nginx,apache2}[.ssl].conf_*` from a backup) that break t
 restic, are parked in `/etc/hestia/users/<user>/web-restored/<domain>/` (#1553): box-local, never backed up, put back
 into `conf/web/<domain>/` by hand once what they need is in place.
 
+A mail domain's `conf/mail/<domain>/` is root:mail 751 with data files Debian-exim:mail 640 (#1581): the webmail vhosts
+include its `nginx.*`/`apache2.*` as root. Such a file root does not own is parked in
+`/etc/hestia/users/<user>/mail-parked/<domain>/`, box-local and never backed up.
+
 ### Server-side backup storage (`/backup`) — per-customer since #789
 
 ```

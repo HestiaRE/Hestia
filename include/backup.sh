@@ -396,9 +396,9 @@ BACKUP_CONTAINER='hestia'
 
 # BACKUP_USER_DATA_CORE: data-dir entries that travel in NEITHER direction, rebuilt per object
 # (web|mail|db|cron.conf, mail), box-local (backup.conf, dns-move.conf, notes-restored.conf, php-restored,
-# web-restored), gone (dns), or secret (restic.conf, auth.log).
+# web-restored, mail-parked), gone (dns), or secret (restic.conf, auth.log).
 BACKUP_USER_DATA_CORE='web.conf mail.conf db.conf cron.conf mail backup.conf dns-move.conf notes-restored.conf dns.conf dns
-restic.conf auth.log php-restored web-restored'
+restic.conf auth.log php-restored web-restored mail-parked'
 BACKUP_USER_DATA_CORE=${BACKUP_USER_DATA_CORE//$'\n'/ }
 # user_php_ini_copy SRC DEST: the admin's PHP ini of a customer (the record dir's php/), regular *.ini files only, at
 # the top or in a version dir. DEST is replaced, but left alone without SRC: an older snapshot has none. rc 1 when a
@@ -1600,14 +1600,14 @@ restic_excludes() {
 		'*')
 			for _e in "$HOMEDIR/$_u"/* "$HOMEDIR/$_u"/.[!.]*; do
 				[ -e "$_e" ] || continue
-				case "${_e##*/}" in web | mail | .dumps) continue ;; esac
+				case "${_e##*/}" in web | mail) continue ;; esac
 				echo "$_e"
 			done
 			;;
 		?*)
 			IFS=',' read -r -a _list <<< "$USER"
 			for _e in "${_list[@]}"; do
-				case "$_e" in '' | .dumps) continue ;; esac
+				[ -n "$_e" ] || continue
 				echo "$HOMEDIR/$_u/$_e"
 			done
 			;;
@@ -1618,12 +1618,13 @@ restic_excludes() {
 # What the dumps really weigh, measured with the command that writes them: a probe with its own
 # command line drifts. Bytes; a failed dump returns 1 and no number.
 restic_dump_size_measured() {
-	local _u="$1" _line _db _type _sum=0 _bytes _rc _scratch
+	local _u="$1" _line _db _type _sum=0 _bytes _rc _scratch _pack=(cat)
 	local database TYPE HOST USER PASSWORD PORT mycnf host_str
 	[ -f "$CONF_DIR/users/$_u/db.conf" ] || {
 		echo 0
 		return 0
 	}
+	restic_stage_gzip "$_u" && _pack=(gzip --rsyncable -n)
 	_scratch=$(mktemp -d) || return 1
 	while read -r _line; do
 		_db=$(sed -n "s/.*DB='\([^']*\)'.*/\1/p" <<< "$_line")
@@ -1640,12 +1641,12 @@ restic_dump_size_measured() {
 			case "$_type" in
 				mysql)
 					mysql_connect "$HOST"
-					mysql_dump /dev/stdout "$_db" | wc -c
+					mysql_dump /dev/stdout "$_db" | "${_pack[@]}" | wc -c
 					exit "${PIPESTATUS[0]}"
 					;;
 				pgsql)
 					psql_connect "$HOST"
-					psql_dump /dev/stdout "$_db" | wc -c
+					psql_dump /dev/stdout "$_db" | "${_pack[@]}" | wc -c
 					exit "${PIPESTATUS[0]}"
 					;;
 				*) exit 1 ;;
@@ -1744,8 +1745,27 @@ restic_meta_unpack() {
 }
 
 # Derived, never an argument: the stager removes both as root.
-restic_meta_dir() { echo "${BACKUP_TEMP:-$BACKUP}/restic-meta.$1"; }
-restic_dump_dir() { echo "$HOMEDIR/$1/.dumps"; }
+# One stage per run, root's 700, removed when the run ends: meta/ becomes the package, dumps/ the snapshot's second path.
+# Outside the home, where the customer could swap a directory before restic reads it, for a dump the restore imports
+# with the admin account.
+restic_stage_dir() { echo "${BACKUP_TEMP:-$BACKUP}/restic-stage.$1"; }
+restic_meta_dir() { echo "$(restic_stage_dir "$1")/meta"; }
+restic_dump_dir() { echo "$(restic_stage_dir "$1")/dumps"; }
+# restic_stage_gzip USER: the package's BACKUPS_STAGE. Raw dumps deduplicate best; gzip --rsyncable buys stage space
+# with a faster growing repository. Anything but gzip is raw.
+restic_stage_gzip() {
+	[ "$(sed -n "s/^.*BACKUPS_STAGE='\([^']*\)'.*/\1/p" "$CONF_DIR/users/$1/user.conf" 2> /dev/null | head -1)" = 'gzip' ]
+}
+
+# restic_snapshot_dump_dir USER SNAPSHOT: where SNAPSHOT keeps the dumps, the path beside the home that root named, so a
+# changed BACKUP_TEMP does not lose them.
+restic_snapshot_dump_dir() {
+	local json p
+	json=$(restic --repo "$REPO$1" --password-file "$CONF_DIR/users/$1/restic.conf" --json snapshots "$2" 2> /dev/null) \
+		|| return 1
+	p=$(jq -r --arg h "$HOMEDIR/$1" '.[0].paths[]? | select(. != $h)' <<< "$json" | head -1)
+	[ -n "$p" ] && echo "$p"
+}
 
 # restic_restore_home USER SNAPSHOT REL [--exclude PATH]...: /home/USER/REL from SNAPSHOT, REL empty for the whole home.
 # restic writes as root into a stage beside the homes, where the customer swaps nothing; the customer then hardlinks it
@@ -1760,6 +1780,8 @@ restic_restore_home() {
 		opts=(--include "/home/$user/$rel")
 	else
 		opts=("$@")
+		# The dump stage is the snapshot's second path, and only the database restore reads it.
+		p=$(restic_snapshot_dump_dir "$user" "$snapshot") && opts+=(--exclude "$p")
 	fi
 	# Six characters without a dot: user a never matches the stage of user a.b.
 	for p in "$HOMEDIR/.hestia-restore.$user".??????; do

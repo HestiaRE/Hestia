@@ -13,6 +13,12 @@ the releases of the command audit, into another.
 
 ## Unreleased
 
+### Added
+
+- **restic dumps can lie compressed** (#825). The package value `BACKUPS_STAGE` takes `gzip` beside the default `raw`:
+  the dump streams through `gzip --rsyncable`, so the run needs only the compressed size free, for a repository that
+  grows faster, since a raw dump deduplicates far better. The restore goes by what the snapshot carries.
+
 ### Changed
 
 - **The darkred accent is dark red in the dark theme too** (#1577). It read almost pink there; it now takes
@@ -29,6 +35,16 @@ the releases of the command audit, into another.
   the Apache vhost only `.ht*`: apache-only served them publicly, and in front of nginx every process on the box reached
   them through the backend port. Apache now refuses the same set server-wide, which no `.htaccess` can lift, and a
   docker domain on apache keeps it from the container as well, as nginx does.
+- **A mail process could add configuration that nginx and apache load as root** (upstream 1.10.11). A mail domain's
+  `conf/mail` directory was 771 with group mail, which dovecot gives every mail process, and the webmail vhosts include
+  its `*.conf_*`. It is now root's 751 with files at 640; exim and dovecot only read there. The update sets every
+  domain so and parks an `nginx.*` or `apache2.*` file root does not own in `/etc/hestia/users/USER/mail-parked`,
+  naming it; that directory stays on the box and out of backups.
+- **A restic run could be made to write or read its database dumps elsewhere** (upstream 1.10.11). `~/.dumps` was
+  made with `mkdir -p` and then chowned, so a link the customer put there in time was followed, and the customer could
+  swap the directory before restic read it, for a dump the restore then imported with the admin account. A run now
+  stages in one root directory outside the home, `/backup/restic-stage.USER` (metadata and dumps), gone when it ends;
+  the dumps are the snapshot's second path, and the restore takes them from there.
 - **A zone in /etc/hosts or named like the box read as delegated elsewhere** (#1573). systemd-resolved 259 answers
   such a name itself, NS with nothing, and the zone page said nobody reads the zone at the provider. The DNS compare
   now asks resolved's uplinks directly, as the PTR check already did; the zone page shows the delegation's note.

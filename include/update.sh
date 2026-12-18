@@ -247,6 +247,28 @@ upd_cond_suspended_user_open() {
 	return 1
 }
 
+# mail_conf_open: a mail domain's conf/mail directory that is not root's 751, holds a file others than root may write,
+# an nginx.* or apache2.* root does not own, or another file neither root, exim nor dovecot owns. Found from the
+# directories, so a domain without a record counts as well; a home whose name is no account does not, as
+# mail_conf_perms_apply leaves it. Not covered: ssl/ (mail_ssl_modes) and a domain directory that is a link.
+upd_cond_mail_conf_open() {
+	local d u f
+	local -a incl=(\( -name 'nginx.*' -o -name 'apache2.*' \)) mine=(-user root)
+	for f in "${MAIL_USER:-Debian-exim}" dovecot; do
+		id -u "$f" > /dev/null 2>&1 && mine+=(-o -user "$f")
+	done
+	for d in "$HOMEDIR"/*/conf/mail/*; do
+		[ -e "$d" ] || continue
+		[ -d "$d" ] && [ ! -L "$d" ] || continue
+		u=${d#"$HOMEDIR"/}
+		[ -d "$CONF_DIR/users/${u%%/*}" ] || continue
+		[ "$(stat -c '%U:%G %a' "$d")" = 'root:mail 751' ] || return 0
+		[ -z "$(find "$d" -mindepth 1 -maxdepth 1 \( -type f -perm /022 -o "${incl[@]}" ! -user root \
+			-o -type f ! "${incl[@]}" ! \( "${mine[@]}" \) \) -print -quit)" ] || return 0
+	done
+	return 1
+}
+
 # fpm_per_customer_behind: a domain or file manager pool of a customer still in a version master's pool.d, an installed
 # version without the customer master unit, or a customer's pool dir whose master is not enabled. Pools are found from
 # the records, so an operator's own pool in pool.d stays where it is and keeps none of this true. Not covered: a master
@@ -559,7 +581,7 @@ UPDATE_CALLABLE=(proc_hardening_apply customer_php_limit_apply panel_session_cle
 	php_meta_off_apply backup_export_protect_apply opcache_isolation_apply web_isolation_apply fpm_per_customer_apply
 	apache_cgi_off_apply apache_nocgi_apply apache_dotfiles_apply docker_vhost_dotfiles_apply exim_local_delivery_off_apply
 	sieve_lda_conf_apply light_green_theme_off_apply
-	panel_logo_csp_apply pma_accent_apply customer_fpm_unit_apply suspended_user_lock_apply)
+	panel_logo_csp_apply pma_accent_apply customer_fpm_unit_apply suspended_user_lock_apply mail_conf_perms_apply)
 
 upd_act_key_set() {
 	[ "$(upd_key_value "$1")" = "$2" ] && return 0
@@ -678,7 +700,7 @@ upd_condition() {
 		fpm_per_customer_behind | apache_cgi_present | customer_fpm_unit_behind | suspended_user_open)
 			"upd_cond_$t" "$@"
 			;;
-		docker_vhost_dotfiles_open)
+		docker_vhost_dotfiles_open | mail_conf_open)
 			"upd_cond_$t" "$@"
 			;;
 		*)
@@ -1284,6 +1306,26 @@ docker_vhost_dotfiles_apply() {
 	else
 		echo "[ ! ] apache2 rejects the rebuilt vhosts and keeps the old ones loaded: apache2ctl -t" >&2
 	fi
+	return 0
+}
+
+# mail_conf_perms_apply: every mail domain directory as h-add-mail-domain leaves it (mail_conf_dir_secure). Found from
+# the directories, as mail_conf_open finds them; a user whose name is no account is left alone.
+mail_conf_perms_apply() {
+	local d u failed=''
+	if [ -z "$(declare -F mail_conf_dir_secure)" ] && ! source "$UPDATE_ROOT/include/domain.sh"; then
+		echo "Warning: include/domain.sh could not be read, mail domain permissions stay as they are" >&2
+		return 0
+	fi
+	for d in "$HOMEDIR"/*/conf/mail/*; do
+		[ -e "$d" ] || continue
+		[ -d "$d" ] && [ ! -L "$d" ] || continue
+		u=${d#"$HOMEDIR"/}
+		u=${u%%/*}
+		[ -d "$CONF_DIR/users/$u" ] || continue
+		mail_conf_dir_secure "$u" "${d##*/}" || failed="$failed ${d#"$HOMEDIR"/}"
+	done
+	[ -z "$failed" ] || echo "Warning: permissions not set on$failed" >&2
 	return 0
 }
 

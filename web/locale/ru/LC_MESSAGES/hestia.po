@@ -2152,6 +2152,14 @@ msgid "System"
 msgstr "Система"
 
 #: web/templates/pages/add_package.php web/templates/pages/edit_package.php
+msgid "Uncompressed (smallest repository)"
+msgstr ""
+
+#: web/templates/pages/add_package.php web/templates/pages/edit_package.php
+msgid "gzip (less temporary space)"
+msgstr ""
+
+#: web/templates/pages/add_package.php web/templates/pages/edit_package.php
 msgid "per account / hour"
 msgstr "аккаунт / час"
 
@@ -2162,6 +2170,10 @@ msgstr "на домен"
 #: web/templates/pages/add_package.php web/templates/pages/edit_package.php
 msgid "restic (addon)"
 msgstr "restic (дополнение)"
+
+#: web/templates/pages/add_package.php web/templates/pages/edit_package.php
+msgid "restic database dumps"
+msgstr ""
 
 #: web/templates/pages/add_user.php web/templates/pages/edit_user.php
 msgid "Administrator"
@@ -2627,7 +2639,6 @@ msgid "Basic Options"
 msgstr "Основные настройки"
 
 #: web/templates/pages/edit_server.php web/templates/pages/edit_web.php
-#: web/templates/pages/list_services.php
 msgid "Bot Rate Limiting"
 msgstr "Ограничение ботов"
 

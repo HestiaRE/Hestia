@@ -117,6 +117,21 @@
       "after": "0.45/apache-deny-dotfiles",
       "paths": [],
       "reversible": false
+    },
+    {
+      "id": "mail-conf-root",
+      "description": "Only root adds files to a mail domain's conf/mail directory (root:mail 751, files 640): nginx and apache include its webmail configuration as root, and every mail process had write there through the group mail. An nginx.* or apache2.* file root does not own is parked in /etc/hestia/users/USER/mail-parked and named, any other file goes to exim",
+      "conditions": [
+        {
+          "type": "mail_conf_open"
+        }
+      ],
+      "action": {
+        "type": "function_call",
+        "function": "mail_conf_perms_apply"
+      },
+      "paths": [],
+      "reversible": false
     }
   ]
 }

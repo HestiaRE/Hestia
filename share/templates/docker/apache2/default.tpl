@@ -24,6 +24,8 @@
 
     # acme tokens are served from disk, everything else goes to the container
     ProxyPass "/.well-known/acme-challenge/" "!"
+    # ProxyPass translates before mod_alias, so dot paths stay here for hestia-dotfiles.conf's 404, as on nginx.
+    ProxyPassMatch "/\.(?!well-known/)" "!"
     ProxyPreserveHost On
     ProxyPass "/" "http://%docker_ip%:%docker_port%/" upgrade=websocket
     ProxyPassReverse "/" "http://%docker_ip%:%docker_port%/"
@@ -63,6 +65,8 @@
     %ssl_ca_str%SSLCertificateChainFile %ssl_ca%
 
     ProxyPass "/.well-known/acme-challenge/" "!"
+    # ProxyPass translates before mod_alias, so dot paths stay here for hestia-dotfiles.conf's 404, as on nginx.
+    ProxyPassMatch "/\.(?!well-known/)" "!"
     ProxyPreserveHost On
     ProxyPass "/" "http://%docker_ip%:%docker_port%/" upgrade=websocket
     ProxyPassReverse "/" "http://%docker_ip%:%docker_port%/"

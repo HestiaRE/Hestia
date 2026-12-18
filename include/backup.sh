@@ -1780,6 +1780,8 @@ restic_restore_home() {
 		opts=(--include "/home/$user/$rel")
 	else
 		opts=("$@")
+		# The dump stage is the snapshot's second path, and only the database restore reads it.
+		p=$(restic_snapshot_dump_dir "$user" "$snapshot") && opts+=(--exclude "$p")
 	fi
 	# Six characters without a dot: user a never matches the stage of user a.b.
 	for p in "$HOMEDIR/.hestia-restore.$user".??????; do

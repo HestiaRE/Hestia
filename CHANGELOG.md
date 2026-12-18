@@ -25,6 +25,10 @@ the releases of the command audit, into another.
 
 ### Fixed
 
+- **Apache served dot files such as `.env` and `.git/`** (#1579). nginx refuses every dot path but `/.well-known/`,
+  the Apache vhost only `.ht*`: apache-only served them publicly, and in front of nginx every process on the box reached
+  them through the backend port. Apache now refuses the same set server-wide, which no `.htaccess` can lift, and a
+  docker domain on apache keeps it from the container as well, as nginx does.
 - **A mail process could add configuration that nginx and apache load as root** (upstream 1.10.11). A mail domain's
   `conf/mail` directory was 771 with group mail, which dovecot gives every mail process, and the webmail vhosts include
   its `*.conf_*`. It is now root's 751 with files at 640; exim and dovecot only read there. The update sets every

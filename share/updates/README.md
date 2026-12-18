@@ -86,7 +86,7 @@ Conditions: `key_empty`, `key_is`, `key_has_token`, `path_exists`, `command_exis
 `file_mode_wider`, `file_group_differs`, `file_owner_differs`, `language_unlisted`, `locale_missing`, `path_not_link`,
 `docker_map_drift`, `mysql_wildcard_grants`, `backup_export_adopted`, `php_ini_missing`, `web_isolation_behind`,
 `fpm_per_customer_behind`, `apache_cgi_present`, `customer_fpm_unit_behind`, `suspended_user_open`,
-`mail_conf_open`. Actions:
+`docker_vhost_dotfiles_open`, `mail_conf_open`. Actions:
 `key_set`, `key_clear`, `token_add`, `token_remove`, `file_copy`, `path_delete`, `dir_clear`,
 `function_call`, `package_install`, `package_remove`, `service_restart`.
 
@@ -189,6 +189,8 @@ but does not start keeps it false; the smoke names that one.
 differs from the tree's template with its version filled in. A version without the unit is left to `fpm_per_customer_behind`.
 `suspended_user_open` takes no field and is true while a suspended account is not expired, so SSH and SFTP still let it
 in; the policy for a read-only look kept it so before 0.44.
+`docker_vhost_dotfiles_open` takes no field and is true while a customer who is not suspended has an apache vhost
+rendered from the docker template without the dot path exemption. A suspended customer takes it with `h-unsuspend-user`.
 `mail_conf_open` takes no field and is true while a mail domain's `conf/mail` directory is not root:mail 751, holds a
 file with a group or world write bit, an `nginx.*` or `apache2.*` root does not own, or another file neither root, exim
 nor dovecot owns. Not looked at: `ssl/`, a domain directory that is a link, and a home whose name is no account.

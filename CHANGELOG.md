@@ -54,6 +54,8 @@ the releases of the command audit, into another.
   alias; it now counts as none, and such a package gets no www alias either.
 - **A config line without "=" still bound a key** (upstream 1.10.11). `source_conf` split at a space as well, so a
   value that ran over a line could set a key of its own; a firewall comment now holds spaces but no tab or line break.
+- **A web domain turned into a docker domain left its PHP pool running.** The pool file went, but the customer's PHP
+  master was not told: it kept the pool loaded, or ran on with none. It now drops the pool or stops.
 - Panel: the webmail address in the mail account settings, the account list and the credentials mail follows the
   domain, https with mail SSL and absent while webmail is off; the Cron tooltip shows the job count, not the web
   domains; the FTP credentials mail uses the `ftp_credentials` template the examples ship (all upstream 1.10.11).

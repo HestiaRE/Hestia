@@ -37,6 +37,9 @@ get_domain_values 'web'
 if [ "$PHP_VERSION" = 'none' ] || [ -n "$DOCKER" ]; then
 	backend_type="$domain"
 	delete_web_backend
+	# Without it the customer's master keeps the removed pool, or runs on with none.
+	$BIN/h-restart-web-backend "$restart" '' "$user"
+	check_result $? "PHP restart failed" > /dev/null
 	exit
 fi
 

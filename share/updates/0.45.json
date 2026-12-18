@@ -70,6 +70,55 @@
       "reversible": true
     },
     {
+      "id": "apache-deny-dotfiles",
+      "description": "apache refuses every dot path but /.well-known/ server-wide, as nginx does in front of it: in the both model every process on the box reached a customer's .env through the backend port, apache-only served it publicly. apache reloads after its config test, and the entry stays open until it has. nginx-only gets it with the switch back to apache",
+      "conditions": [
+        {
+          "type": "key_is",
+          "name": "WEB_SYSTEM",
+          "value": "apache2"
+        },
+        {
+          "type": "command_exists",
+          "name": "apache2ctl"
+        },
+        {
+          "type": "file_differs",
+          "source": "share/apache2/hestia-dotfiles.conf",
+          "target": "/etc/apache2/conf.d/hestia-dotfiles.conf"
+        }
+      ],
+      "action": {
+        "type": "function_call",
+        "function": "apache_dotfiles_apply"
+      },
+      "paths": [
+        "/etc/apache2/conf.d/hestia-dotfiles.conf"
+      ],
+      "reversible": false
+    },
+    {
+      "id": "apache-docker-dotfiles",
+      "description": "A docker domain on apache keeps dot paths but /.well-known/ from its container as well: ProxyPass hands a request on before hestia-dotfiles.conf is asked, so a container's .env was public on apache-only. The web domains of every customer with such a vhost are rendered anew; a suspended customer takes it with h-unsuspend-user",
+      "conditions": [
+        {
+          "type": "key_is",
+          "name": "WEB_SYSTEM",
+          "value": "apache2"
+        },
+        {
+          "type": "docker_vhost_dotfiles_open"
+        }
+      ],
+      "action": {
+        "type": "function_call",
+        "function": "docker_vhost_dotfiles_apply"
+      },
+      "after": "0.45/apache-deny-dotfiles",
+      "paths": [],
+      "reversible": false
+    },
+    {
       "id": "exim-local-submission",
       "description": "Mail submitted from the box itself (sendmail -bs, an application on loopback) skips exim's HELO and DNS checks, which dropped an application saying HELO 127.0.0.1. Patched into a file the operator may have edited",
       "conditions": [

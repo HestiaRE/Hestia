@@ -25,6 +25,10 @@ the releases of the command audit, into another.
 
 ### Fixed
 
+- **Apache served dot files such as `.env` and `.git/`** (#1579). nginx refuses every dot path but `/.well-known/`,
+  the Apache vhost only `.ht*`: apache-only served them publicly, and in front of nginx every process on the box reached
+  them through the backend port. Apache now refuses the same set server-wide, which no `.htaccess` can lift, and a
+  docker domain on apache keeps it from the container as well, as nginx does.
 - **A web domain suspended by the administrator answered 200** (upstream 1.10.11). Search engines indexed the
   suspension page in place of the site; it now answers 503 with `Retry-After`, and an offline domain's 503 carries one
   too. The update renders the affected domains anew.
@@ -35,8 +39,8 @@ the releases of the command audit, into another.
 - **A config line without "=" still bound a key** (upstream 1.10.11). `source_conf` split at a space as well, so a
   value that ran over a line could set a key of its own; a firewall comment now holds spaces but no tab or line break.
 - Panel: the webmail address in the mail account settings, the account list and the credentials mail follows the
-  domain, https with mail SSL and absent while webmail is off; the Cron tooltip shows the job count, not the web domains; the FTP credentials mail uses the
-  `ftp_credentials` template the examples ship (all upstream 1.10.11).
+  domain, https with mail SSL and absent while webmail is off; the Cron tooltip shows the job count, not the web
+  domains; the FTP credentials mail uses the `ftp_credentials` template the examples ship (all upstream 1.10.11).
 - **A zone in /etc/hosts or named like the box read as delegated elsewhere** (#1573). systemd-resolved 259 answers
   such a name itself, NS with nothing, and the zone page said nobody reads the zone at the provider. The DNS compare
   now asks resolved's uplinks directly, as the PTR check already did; the zone page shows the delegation's note.

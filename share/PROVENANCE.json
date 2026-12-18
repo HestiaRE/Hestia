@@ -76,6 +76,15 @@
       "note": "exact install/deb path"
     },
     {
+      "path": "apache2/hestia-dotfiles.conf",
+      "source_type": "eigenbau",
+      "upstream_path": null,
+      "upstream_ref": null,
+      "last_reconciled": "2026-12-18",
+      "divergence": null,
+      "note": "HestiaRE-native (#1579): apache refuses every dot path but /.well-known/ server-wide, as nginx does."
+    },
+    {
       "path": "apache2/hestia-nocgi.conf",
       "source_type": "eigenbau",
       "upstream_path": null,

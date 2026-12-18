@@ -119,6 +119,21 @@
       "reversible": false
     },
     {
+      "id": "mail-conf-root",
+      "description": "Only root adds files to a mail domain's conf/mail directory (root:mail 751, files 640): nginx and apache include its webmail configuration as root, and every mail process had write there through the group mail. An nginx.* or apache2.* file root does not own is parked in /etc/hestia/users/USER/mail-parked and named, any other file goes to exim",
+      "conditions": [
+        {
+          "type": "mail_conf_open"
+        }
+      ],
+      "action": {
+        "type": "function_call",
+        "function": "mail_conf_perms_apply"
+      },
+      "paths": [],
+      "reversible": false
+    },
+    {
       "id": "exim-local-submission",
       "description": "Mail submitted from the box itself (sendmail -bs, an application on loopback) skips exim's HELO and DNS checks, which dropped an application saying HELO 127.0.0.1. Patched into a file the operator may have edited",
       "conditions": [

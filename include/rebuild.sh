@@ -731,7 +731,7 @@ rebuild_mail_domain_conf() {
 		# Rebuild SMTP Relay configuration
 		if [ "$U_SMTP_RELAY" = 'true' ]; then
 			# Written here, not through h-add-mail-domain-smtp-relay: its arguments would show the password in ps.
-			smtp_relay_write "$HOMEDIR/$user/conf/mail/$domain/smtp_relay.conf" 'Debian-exim:mail' 660 "$U_SMTP_RELAY_HOST" \
+			smtp_relay_write "$HOMEDIR/$user/conf/mail/$domain/smtp_relay.conf" 'Debian-exim:mail' 640 "$U_SMTP_RELAY_HOST" \
 				"$U_SMTP_RELAY_PORT" "$(record_value_decode "$U_SMTP_RELAY_USERNAME")" "$(record_value_decode "$U_SMTP_RELAY_PASSWORD")"
 		fi
 
@@ -843,13 +843,8 @@ rebuild_mail_domain_conf() {
 	# Set permissions and ownership
 	if [[ "$MAIL_SYSTEM" =~ exim ]]; then
 		chmod 660 $USER_DATA/mail/$domain.*
-		chmod 771 $HOMEDIR/$user/conf/mail/$domain
-		chmod 660 $HOMEDIR/$user/conf/mail/$domain/*
-		chown -R $MAIL_USER:mail $HOMEDIR/$user/conf/mail/$domain
-		if [ "$IMAP_SYSTEM" = "dovecot" ]; then
-			chown -R dovecot:mail $HOMEDIR/$user/conf/mail/$domain/passwd
-		fi
-		chown $MAIL_USER:mail $HOMEDIR/$user/conf/mail/$domain/accounts
+		mail_conf_dir_secure "$user" "$domain" \
+			|| echo "Warning: cannot set the permissions of $HOMEDIR/$user/conf/mail/$domain" >&2
 		home_run "$user" "mail/$domain_idn" -- chmod 770 . && home_run "$user" "mail/$domain_idn" -- chown -h "$user:mail" .
 	fi
 

@@ -51,6 +51,7 @@ Current state and migration steps are documented in Section 5.
 │   ├── hestia.conf    Active panel config (key=value pairs, generated)
 │   └── defaults/      Known-good baseline
 ├── public_suffix_list.dat  TLD-validation cache (downloaded by domain.sh, refreshed weekly)
+├── docker-host-packages    OS packages h-add-sys-docker installed; h-delete-sys-docker removes these
 ├── firewall/          Firewall rules and ipset data (moved from $HESTIA/data/firewall/)
 ├── ips/               IP address entries (moved from $HESTIA/data/ips/)
 ├── queue/             Runtime named pipes (moved from $HESTIA/data/queue/)

@@ -39,6 +39,13 @@ Docker's own apt repository is a deliberate exception to the OS-repo rule: no di
 compose v2 together with the rootless tooling. The rootful daemon is disabled including
 `docker.socket`, so socket activation cannot bring it back. The command refuses on cgroup v1.
 
+Removing it purges Docker's packages and repository. The OS packages the install brought in for
+rootless use (`uidmap`, `slirp4netns`, `systemd-container` and the like) are removed but not
+purged, so a reinstall finds their configs. Only those that were not installed before go:
+`/etc/hestia/docker-host-packages` lists them, and apt keeps any of them something else still
+needs (fail2ban keeps `iptables`, for one). The nft tables the packaged rootful daemon wrote go as
+soon as the install has switched it off; a table holding anything that is not Docker's stays.
+
 **Per customer**, in the panel (Edit user, shown once `DOCKER_SYSTEM` is set) or at a shell:
 
 ```

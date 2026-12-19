@@ -35,6 +35,10 @@ the releases of the command audit, into another.
 
 ### Fixed
 
+- **Removing Docker left its nft tables and the OS packages it had brought along** (#1586). The packaged rootful
+  daemon writes ip/ip6 nat and filter tables at install; they now go as soon as it is switched off. `h-delete-sys-docker`
+  removes, without purging, the OS packages the install added and Docker's dependencies; a box installed before keeps
+  its host packages, since nothing recorded which were new.
 - **Apache served dot files such as `.env` and `.git/`** (#1579). nginx refuses every dot path but `/.well-known/`,
   the Apache vhost only `.ht*`: apache-only served them publicly, and in front of nginx every process on the box reached
   them through the backend port. Apache now refuses the same set server-wide, which no `.htaccess` can lift, and a

@@ -1450,12 +1450,11 @@ increase_user_value() {
 	key="${2//$/}"
 	factor="${3-1}"
 	conf="$CONF_DIR/users/$1/user.conf"
-	old=$(grep "$key=" $conf | cut -f 2 -d \')
-	if [ -z "$old" ]; then
-		old=0
-	fi
-	new=$((old + factor))
-	record_sed "s/$key='$old'/$key='$new'/g" "$conf"
+	old=$(grep -m 1 "^$key='" "$conf" | cut -f 2 -d \')
+	# Arithmetic evaluates a value such as a[$(cmd)]; a counter is digits or nothing.
+	[[ "$old" =~ ^[0-9]*$ ]] || return 1
+	new=$((${old:-0} + factor))
+	record_sed "s/^$key='$old'/$key='$new'/" "$conf"
 }
 
 # Decrease user counter
@@ -1463,19 +1462,11 @@ decrease_user_value() {
 	key="${2//$/}"
 	factor="${3-1}"
 	conf="$CONF_DIR/users/$1/user.conf"
-	old=$(grep "$key=" $conf | cut -f 2 -d \')
-	if [ -z "$old" ]; then
-		old=0
-	fi
-	if [ "$old" -le 1 ]; then
-		new=0
-	else
-		new=$((old - factor))
-	fi
-	if [ "$new" -lt 0 ]; then
-		new=0
-	fi
-	record_sed "s/$key='$old'/$key='$new'/g" "$conf"
+	old=$(grep -m 1 "^$key='" "$conf" | cut -f 2 -d \')
+	[[ "$old" =~ ^[0-9]*$ ]] || return 1
+	new=$((${old:-0} - factor))
+	[ "$new" -ge 0 ] || new=0
+	record_sed "s/^$key='$old'/$key='$new'/" "$conf"
 }
 
 # Notify user

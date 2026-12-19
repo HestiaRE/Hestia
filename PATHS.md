@@ -144,6 +144,7 @@ names this version's `phpX.Y` package as roundcube's `php`, so Sury's `php` meta
 | Main includes | `/etc/nginx/conf.d/main/` |
 | Log dir | `/var/log/nginx/domains/` |
 | Systemd unit | `nginx.service` |
+| Open-files limit | `/etc/systemd/system/nginx.service.d/hestia-limits.conf` (source `share/nginx/systemd-limits.conf`) |
 
 ### Mail — Exim4
 

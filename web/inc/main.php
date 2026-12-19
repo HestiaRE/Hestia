@@ -16,7 +16,8 @@ define("HESTIA_CMD", "/usr/bin/sudo /usr/local/hestia/bin/");
 // The main lists that carry the admin's notes on the shown user (list/<name>/, template list_<name>.php).
 const USER_NOTES_PAGES = ["web", "mail", "db", "dns", "cron", "backup"];
 
-// The CLI's default PHP, not the panel's own. A process start, so only the pages that show it ask.
+// The CLI's default PHP, not the panel's own. A process start, so only the pages that show it ask. Read once per
+// request: an h-change-sys-php later in the same request does not move it, as with the constant before.
 function default_php_version()
 {
 	static $v = null;
@@ -559,9 +560,9 @@ function session_user_row($user = null, $row = null)
 
 function top_panel($user, $TAB)
 {
-	// Read a moment ago by the session block. A POST may just have changed it, so it reads again.
+	// Read a moment ago by the session block. A request that changes something may have changed it, so it reads again.
 	$kept = session_user_row();
-	if ($_SERVER["REQUEST_METHOD"] === "GET" && isset($kept[$user])) {
+	if (request_only_reads() && isset($kept[$user])) {
 		$panel = $kept;
 		$return_var = 0;
 	} else {

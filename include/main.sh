@@ -324,6 +324,15 @@ le_conf_load() {
 	done
 }
 
+# nginx -t opens every vhost log as the master does, so at a caller's 1024 it fails past ~330 domains. The limit
+# keeps in step with share/nginx/systemd-limits.conf.
+nginx_test() {
+	(
+		ulimit -Sn 65535 2> /dev/null
+		nginx -t "$@"
+	)
+}
+
 # The ACME server; staging lets a box test issuing and renewal against the rate limits.
 le_api() {
 	if [ "$LE_STAGING" = 'yes' ]; then

@@ -171,6 +171,29 @@
       },
       "paths": [],
       "reversible": false
+    },
+    {
+      "id": "nginx-open-files",
+      "description": "nginx may hold 65535 open files: its master opens three logs per web domain and ran at systemd's 1024, so past about 325 domains every reload failed in silence and new domains, certificates and templates never reached nginx. A systemd drop-in, then a restart of a running nginx whose config tests clean",
+      "conditions": [
+        {
+          "type": "package_installed",
+          "name": "nginx"
+        },
+        {
+          "type": "file_differs",
+          "source": "share/nginx/systemd-limits.conf",
+          "target": "/etc/systemd/system/nginx.service.d/hestia-limits.conf"
+        }
+      ],
+      "action": {
+        "type": "function_call",
+        "function": "nginx_limits_apply"
+      },
+      "paths": [
+        "/etc/systemd/system/nginx.service.d/hestia-limits.conf"
+      ],
+      "reversible": false
     }
   ]
 }

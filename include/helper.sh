@@ -999,7 +999,7 @@ nginx_early_data_off_apply() {
 		echo "[ ! ] ssl_early_data in $f is not in the shipped form and stays as it is: check it by hand."
 		return 0
 	fi
-	if nginx -t > /dev/null 2>&1 && systemctl reload nginx && systemctl is-active --quiet nginx; then
+	if nginx_test > /dev/null 2>&1 && systemctl reload nginx && systemctl is-active --quiet nginx; then
 		rm -f "$keep"
 		return 0
 	fi

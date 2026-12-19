@@ -1241,7 +1241,7 @@ check_web_config_test() {
 	local sys out rc n=0
 	for sys in $(printf '%s\n' "$WEB_SYSTEM" "$PROXY_SYSTEM" "${WEBMAIL_FRONT:-}" | grep . | sort -u); do
 		case "$sys" in
-			nginx) out=$(nginx -t 2>&1) rc=$? ;;
+			nginx) out=$(nginx_test 2>&1) rc=$? ;;
 			apache2) out=$(apache2ctl -t 2>&1) rc=$? ;;
 			*) continue ;;
 		esac

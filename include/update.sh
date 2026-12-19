@@ -608,7 +608,7 @@ UPDATE_CALLABLE=(proc_hardening_apply customer_php_limit_apply panel_session_cle
 	apache_cgi_off_apply apache_nocgi_apply apache_dotfiles_apply docker_vhost_dotfiles_apply exim_local_delivery_off_apply
 	sieve_lda_conf_apply light_green_theme_off_apply
 	panel_logo_csp_apply pma_accent_apply customer_fpm_unit_apply suspended_user_lock_apply mail_conf_perms_apply
-	exim_local_submission_apply suspend_vhost_apply)
+	exim_local_submission_apply suspend_vhost_apply nginx_limits_apply)
 
 upd_act_key_set() {
 	[ "$(upd_key_value "$1")" = "$2" ] && return 0
@@ -1261,7 +1261,7 @@ web_isolation_apply() {
 		fi
 	fi
 	if [ "$proxy" = 'nginx' ] || [ "$web" = 'nginx' ]; then
-		if nginx -t > /dev/null 2>&1; then
+		if nginx_test > /dev/null 2>&1; then
 			systemctl reload nginx > /dev/null 2>&1 || echo "Warning: nginx did not reload: journalctl -u nginx" >&2
 		else
 			echo "[ ! ] nginx rejects the rebuilt vhosts and keeps the old ones loaded: nginx -t" >&2
@@ -1370,7 +1370,7 @@ suspend_vhost_apply() {
 			|| echo "[ ! ] apache2 did not take the rebuilt vhosts: apache2ctl -t" >&2
 	fi
 	if [ "$proxy" = 'nginx' ] || [ "$web" = 'nginx' ]; then
-		nginx -t > /dev/null 2>&1 && systemctl reload nginx > /dev/null 2>&1 \
+		nginx_test > /dev/null 2>&1 && systemctl reload nginx > /dev/null 2>&1 \
 			|| echo "[ ! ] nginx did not take the rebuilt vhosts: nginx -t" >&2
 	fi
 	return 0

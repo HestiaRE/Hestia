@@ -145,6 +145,7 @@ configure_nginx() {
 	cp -f "$HESTIA/share/nginx/cloudflare.inc" /etc/nginx/conf.d/
 	cp -f "$HESTIA/share/nginx/logrotate" /etc/logrotate.d/nginx
 	mkdir -p /etc/nginx/conf.d/domains /etc/nginx/conf.d/main /etc/nginx/modules-enabled /var/log/nginx/domains
+	nginx_limits_apply norestart
 
 	# A v6 nameserver counts only bracketed, a link-local one not at all; anchored on the directive so the default
 	# list stays nginx.conf's.
@@ -180,6 +181,28 @@ configure_nginx() {
 		} > /etc/nginx/conf.d/cloudflare.inc
 		echo "  Cloudflare ranges updated"
 	fi
+}
+
+# [norestart] worker_rlimit_nofile covers the workers only; the master opens the logs and keeps systemd's limit.
+# That limit takes effect at start, so a running nginx is restarted, never reloaded, and one whose start failed on
+# the old limit is started. configure_nginx passes norestart: its callers start nginx once the config is complete.
+nginx_limits_apply() {
+	local d=/etc/systemd/system/nginx.service.d
+	cmp -s "$HESTIA/share/nginx/systemd-limits.conf" "$d/hestia-limits.conf" && return 0
+	if ! { mkdir -p "$d" && cp -f "$HESTIA/share/nginx/systemd-limits.conf" "$d/hestia-limits.conf" \
+		&& systemctl daemon-reload; }; then
+		echo "[ ! ] $d/hestia-limits.conf could not be installed: nginx keeps 1024 open files."
+		return 0
+	fi
+	[ "${1:-}" != 'norestart' ] || return 0
+	systemctl is-active --quiet nginx || systemctl is-failed --quiet nginx || return 0
+	# A config that fails would take nginx down with the restart; the running one keeps serving.
+	if ! nginx_test > /dev/null 2>&1; then
+		echo "[ ! ] nginx -t fails, so nginx keeps running with the old limit: fix the config, then restart nginx."
+		return 0
+	fi
+	systemctl restart nginx || echo "[ ! ] nginx did not come back after the restart: see systemctl status nginx."
+	return 0
 }
 
 # apache_remoteip_enable [IP...]
@@ -618,7 +641,7 @@ web_model_run() {
 
 	echo "[ * ] Validating..."
 	if web_model_uses_nginx "$target"; then
-		nginx -t > /dev/null 2>&1 || {
+		nginx_test > /dev/null 2>&1 || {
 			_wm_fail "nginx configtest failed"
 			return 1
 		}
@@ -678,7 +701,9 @@ web_model_run() {
 	if [ "$purge" = "yes" ] && ! web_model_uses_nginx "$target"; then
 		_web_purge_stack nginx nginx-common \
 			|| echo "Warning: the nginx packages could not be purged; the switch itself is done" >&2
-		rm -f /etc/logrotate.d/nginx
+		rm -f /etc/logrotate.d/nginx /etc/systemd/system/nginx.service.d/hestia-limits.conf
+		rmdir /etc/systemd/system/nginx.service.d 2> /dev/null || true
+		systemctl daemon-reload
 	fi
 
 	echo "[ * ] Cleaning old-model artifacts..."

@@ -39,6 +39,12 @@ the releases of the command audit, into another.
 
 ### Fixed
 
+- **nginx stopped taking new configuration past about 325 web domains** (#1591). Its master opens three logs per
+  domain at every reload and ran at systemd's 1024 open files, so each reload beyond that failed in silence: the
+  command and systemd reported success, while new domains, certificates and templates never reached nginx. A few
+  dozen domains later the config test failed too, at the 1024 of the panel, cron and the shell, and every domain
+  change ended in "nginx restart failed". A systemd drop-in raises the master's limit to 65535, the config test runs
+  at the same limit, and the update installs the drop-in and restarts nginx, or starts one whose start had failed.
 - **Removing Docker left its nft tables and the OS packages it had brought along** (#1586). The packaged rootful
   daemon writes ip/ip6 nat and filter tables at install; they now go as soon as it is switched off. `h-delete-sys-docker`
   removes, without purging, the OS packages the install added and Docker's dependencies; a box installed before keeps

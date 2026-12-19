@@ -2048,116 +2048,37 @@ is_ip_list_format_valid() {
 	done
 }
 
-# Common format validator
+# The rules both validators share; SPACES yes lets single inner spaces through. First and last character by class,
+# so a name may start or end in a letter like é under C.UTF-8, never in a symbol, an emoji or a control character.
+_common_format_ok() { # VALUE SPACES
+	local v="$1"
+	local exclude="[!|#|$|^|&|(|)|+|=|{|}|:|<|>|?|/|\|\"|'|;|%|\`]"
+	[[ "$v" =~ $exclude ]] && return 1
+	[ "${#v}" -lt 400 ] || return 1
+	[[ "$v" == *@* && "${#v}" -gt 1 ]] && return 1
+	[[ "$v" == *'*'* && "$v" != *'*.'* && "$v" != '*' ]] && return 1
+	case "$v" in *..* | *--* | *__*) return 1 ;; esac
+	if [ "$2" = yes ]; then
+		[[ "$v" == *[$'\t\n\r\v\f']* || "$v" == ' '* || "$v" == *' ' || "$v" == *'  '* ]] && return 1
+		[ -z "$v" ] || [[ "${v:0:1}" == [[:alnum:]] && "${v: -1}" == [[:alnum:]] ]]
+	else
+		[[ "$v" == *' '* ]] && return 1
+		[ -z "$v" ] || [[ "${v:0:1}" == [[:alnum:]_*@] && "${v: -1}" == [[:alnum:]_*@.] ]]
+	fi
+}
+
 is_common_format_valid() {
-	# Deny list: the `|` are literal members, not separators. Dropping them drops | too.
-	exclude="[!|#|$|^|&|(|)|+|=|{|}|:|<|>|?|/|\|\"|'|;|%|\`| ]"
-	if [[ "$1" =~ $exclude ]]; then
-		check_result "$E_INVALID" "invalid $2 format :: $1"
-	fi
-	if [ 400 -le ${#1} ]; then
-		check_result "$E_INVALID" "invalid $2 format :: $1"
-	fi
-	if [[ "$1" =~ @ ]] && [ ${#1} -gt 1 ]; then
-		check_result "$E_INVALID" "invalid $2 format :: $1"
-	fi
-	if [[ $1 =~ \* ]]; then
-		if [[ "$(echo $1 | grep -o '\*\.' | wc -l)" -eq 0 ]] && [[ $1 != '*' ]]; then
-			check_result "$E_INVALID" "invalid $2 format :: $1"
-		fi
-	fi
-	if [[ $(echo -n "$1" | tail -c 1) =~ [^a-zA-Z0-9_*@.] ]]; then
-		check_result "$E_INVALID" "invalid $2 format :: $1"
-	fi
-	if [[ $(echo -n "$1" | grep -c '\.\.') -gt 0 ]]; then
-		check_result "$E_INVALID" "invalid $2 format :: $1"
-	fi
-	if [[ $(echo -n "$1" | head -c 1) =~ [^a-zA-Z0-9_*@] ]]; then
-		check_result "$E_INVALID" "invalid $2 format :: $1"
-	fi
-	if [[ $(echo -n "$1" | grep -c '\-\-') -gt 0 ]]; then
-		check_result "$E_INVALID" "invalid $2 format :: $1"
-	fi
-	if [[ $(echo -n "$1" | grep -c '\_\_') -gt 0 ]]; then
-		check_result "$E_INVALID" "invalid $2 format :: $1"
-	fi
+	_common_format_ok "$1" no || check_result "$E_INVALID" "invalid $2 format :: $1"
 	is_no_new_line_format "$1"
 }
 
-# Common format validator for fields that need spaces
+# For fields that need spaces: a name, a comment.
 is_common_format_spaces_valid() {
-	# Block injection chars but allow spaces
-	# Deny list: the `|` are literal members, not separators. Dropping them drops | too.
-	exclude="[!|#|$|^|&|(|)|+|=|{|}|:|<|>|?|/|\|\"|'|;|%|\`]"
-
-	# Block tabs, newlines, carriage returns
-	if [[ "$1" == *$'\t'* || "$1" == *$'\n'* || "$1" == *$'\r'* || "$1" == *$'\v'* || "$1" == *$'\f'* ]]; then
-		check_result "$E_INVALID" "invalid $2 format :: $1"
-	fi
-
-	# No leading/trailing spaces
-	if [[ "$1" == " "* || "$1" == *" " ]]; then
-		check_result "$E_INVALID" "invalid $2 format :: $1"
-	fi
-
-	# No multiple consecutive spaces
-	if [[ "$1" =~ "  " ]]; then
-		check_result "$E_INVALID" "invalid $2 format :: $1"
-	fi
-
-	# Check excluded chars
-	if [[ "$1" =~ $exclude ]]; then
-		check_result "$E_INVALID" "invalid $2 format :: $1"
-	fi
-
-	# Max length
-	if [ 400 -le ${#1} ]; then
-		check_result "$E_INVALID" "invalid $2 format :: $1"
-	fi
-
-	# No @ (except single char)
-	if [[ "$1" =~ @ ]] && [ ${#1} -gt 1 ]; then
-		check_result "$E_INVALID" "invalid $2 format :: $1"
-	fi
-
-	# No wildcards
-	if [[ "$1" =~ \* ]]; then
-		if [[ "$(echo "$1" | grep -o '\*\.' | wc -l)" -eq 0 ]] && [[ "$1" != '*' ]]; then
-			check_result "$E_INVALID" "invalid $2 format :: $1"
-		fi
-	fi
-
-	# Must end with alphanumeric
-	if [[ $(echo -n "$1" | tail -c 1) =~ [^a-zA-Z0-9] ]]; then
-		check_result "$E_INVALID" "invalid $2 format :: $1"
-	fi
-
-	# No consecutive dots
-	if [[ $(echo -n "$1" | grep -c '\.\.') -gt 0 ]]; then
-		check_result "$E_INVALID" "invalid $2 format :: $1"
-	fi
-
-	# Must start with alphanumeric
-	if [[ $(echo -n "$1" | head -c 1) =~ [^a-zA-Z0-9] ]]; then
-		check_result "$E_INVALID" "invalid $2 format :: $1"
-	fi
-
-	# No consecutive dashes
-	if [[ $(echo -n "$1" | grep -c '\-\-') -gt 0 ]]; then
-		check_result "$E_INVALID" "invalid $2 format :: $1"
-	fi
-
-	# No consecutive underscores
-	if [[ $(echo -n "$1" | grep -c '\_\_') -gt 0 ]]; then
-		check_result "$E_INVALID" "invalid $2 format :: $1"
-	fi
-
-	is_no_new_line_format "$1"
+	_common_format_ok "$1" yes || check_result "$E_INVALID" "invalid $2 format :: $1"
 }
 
 is_no_new_line_format() {
-	test=$(echo "$1" | head -n1)
-	if [[ "$test" != "$1" ]]; then
+	if [[ "$1" == *$'\n'* ]]; then
 		check_result "$E_INVALID" "invalid value :: contains a line break"
 	fi
 }

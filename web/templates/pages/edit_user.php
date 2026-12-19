@@ -334,7 +334,7 @@
 						if ((!empty($v_phpcli)) && ($value == $v_phpcli) || ($svalue == $v_phpcli)) {
 							echo ' selected' ;
 						}
-						if ((empty($v_phpcli)) && ($value == DEFAULT_PHP_VERSION)) {
+						if ((empty($v_phpcli)) && ($value == default_php_version())) {
 							echo ' selected' ;
 						}
 						echo ">".htmlentities($value)."</option>\n";

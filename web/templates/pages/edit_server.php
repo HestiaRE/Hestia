@@ -299,7 +299,7 @@
 									<?php if ($php_version->installed) { ?>
 										<option
 											value="<?= tohtml($php_version->version) ?>"
-											<?= tohtml($php_version->name == DEFAULT_PHP_VERSION ? "selected" : "") ?>
+											<?= tohtml($php_version->name == default_php_version() ? "selected" : "") ?>
 										>
 											<?= tohtml($php_version->name) ?>
 										</option>

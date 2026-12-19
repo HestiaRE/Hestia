@@ -25,6 +25,10 @@ the releases of the command audit, into another.
 
 ### Changed
 
+- **Panel pages load about 110 ms faster** (#1590). Every request started a PHP process to learn the CLI's
+  default PHP version, which only four edit pages show, and the page header read the user record a second time
+  right after the session check had. Measured on a box with 30 customers and 300 domains: the usual lists went
+  from 310-410 ms to 200-290 ms.
 - **The darkred accent is dark red in the dark theme too** (#1577). It read almost pink there; it now takes
   `#c92a2a`, with the light theme's red as its dark shade, about as dark as links on the dark background stay readable.
 - **The Bot Rate Limiting button sits on the settings page it opens** (#1575). It moved from the Server list to the

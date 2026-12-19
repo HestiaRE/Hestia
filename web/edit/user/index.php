@@ -95,7 +95,7 @@ $v_time = $data[$v_username]["TIME"];
 $v_date = $data[$v_username]["DATE"];
 
 if (empty($v_phpcli)) {
-	$v_phpcli = substr(DEFAULT_PHP_VERSION, 4);
+	$v_phpcli = substr(default_php_version(), 4);
 }
 
 // List packages

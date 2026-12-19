@@ -608,7 +608,7 @@ UPDATE_CALLABLE=(proc_hardening_apply customer_php_limit_apply panel_session_cle
 	apache_cgi_off_apply apache_nocgi_apply apache_dotfiles_apply docker_vhost_dotfiles_apply exim_local_delivery_off_apply
 	sieve_lda_conf_apply light_green_theme_off_apply
 	panel_logo_csp_apply pma_accent_apply customer_fpm_unit_apply suspended_user_lock_apply mail_conf_perms_apply
-	exim_local_submission_apply suspend_vhost_apply)
+	exim_local_submission_apply suspend_vhost_apply nginx_limits_apply)
 
 upd_act_key_set() {
 	[ "$(upd_key_value "$1")" = "$2" ] && return 0

@@ -22,7 +22,9 @@ le_failed=''
 
 # KIND NAME USER COUNT MESSAGE; the mail goes out as HTML.
 le_failure() {
-	le_failed+="$1 $2${3:+ (user $3)}${4:+, failed run $4 of $((max_LE_failures + 1))}:
+	local last=''
+	[ "${4:-0}" -gt "$max_LE_failures" ] && last=' (the last, no longer renewed by itself)'
+	le_failed+="$1 $2${3:+ (user $3)}${4:+, failed run $4 of $((max_LE_failures + 1))}$last:
 $(sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g' <<< "$5")
 
 "
@@ -93,8 +95,12 @@ for user in $("$BIN/h-list-users" list); do
 				why=$(tail -n 1 <<< "$msg")
 				msg=$($BIN/h-add-letsencrypt-domain "$user" "$domain" "$f_kept")
 				rc=$?
-				[ "$rc" -ne 0 ] || $BIN/h-log-action "$user" "Warning" "Web" \
-					"Let's Encrypt renewed without the new wildcard alias: ${why#Error: } (Domain: $domain)."
+				if [ "$rc" -eq 0 ]; then
+					$BIN/h-log-action "$user" "Warning" "Web" \
+						"Let's Encrypt renewed without the new wildcard alias: ${why#Error: } (Domain: $domain)."
+				elif [ "$rc" -ne "$E_LIMIT" ]; then
+					msg="With the new wildcard alias: ${why#Error: }"$'\n'"Without it: $msg"
+				fi
 			fi
 			if [ "$rc" -eq "$E_LIMIT" ]; then
 				# A rate limit says nothing about the domain; counting it would retire a healthy one in a week.
@@ -176,7 +182,12 @@ done
 
 # Mail-only has no web domain for the hostname; the host command replaces the certificate only when it is due.
 if [ -z "$WEB_SYSTEM" ] && [ "$(webmail_front)" = 'nginx' ] && [ "$UPDATE_HOSTNAME_SSL" = 'yes' ]; then
-	if ! msg=$($BIN/h-add-letsencrypt-host 2>&1); then
+	msg=$($BIN/h-add-letsencrypt-host 2>&1)
+	rc=$?
+	if [ "$rc" -eq "$E_LIMIT" ]; then
+		echo "$msg"
+		$BIN/h-log-action "system" "Warning" "System" "Let's Encrypt rate limit, host certificate retried tomorrow."
+	elif [ "$rc" -ne 0 ]; then
 		echo "$msg"
 		log_event "$E_INVALID" "hostname $msg"
 		$BIN/h-log-action "system" "Error" "System" "Let's Encrypt host certificate renewal failed."

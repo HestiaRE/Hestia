@@ -20,7 +20,8 @@ the releases of the command audit, into another.
   grows faster, since a raw dump deduplicates far better. The restore goes by what the snapshot carries.
 - **A failed Let's Encrypt renewal mails the admin** (#1587, upstream 1.10.11). One mail per run lists every web, mail
   and host certificate that did not renew, with the error and how many runs in a row it has failed. Before, only the
-  log knew. A rate limit stays out: it says nothing about the domain and is not counted either.
+  log knew. A rate limit stays out: it says nothing about the domain and is not counted either. The host certificate
+  has no count and is listed on every run until it renews.
 
 ### Changed
 

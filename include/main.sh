@@ -1149,8 +1149,11 @@ update_object_value() {
 	# all helpers local: the escaped $old must never leak into a caller's $old
 	local row lnr object varname old new
 	row=$(_object_rows "$1" "$2='$3'")
-	lnr=$(echo $row | cut -f 1 -d ':')
-	object=$(echo $row | sed "s/^$lnr://")
+	row=${row%%$'\n'*}
+	lnr=${row%%:*}
+	# sed without an address edits every line: with a value of the key still in scope, every record would take it.
+	[[ "$lnr" =~ ^[0-9]+$ ]] || return 1
+	object=${row#*:}
 	parse_object_kv_list "$object"
 	varname="${4#\$}"
 	old="${!varname}"

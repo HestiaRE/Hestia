@@ -76,7 +76,7 @@ $v_php_versions = array_map(function ($php_version) use ($installed_php, $backen
 		$phpinfo->usedby = $backends_active[$phpinfo->tpl];
 	}
 
-	if ($phpinfo->name == DEFAULT_PHP_VERSION && $phpinfo->installed) {
+	if ($phpinfo->name == default_php_version() && $phpinfo->installed) {
 		// Prevent the system default version from being removed
 		$phpinfo->protected = true;
 	}
@@ -333,8 +333,8 @@ if (!empty($_POST["save"])) {
 		}
 
 		if (empty($_SESSION["error_msg"])) {
-			$post_php_default = post_or_keep("v_php_default_version", $offer_backend, substr(DEFAULT_PHP_VERSION, 4));
-			if ($offer_backend && "php-" . $post_php_default != DEFAULT_PHP_VERSION) {
+			$post_php_default = post_or_keep("v_php_default_version", $offer_backend, substr(default_php_version(), 4));
+			if ($offer_backend && "php-" . $post_php_default != default_php_version()) {
 				exec(
 					HESTIA_CMD .
 						"h-change-sys-php " .

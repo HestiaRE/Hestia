@@ -1354,6 +1354,13 @@ get_user_value() {
 # Update user value in user.conf
 update_user_value() {
 	key="${2//$/}"
+	# A line break ends the text of sed's c and runs the rest as sed commands, e among them; the others break the record.
+	case "$3" in
+		*\'* | *\"* | *\\* | *\`* | *$'\n'*)
+			check_result "$E_INVALID" "invalid value for $key: a quote, backslash, backtick or line break cannot be stored"
+			return "$E_INVALID"
+			;;
+	esac
 	lnr=$(grep -m 1 -n "^$key='" $CONF_DIR/users/$1/user.conf | cut -f 1 -d ':')
 	if [ -n "$lnr" ]; then
 		# 'c' rewrites any line, the last included, and unlike 's' has no delimiter a value could

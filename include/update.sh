@@ -1261,7 +1261,7 @@ web_isolation_apply() {
 		fi
 	fi
 	if [ "$proxy" = 'nginx' ] || [ "$web" = 'nginx' ]; then
-		if nginx -t > /dev/null 2>&1; then
+		if nginx_test > /dev/null 2>&1; then
 			systemctl reload nginx > /dev/null 2>&1 || echo "Warning: nginx did not reload: journalctl -u nginx" >&2
 		else
 			echo "[ ! ] nginx rejects the rebuilt vhosts and keeps the old ones loaded: nginx -t" >&2
@@ -1370,7 +1370,7 @@ suspend_vhost_apply() {
 			|| echo "[ ! ] apache2 did not take the rebuilt vhosts: apache2ctl -t" >&2
 	fi
 	if [ "$proxy" = 'nginx' ] || [ "$web" = 'nginx' ]; then
-		nginx -t > /dev/null 2>&1 && systemctl reload nginx > /dev/null 2>&1 \
+		nginx_test > /dev/null 2>&1 && systemctl reload nginx > /dev/null 2>&1 \
 			|| echo "[ ! ] nginx did not take the rebuilt vhosts: nginx -t" >&2
 	fi
 	return 0

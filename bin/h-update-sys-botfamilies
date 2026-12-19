@@ -47,7 +47,7 @@ botlimit_render_tested() {
 }
 
 if [ "$pub" = "nginx" ]; then
-	if botlimit_render_tested /etc/nginx/conf.d/hestia_botlimit.conf botpolicy_render_nginx 'nginx -t'; then
+	if botlimit_render_tested /etc/nginx/conf.d/hestia_botlimit.conf botpolicy_render_nginx nginx_test; then
 		systemctl reload nginx > /dev/null 2>&1 || systemctl restart nginx > /dev/null 2>&1
 		echo "Bot rate-limit config re-rendered (nginx)."
 	else

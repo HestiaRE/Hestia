@@ -193,7 +193,7 @@ restore_php_installed() {
 web_conftest() {
 	local rc=0
 	if [ "$WEB_SYSTEM" = nginx ] || [ "$PROXY_SYSTEM" = nginx ]; then
-		nginx -t 2>&1 || rc=1
+		nginx_test 2>&1 || rc=1
 	fi
 	if [ "$WEB_SYSTEM" = apache2 ]; then
 		apache2ctl configtest 2>&1 || rc=1

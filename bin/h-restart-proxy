@@ -22,7 +22,7 @@ send_email_report() {
 	email=$(echo "$email" | cut -f 2 -d "'")
 	tmpfile=$(mktemp)
 	subj="$(hostname): $PROXY_SYSTEM restart failed"
-	nginx -t >> $tmpfile 2>&1
+	nginx_test >> $tmpfile 2>&1
 
 	if [ "$1" == "DO_RESTART" ]; then
 		service "$PROXY_SYSTEM" restart >> $tmpfile 2>&1
@@ -63,9 +63,9 @@ fi
 # A reload of a broken config succeeds and keeps the old one, so test first.
 if [ "$DEBUG_MODE" = "true" ]; then
 	echo "[ $date | $PROXY_SYSTEM ]" >> /var/log/hestia/debug.log 2>&1
-	service $PROXY_SYSTEM configtest >> /var/log/hestia/debug.log 2>&1
+	nginx_test >> /var/log/hestia/debug.log 2>&1
 else
-	service $PROXY_SYSTEM configtest > /dev/null 2>&1
+	nginx_test > /dev/null 2>&1
 fi
 if [ $? -ne 0 ]; then
 	send_email_report

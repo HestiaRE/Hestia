@@ -196,7 +196,7 @@ nginx_limits_apply() {
 	fi
 	[ "${1:-}" != 'norestart' ] && systemctl is-active --quiet nginx || return 0
 	# A config that fails would take nginx down with the restart; the running one keeps serving.
-	if ! nginx -t > /dev/null 2>&1; then
+	if ! nginx_test > /dev/null 2>&1; then
 		echo "[ ! ] nginx -t fails, so nginx keeps running with the old limit: fix the config, then restart nginx."
 		return 0
 	fi
@@ -640,7 +640,7 @@ web_model_run() {
 
 	echo "[ * ] Validating..."
 	if web_model_uses_nginx "$target"; then
-		nginx -t > /dev/null 2>&1 || {
+		nginx_test > /dev/null 2>&1 || {
 			_wm_fail "nginx configtest failed"
 			return 1
 		}

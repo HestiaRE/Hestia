@@ -90,6 +90,14 @@ host_new=''
 for p in $host_req $host_opt; do
 	dpkg-query -W -f='${db:Status-Status}' "$p" 2> /dev/null | grep -q '^installed$' || host_new="$host_new $p"
 done
+# Merged before the install: a run after one that failed past apt finds them installed already.
+touch "$DOCKER_HOST_PKGS"
+chmod 0644 "$DOCKER_HOST_PKGS"
+if [ -n "$host_new" ]; then
+	# shellcheck disable=SC2086
+	printf '%s\n' $host_new >> "$DOCKER_HOST_PKGS"
+	sort -u -o "$DOCKER_HOST_PKGS" "$DOCKER_HOST_PKGS"
+fi
 
 echo "Installing Docker ($docker_req)..."
 # shellcheck disable=SC2086
@@ -111,10 +119,6 @@ for p in $optional_pkgs; do
 		|| echo "Warning: $p is not installed (apt output: $apt_log)" >&2
 done
 rm -f "$apt_log"
-for p in $host_new; do
-	dpkg-query -W -f='${db:Status-Status}' "$p" 2> /dev/null | grep -q '^installed$' && echo "$p"
-done > "$DOCKER_HOST_PKGS"
-chmod 0644 "$DOCKER_HOST_PKGS"
 
 echo "Disabling the rootful daemon..."
 systemctl disable --now docker.service docker.socket > /dev/null 2>&1 || true

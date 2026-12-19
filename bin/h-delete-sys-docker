@@ -26,7 +26,9 @@ DOCKER_HOST_ALL='uidmap slirp4netns dbus-user-session systemd-container fuse-ove
 
 # A package only suggested counts as spare: apt would keep systemd-container for systemd's Suggests alone.
 autoremovable() {
-	apt-get -s -o APT::AutoRemove::SuggestsImportant=false autoremove 2> /dev/null | awk '/^Remv /{print $2}' | sort
+	local out
+	out=$(apt-get -s -o APT::AutoRemove::SuggestsImportant=false autoremove 2> /dev/null) || return 1
+	awk '/^Remv /{print $2}' <<< "$out" | sort
 }
 
 if [ "x$(id -u)" != 'x0' ]; then
@@ -58,7 +60,8 @@ for u in $docker_users; do
 done
 
 # Taken before the purge: what is spare by then was spare before Docker went and is not ours to remove.
-spare_before=$(autoremovable)
+# Unknown is not empty: an empty list would hand every package spare already to the removal below.
+spare_before=$(autoremovable) || spare_before='-'
 
 echo "Removing Docker packages..."
 # Only names dpkg holds: apt refuses the whole purge over one it does not know. The repository goes only after.
@@ -83,26 +86,34 @@ rmdir "$(dirname "$DOCKER_DELEGATE")" 2> /dev/null || true
 systemctl daemon-reload
 
 echo "Removing the packages Docker brought along..."
-if [ -f "$DOCKER_HOST_PKGS" ]; then
-	# Only names from this list, one dpkg call each: dpkg-query with no name at all lists every package on the box.
-	host_pkgs=''
-	while read -r p; do
-		[ -n "$p" ] && [[ " $DOCKER_HOST_ALL " == *" $p "* ]] || continue
-		dpkg-query -W -f='${db:Status-Status}' "$p" 2> /dev/null | grep -qx installed && host_pkgs="$host_pkgs $p"
-	done < "$DOCKER_HOST_PKGS"
-	# Marked auto, apt itself decides whether something else still needs one of them.
-	# shellcheck disable=SC2086
-	[ -z "$host_pkgs" ] || apt-mark auto $host_pkgs > /dev/null
+if [ "$spare_before" = '-' ]; then
+	echo "Warning: apt could not say what was spare before, so the OS packages Docker brought along stay." >&2
 else
-	echo "Note: no record of the OS packages h-add-sys-docker installed here (an older install) - they stay." >&2
-fi
-spare=$(comm -13 <(echo "$spare_before") <(autoremovable))
-# remove, not purge: a later h-add-sys-docker finds their configs as they were.
-# shellcheck disable=SC2086
-if [ -z "$spare" ] || DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=300 -y -qq remove $spare > /dev/null 2>&1; then
-	rm -f "$DOCKER_HOST_PKGS"
-else
-	echo "Warning: could not remove ${spare//$'\n'/ } - Docker itself is gone." >&2
+	if [ -f "$DOCKER_HOST_PKGS" ]; then
+		# Only names from this list, one dpkg call each: dpkg-query with no name at all lists every package on the box.
+		host_pkgs=''
+		while read -r p; do
+			[ -n "$p" ] && [[ " $DOCKER_HOST_ALL " == *" $p "* ]] || continue
+			dpkg-query -W -f='${db:Status-Status}' "$p" 2> /dev/null | grep -qx installed && host_pkgs="$host_pkgs $p"
+		done < "$DOCKER_HOST_PKGS"
+		# Marked auto, apt itself decides whether something else still needs one of them.
+		# shellcheck disable=SC2086
+		[ -z "$host_pkgs" ] || apt-mark auto $host_pkgs > /dev/null
+	else
+		echo "Note: no record of the OS packages h-add-sys-docker installed here (an older install), they stay." >&2
+	fi
+	if ! spare_after=$(autoremovable); then
+		echo "Warning: apt could not say what is spare now, so the OS packages Docker brought along stay." >&2
+	else
+		spare=$(comm -13 <(echo "$spare_before") <(echo "$spare_after"))
+		# remove, not purge: a later h-add-sys-docker finds their configs as they were.
+		# shellcheck disable=SC2086
+		if [ -z "$spare" ] || DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=300 -y -qq remove $spare > /dev/null 2>&1; then
+			rm -f "$DOCKER_HOST_PKGS"
+		else
+			echo "Warning: could not remove ${spare//$'\n'/ }; Docker itself is gone." >&2
+		fi
+	fi
 fi
 
 # The purge leaves the bridge and its 172.17.0.0/16 behind.

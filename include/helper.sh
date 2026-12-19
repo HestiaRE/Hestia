@@ -576,18 +576,18 @@ docker_drop_orphan_tables() {
 			/^[[:space:]]*(#|$)/ || /^table / { next }
 			/^[[:space:]]*chain [^ ]+ \{$/ {
 				name = $2; inchain = 1
-				if (name !~ /^(DOCKER|INPUT|FORWARD|OUTPUT|PREROUTING|POSTROUTING)/) foreign = 1
+				if (name !~ /^(DOCKER.*|INPUT|FORWARD|OUTPUT|PREROUTING|POSTROUTING)$/) foreign = 1
 				next
 			}
 			/^[[:space:]]*\}$/ { inchain = 0; next }
 			!inchain { foreign = 1; next }
-			/ hook / { if (/policy drop/) drop = 1; next }
+			/ hook / { if (/policy drop/) { if (/ hook forward /) drop = 1; else foreign = 1 }; next }
 			name !~ /^DOCKER/ && !/DOCKER|docker0/ { foreign = 1 }
 			END { if (NR) print (foreign ? "foreign" : drop ? "drop" : "docker") }')
 		case "$verdict" in
 			'') continue ;;
 			foreign)
-				echo "Note: table $t holds rules that are not Docker's - left alone." >&2
+				echo "Note: table $t holds rules that are not Docker's, left alone." >&2
 				continue
 				;;
 		esac

@@ -184,8 +184,8 @@ configure_nginx() {
 }
 
 # [norestart] worker_rlimit_nofile covers the workers only; the master opens the logs and keeps systemd's limit.
-# That limit takes effect at start, so a running nginx is restarted, never reloaded. configure_nginx passes
-# norestart: its callers start nginx once the config is complete.
+# That limit takes effect at start, so a running nginx is restarted, never reloaded, and one whose start failed on
+# the old limit is started. configure_nginx passes norestart: its callers start nginx once the config is complete.
 nginx_limits_apply() {
 	local d=/etc/systemd/system/nginx.service.d
 	cmp -s "$HESTIA/share/nginx/systemd-limits.conf" "$d/hestia-limits.conf" && return 0
@@ -194,7 +194,8 @@ nginx_limits_apply() {
 		echo "[ ! ] $d/hestia-limits.conf could not be installed: nginx keeps 1024 open files."
 		return 0
 	fi
-	[ "${1:-}" != 'norestart' ] && systemctl is-active --quiet nginx || return 0
+	[ "${1:-}" != 'norestart' ] || return 0
+	systemctl is-active --quiet nginx || systemctl is-failed --quiet nginx || return 0
 	# A config that fails would take nginx down with the restart; the running one keeps serving.
 	if ! nginx_test > /dev/null 2>&1; then
 		echo "[ ! ] nginx -t fails, so nginx keeps running with the old limit: fix the config, then restart nginx."

@@ -4,7 +4,8 @@
 #
 # example: h-update-letsencrypt-ssl
 #
-# Renews the Let's Encrypt certificates of all users that are about to expire.
+# Renews the Let's Encrypt certificates of all users that are about to expire, and mails the admin one list of
+# what failed.
 
 # shellcheck source=/etc/hestia/hestia.env
 source /etc/hestia/hestia.env
@@ -17,6 +18,16 @@ web_lock_acquire || exit 1
 
 lecounter=0
 max_LE_failures=30
+le_failed=''
+
+# KIND NAME USER COUNT MESSAGE; the mail goes out as HTML.
+le_failure() {
+	le_failed+="$1 $2${3:+ (user $3)}${4:+, failed run $4 of $((max_LE_failures + 1))}:
+$(sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g' <<< "$5")
+
+"
+}
+
 days_valid_setting=31
 if [ "$LE_STAGING" = "yes" ]; then
 	# Staging renews early, so a renewal can be tested.
@@ -98,6 +109,7 @@ for user in $("$BIN/h-list-users" list); do
 				fi
 				((fail_counter++))
 				update_object_value 'web' 'DOMAIN' "$domain" '$LETSENCRYPT_FAIL_COUNT' "$fail_counter"
+				le_failure 'web domain' "$domain" "$user" "$fail_counter" "$msg"
 			else
 				$BIN/h-log-action "$user" "Info" "Web" "Let's Encrypt SSL certificate renewed (Domain: $domain)."
 			fi
@@ -153,6 +165,7 @@ for user in $("$BIN/h-list-users" list); do
 				fi
 				((fail_counter++))
 				update_object_value 'mail' 'DOMAIN' "$domain" '$LETSENCRYPT_FAIL_COUNT' "$fail_counter"
+				le_failure 'mail domain' "$domain" "$user" "$fail_counter" "$msg"
 			else
 				$BIN/h-log-action "$user" "Info" "Web" "Let's Encrypt SSL certificate renewed (Domain: $domain)."
 			fi
@@ -167,7 +180,19 @@ if [ -z "$WEB_SYSTEM" ] && [ "$(webmail_front)" = 'nginx' ] && [ "$UPDATE_HOSTNA
 		echo "$msg"
 		log_event "$E_INVALID" "hostname $msg"
 		$BIN/h-log-action "system" "Error" "System" "Let's Encrypt host certificate renewal failed."
+		le_failure 'host' "$(hostname -f)" '' '' "$msg"
 	fi
+fi
+
+email=$(grep "^CONTACT=" "$CONF_DIR/users/$ROOT_USER/user.conf" | cut -f 2 -d \')
+if [ -n "$le_failed" ] && [ -n "$email" ]; then
+	{
+		echo "These Let's Encrypt certificates could not be renewed:"
+		echo
+		echo -n "$le_failed"
+		echo "Each is tried again on the next run. After $((max_LE_failures + 1)) failed runs in a row a domain is no longer renewed by itself."
+		echo "Issuing its certificate again by hand starts it over."
+	} | $SENDMAIL -s "$(hostname): Let's Encrypt renewal failed" "$email"
 fi
 
 $BIN/h-restart-web

@@ -180,8 +180,11 @@ get_user_disk_usage() {
 	fi
 
 	if [ "$user_exclusions" != '*' ]; then
+		local -a _uex
 		fargs=()
-		for xpath in $(echo "$user_exclusions" | tr ',' '\n'); do
+		IFS=, read -ra _uex <<< "$user_exclusions"
+		for xpath in "${_uex[@]}"; do
+			[ -n "$xpath" ] || continue
 			fargs+=(--exclude="$xpath")
 		done
 		# Same helper as the archive below, so two hand-kept lists cannot drift. Absolute paths here, relative there.
@@ -722,11 +725,18 @@ if [ "$USER" != '*' ]; then
 		[ -n "$xnew" ] && echo "$(date "+%F %T") NOTE: unrecognised Docker data-root entry '$xnew' excluded" \
 			| tee -a $BACKUP/$user/$user.log
 	done < <(docker_backup_unknown)
-	for xpath in $(echo "$USER" | tr ',' '\n'); do
+	# read, not word splitting: the cwd is the customer's home, where *.log would expand to its own names.
+	IFS=, read -ra _uex <<< "$USER"
+	for xpath in "${_uex[@]}"; do
+		[ -n "$xpath" ] || continue
 		if [ -d "$xpath" ]; then
-			fargs+=(--exclude="$xpath"/*)
+			fargs+=(--exclude="$xpath/*")
 			echo "$(date "+%F %T") excluding directory $xpath" \
 				| tee -a $BACKUP/$user/$user.log
+		elif [[ $xpath == *'*'* ]]; then
+			echo "$(date "+%F %T") excluding pattern $xpath" \
+				| tee -a $BACKUP/$user/$user.log
+			fargs+=(--exclude="$xpath")
 		else
 			echo "$(date "+%F %T") excluding file $xpath" \
 				| tee -a $BACKUP/$user/$user.log
@@ -743,7 +753,12 @@ if [ "$USER" != '*' ]; then
 	# leftovers (what a restore handed over) is a reserved name: archiving it grows the archive. Fixed list here, not
 	# backup-excludes.conf, which the customer can edit.
 	for udir in $(ls -a | grep -E -v "^conf$|^web$|^dns$|^tmp$|^mail$|^leftovers$|^\.\.$|^\.$"); do
-		exclusion=$(echo "$USER" | tr ',' '\n' | grep -Fx -- "$udir")
+		exclusion=''
+		for xpath in "${_uex[@]}"; do
+			# A pattern match, not a glob: tar would turn a top-level hit into an empty member.
+			# shellcheck disable=SC2053  # the exclusion is a pattern on purpose
+			[ -n "$xpath" ] && [[ $udir == $xpath ]] && exclusion=yes && break
+		done
 		if [ -z "$exclusion" ]; then
 			((i++))
 			# The archive keeps every entry; the record lists only names it can hold.

@@ -75,8 +75,8 @@ dns_first_addrs() {
 	echo "${v4:--} ${v6:--}"
 }
 
-# dns_mail_addrs USER DOMAIN: "v4 v6" the domain sends from, its webmail follows them. The pins exim sends
-# from first; without them (a relay sends) the user's first address per family.
+# dns_mail_addrs USER DOMAIN: "v4 v6" of the domain, its webmail follows them. The pins first; without them (a domain no
+# rebuild has seen since) the user's first address per family.
 dns_mail_addrs() {
 	local u="$1" d="$2" v4='' v6=''
 	{ read -r v4 < "$HOMEDIR/$u/conf/mail/$d/ip"; } 2> /dev/null

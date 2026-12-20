@@ -666,11 +666,12 @@ rebuild_mail_domain_conf() {
 		touch $HOMEDIR/$user/conf/mail/$domain/fwd_only
 		touch $HOMEDIR/$user/conf/mail/$domain/limits
 
-		# Setting outgoing ip address
-		if [ -n "$local_ip" ] && [ "$U_SMTP_RELAY" != 'true' ]; then
+		# The domain's address with a relay as well: DNS and the relay exceptions read it, and the template decides what a
+		# relay sends from.
+		if [ -n "$local_ip" ]; then
 			echo "$local_ip" > $HOMEDIR/$user/conf/mail/$domain/ip
 		fi
-		if [ -n "$local_ip6" ] && [ "$U_SMTP_RELAY" != 'true' ]; then
+		if [ -n "$local_ip6" ]; then
 			echo "$local_ip6" > $HOMEDIR/$user/conf/mail/$domain/ipv6
 		fi
 

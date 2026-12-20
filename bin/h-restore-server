@@ -26,7 +26,8 @@ member_name_ok() {
 # the tables the dump carries, so a table the archive predates would survive.
 db_replace() {
 	mariadb -e "DROP DATABASE IF EXISTS \`$1\`; CREATE DATABASE \`$1\`" 2> /dev/null || return 1
-	backup_decompress "$2" | mariadb "$1" 2> /dev/null
+	# --sandbox: the dump comes out of the archive, and a client command in it (\!) would run as root.
+	backup_decompress "$2" | mariadb --sandbox "$1" 2> /dev/null
 }
 
 # note WHAT: remember what did not come back, for the closing line and the exit status.

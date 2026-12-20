@@ -1074,12 +1074,13 @@ import_mysql_database() {
 	# Through a pipe: -p is on argv, and a file would outlive an abort, as the callers own the EXIT trap.
 	# Not mysql_connect: it exits on a failed connection, and the callers need the return code.
 	_import_mysql_cnf() { printf "[client]\nhost='%s'\nuser='%s'\npassword='%s'\nport='%s'\n" "$HOST" "$USER" "$PASSWORD" "${PORT:-3306}"; }
-	mariadb --defaults-file=<(_import_mysql_cnf) "$DB" < "$1" > /dev/null 2>&1
+	# --sandbox: an archive is foreign input, and a client command in it (\!) would run as root.
+	mariadb --defaults-file=<(_import_mysql_cnf) --sandbox "$DB" < "$1" > /dev/null 2>&1
 }
 
 import_pgsql_database() {
 
-	local _rc
+	local _rc _ps
 	unset PORT TLS
 	host_str=$(grep -F "HOST='$HOST'" $HESTIA/conf/pgsql.conf)
 	parse_object_kv_list "$host_str"
@@ -1093,8 +1094,15 @@ import_pgsql_database() {
 		exit "$E_PARSING"
 	fi
 
-	psql -h $HOST -U $USER -p $PORT "$DB" < "$1" > /dev/null 2>&1
-	_rc=$?
+	# \restrict with a key the dump cannot know: no client command in it (\!) runs as root.
+	{
+		printf '\\restrict %s\n' "$(generate_password 'A-Za-z0-9' 32)"
+		cat "$1"
+	} | psql -h $HOST -U $USER -p $PORT "$DB" > /dev/null 2>&1
+	# An unreadable dump fails as the redirect did, not as an import of the key line alone.
+	_ps=("${PIPESTATUS[@]}")
+	_rc=${_ps[1]}
+	[ "${_ps[0]}" = 0 ] || _rc=1
 
 	# Only a warning: the rows are there, and a failed import would make h-change-database-owner roll it back.
 	[ "$_rc" -eq 0 ] && psql_owner_apply "$DB" "$DBUSER"

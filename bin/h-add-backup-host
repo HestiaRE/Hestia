@@ -141,18 +141,16 @@ fi
 if [ "$type" = 'rclone' ]; then
 	# No installer download: rclone is an OS package, and an unbounded curl|bash is the external-download trap.
 	which rclone > /dev/null 2>&1 || check_result "$E_NOTEXIST" "rclone is not installed (apt install rclone)"
-	if [ ! -z "$(cat /root/.config/rclone/rclone.conf | grep "\[$host\]")" ]; then
-		echo "test" > /tmp/hestia-backup.txt
-		if [ -z "$path" ]; then
-			rclone copy /tmp/hestia-backup.txt $host:/hestia-backup.txt
-			rclone delete $host:/hestia-backup.txt
-		else
-			rclone copy /tmp/hestia-backup.txt $host:$path/hestia-backup.txt
-			rclone delete $host:$path/hestia-backup.txt
-		fi
-	else
-		check_result "$E_CONNECT" "Rclone config does not exist"
-	fi
+	grep -qF "[$host]" /root/.config/rclone/rclone.conf 2> /dev/null || check_result "$E_CONNECT" "Rclone config does not exist"
+	# copyto and deletefile: copy reads the target as a directory and leaves one behind.
+	probe=$(mktemp) || check_result "$E_NOTEXIST" "no temporary file for the rclone test"
+	echo "test" > "$probe"
+	dest="$host:${path:-/}"
+	dest="${dest%/}/hestia-backup.txt"
+	rclone_rc=0
+	rclone copyto "$probe" "$dest" && rclone deletefile "$dest" || rclone_rc=1
+	rm -f "$probe"
+	check_result "$rclone_rc" "rclone could not write to and delete from $host:${path:-/}" "$E_CONNECT"
 fi
 
 if [ $type == 'ftp' ] || [ $type = 'sftp' ]; then

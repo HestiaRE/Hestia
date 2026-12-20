@@ -9,7 +9,7 @@
    route_list = * ${extract{1}{:}{$address_data}}::${extract{2}{:}{$address_data}}
    no_more
    no_verify
-@@ -639,6 +639,18 @@ remote_smtp:
+@@ -639,6 +639,19 @@ remote_smtp:
    hosts_try_fastopen = !*.l.google.com
    interface = ${if exists{OUTGOING_IP}{${if exists{OUTGOING6_IP}{<; ${readfile{OUTGOING_IP}{}} ; ${readfile{OUTGOING6_IP}{}}}{<; ${readfile{OUTGOING_IP}{}}}}}{${if exists{OUTGOING6_IP}{<; ${readfile{OUTGOING6_IP}{}}}{}}}}
  
@@ -23,6 +23,7 @@
 +  dkim_private_key = DKIM_PRIVATE_KEY
 +  dkim_canon = relaxed
 +  dkim_strict = 0
++  hosts_try_fastopen = !*.l.google.com
 +  interface = ${if exists{/etc/exim4/domains/${lookup{SENDER_DOMAIN}dsearch{/etc/exim4/domains}}/smtp_relay.conf}{}{${if exists{OUTGOING_IP}{${if exists{OUTGOING6_IP}{<; ${readfile{OUTGOING_IP}{}} ; ${readfile{OUTGOING6_IP}{}}}{<; ${readfile{OUTGOING_IP}{}}}}}{${if exists{OUTGOING6_IP}{<; ${readfile{OUTGOING6_IP}{}}}{}}}}}}
 +
  remote_forwarded_smtp:

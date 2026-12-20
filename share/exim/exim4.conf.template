@@ -649,6 +649,7 @@ smtp_relay_noauth_smtp:
   dkim_private_key = DKIM_PRIVATE_KEY
   dkim_canon = relaxed
   dkim_strict = 0
+  hosts_try_fastopen = !*.l.google.com
   interface = ${if exists{/etc/exim4/domains/${lookup{SENDER_DOMAIN}dsearch{/etc/exim4/domains}}/smtp_relay.conf}{}{${if exists{OUTGOING_IP}{${if exists{OUTGOING6_IP}{<; ${readfile{OUTGOING_IP}{}} ; ${readfile{OUTGOING6_IP}{}}}{<; ${readfile{OUTGOING_IP}{}}}}}{${if exists{OUTGOING6_IP}{<; ${readfile{OUTGOING6_IP}{}}}{}}}}}}
 
 remote_forwarded_smtp:

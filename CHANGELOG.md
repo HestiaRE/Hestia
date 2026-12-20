@@ -65,6 +65,9 @@ the releases of the command audit, into another.
   pair while that port was taken; it now compares the public keys. A domain whose vhost had not been written ended
   the customer's whole backup with rc 12. The public suffix list was fetched again on every call once it had not
   changed upstream for a week.
+- **A wildcard in the home directory backup exclusions could let excluded files into the archive** (#1590). The list
+  was split with the customer's home as working directory, so `*.log` turned into the names of the `.log` files at the
+  top of the home, and a `.log` file deeper down went into the backup.
 - **nginx stopped taking new configuration past about 325 web domains** (#1591). Its master opens three logs per
   domain at every reload and ran at systemd's 1024 open files, so each reload beyond that failed in silence: the
   command and systemd reported success, while new domains, certificates and templates never reached nginx. A few

@@ -80,6 +80,11 @@ the releases of the command audit, into another.
   the v4 set; the update renders the firewall once to bring it in. A chain name with a dash named its sets two ways,
   so nft refused the ruleset from then on; a new chain or ban now takes letters, digits and `_` only, while checking
   and deleting still accept an old name. The live ruleset stayed as it was in both.
+- **A mail domain with a relay lost its address on a box with several** (#1604). Adding a relay deleted the domain's
+  source address, so its relay exceptions went out from the main address, which the recipients they exist for check
+  against SPF, and its mail and webmail DNS records pointed at the customer's first address. The address now stays;
+  a relay without login sends as before, the domain's own from the kernel's choice and the server-wide one from the
+  domain's address. The update writes the address back for relay domains that lost it.
 - **A wildcard in the home directory backup exclusions could let excluded files into the archive** (#1590). The list
   was split with the customer's home as working directory, so `*.log` turned into the names of the `.log` files at the
   top of the home, and a `.log` file deeper down went into the backup.

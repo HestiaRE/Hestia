@@ -213,6 +213,51 @@
         "/etc/hestia/firewall"
       ],
       "reversible": false
+    },
+    {
+      "id": "exim-relay-source",
+      "description": "A relay without login sends through its own transport: the domain's own relay from the kernel's choice as before, the server-wide one from the domain's address. Patched into a file the operator may have edited",
+      "conditions": [
+        {
+          "type": "key_is",
+          "name": "MAIL_SYSTEM",
+          "value": "exim4"
+        },
+        {
+          "type": "file_patch_pending",
+          "source": "share/updates/patches/0.45/exim-relay-source.patch",
+          "target": "/etc/exim4/exim4.conf.template"
+        }
+      ],
+      "action": {
+        "type": "function_call",
+        "function": "exim_relay_source_apply"
+      },
+      "paths": [
+        "/etc/exim4/exim4.conf.template"
+      ],
+      "reversible": false
+    },
+    {
+      "id": "mail-relay-pin",
+      "description": "A mail domain with a relay keeps its address: its relay exceptions sent from the kernel's choice, and its mail and webmail DNS records pointed at the user's first address. Written once exim runs the relay transport",
+      "conditions": [
+        {
+          "type": "key_is",
+          "name": "MAIL_SYSTEM",
+          "value": "exim4"
+        },
+        {
+          "type": "mail_relay_pin_missing"
+        }
+      ],
+      "action": {
+        "type": "function_call",
+        "function": "mail_relay_pin_apply"
+      },
+      "after": "0.45/exim-relay-source",
+      "paths": [],
+      "reversible": false
     }
   ]
 }

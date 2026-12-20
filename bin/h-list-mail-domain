@@ -99,7 +99,8 @@ is_object_valid 'mail' 'DOMAIN' "$domain"
 parse_object_kv_list "$(grep -F "DOMAIN='$domain'" $USER_DATA/mail.conf)"
 U_SMTP_RELAY_USERNAME=$(record_value_decode "$U_SMTP_RELAY_USERNAME")
 
-# The source addresses exim sends from, the local spelling; none of them while a relay carries the mail.
+# The domain's addresses, the local spelling. exim sends direct mail and relay exceptions from them; a relay with a
+# login, or the domain's own relay without one, leaves the source to the kernel.
 pin_read() {
 	local v=''
 	{ read -r v < "$HOMEDIR/$user/conf/mail/$domain/$1"; } 2> /dev/null

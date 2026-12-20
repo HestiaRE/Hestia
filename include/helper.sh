@@ -933,6 +933,13 @@ exim_local_submission_apply() {
 	return 0
 }
 
+# A relay without login gets its own transport, so the domain's pin can stay with a relay of its own.
+exim_relay_source_apply() {
+	exim_template_patch 0.45/exim-relay-source.patch \
+		|| echo '[ ! ] /etc/exim4/exim4.conf.template did not take the relay transport'
+	return 0
+}
+
 # Same line as share/panel-caddy/hestia.conf, after the header block.
 panel_logo_csp_apply() {
 	local l='    header /images/custom/* Content-Security-Policy "default-src '"'none'; style-src 'unsafe-inline'; sandbox"'"'

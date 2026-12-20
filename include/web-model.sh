@@ -153,6 +153,8 @@ configure_nginx() {
 	for ns in $(grep -is '^nameserver' /etc/resolv.conf | awk '{print $2}'); do
 		case "$ns" in
 			fe80:* | *%*) continue ;;
+			# The address goes into a sed replacement and nginx.conf.
+			*[!0-9a-fA-F:.]*) continue ;;
 			*:*) resolver="${resolver:+$resolver }[$ns]" ;;
 			*) echo "$ns" | grep -qE '^([0-9]{1,3}\.){3}[0-9]{1,3}$' \
 				&& resolver="${resolver:+$resolver }$ns" ;;
@@ -165,17 +167,23 @@ configure_nginx() {
 	fi
 
 	echo "[ * ] Updating Cloudflare IP ranges..."
-	local cf_ips
+	local cf_ips cf_v4='' cf_v6=''
 	cf_ips=$(curl -fsLm5 --retry 2 --retry-max-time 15 https://api.cloudflare.com/client/v4/ips 2> /dev/null || echo "")
-	if [ -n "$cf_ips" ] && [ "$(echo "$cf_ips" | jq -r '.success//""')" = "true" ]; then
+	if [ -n "$cf_ips" ] && [ "$(jq -r '.success//""' <<< "$cf_ips" 2> /dev/null)" = "true" ]; then
+		cf_v4=$(jq -r '.result.ipv4_cidrs[]?' <<< "$cf_ips" 2> /dev/null | sort)
+		cf_v6=$(jq -r '.result.ipv6_cidrs[]?' <<< "$cf_ips" 2> /dev/null | sort)
+	fi
+	# Each line becomes an nginx directive: an answer with anything but ranges in it keeps the shipped file.
+	if [ -n "$cf_v4" ] && [ -n "$cf_v6" ] && ! grep -qvE '^[0-9.]+/[0-9]+$' <<< "$cf_v4" \
+		&& ! grep -qvE '^[0-9a-fA-F:]+/[0-9]+$' <<< "$cf_v6"; then
 		{
 			echo "# Cloudflare IP Ranges"
 			echo ""
 			echo "# IPv4"
-			echo "$cf_ips" | jq -r '.result.ipv4_cidrs[]//""' | sort | sed 's/^/set_real_ip_from /;s/$/;/'
+			sed 's/^/set_real_ip_from /;s/$/;/' <<< "$cf_v4"
 			echo ""
 			echo "# IPv6"
-			echo "$cf_ips" | jq -r '.result.ipv6_cidrs[]//""' | sort | sed 's/^/set_real_ip_from /;s/$/;/'
+			sed 's/^/set_real_ip_from /;s/$/;/' <<< "$cf_v6"
 			echo ""
 			echo "real_ip_header CF-Connecting-IP;"
 		} > /etc/nginx/conf.d/cloudflare.inc

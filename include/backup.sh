@@ -1860,16 +1860,17 @@ restic_restore_home() {
 sftpc() {
 	# sftp reads host:path, so a v6 needs brackets, ESCAPED: the script below is Tcl and a
 	# bare [ starts a command substitution. Not url_host: this quoting is expect's, not a URL's.
-	local sftp_host="$HOST"
+	local sftp_host="$HOST" key=''
 	case "$HOST" in
 		*:*) sftp_host="\\[$HOST\\]" ;;
 	esac
-	if [ "$PRIVATEKEY" != "yes" ]; then
-		expect -f "-" "$@" << EOF
+	# With PRIVATEKEY=yes, PASSWORD holds the key file.
+	[ "$PRIVATEKEY" = yes ] && key="-i $PASSWORD"
+	expect -f "-" "$@" << EOF
             set timeout 60
             set count 0
             spawn /usr/bin/sftp -o StrictHostKeyChecking=no \
-                -o Port=$PORT $USERNAME@$sftp_host
+                -o Port=$PORT $key $USERNAME@$sftp_host
             expect {
                 -nocase "password:" {
                     send "$PASSWORD\r"
@@ -1928,68 +1929,6 @@ sftpc() {
 
         exit \$rc
 EOF
-	else
-
-		expect -f "-" "$@" << EOF
-            set timeout 60
-            set count 0
-            spawn /usr/bin/sftp -o StrictHostKeyChecking=no \
-                -o Port=$PORT -i $PASSWORD $USERNAME@$sftp_host
-            expect {
-                -nocase "password:" {
-                    send "$PASSWORD\r"
-                    exp_continue
-                }
-
-                -re "Couldn't|(.*)disconnect|(.*)stalled|(.*)not found" {
-                    set count \$argc
-                    set output "Disconnected."
-                    set rc $E_FTP
-                    exp_continue
-                }
-
-                -re ".*denied.*(publickey|password)." {
-                    set output "Permission denied, wrong publickey or password."
-                    set rc $E_CONNECT
-                }
-
-                -re "\[0-9]*%" {
-                    exp_continue
-                }
-
-                "sftp>" {
-                    if {\$count < \$argc} {
-                        set arg [lindex \$argv \$count]
-                        send "\$arg\r"
-                        incr count
-                    } else {
-                        send "exit\r"
-                        set output "Disconnected."
-                        if {[info exists rc] != 1} {
-                            set rc $OK
-                        }
-                    }
-                    exp_continue
-                }
-
-                timeout {
-                    set output "Connection timeout."
-                    set rc $E_CONNECT
-                }
-            }
-
-            if {[info exists rc] != 1} {
-                set output "Connection to $HOST failed."
-                set rc $E_CONNECT
-            }
-            if {[info exists output] == 1} {
-                puts "\$output"
-            }
-
-        exit \$rc
-EOF
-
-	fi
 }
 
 sftp_download() {

@@ -47,7 +47,10 @@ the releases of the command audit, into another.
   backtick or line break, which the record could not hold.
 - **Remote backup targets could look fine when they were not** (#1596). ftp went on after a failed change into the
   target folder and wrote, listed and deleted in the ftp home, where the presence check found the file again. Adding
-  an rclone target that could not be written reported success and left a directory behind.
+  an rclone target that could not be written reported success and left a directory behind, and on an rclone target
+  without a path the rotation deleted at the server's root instead of where it uploaded, so archives piled up and a
+  download found nothing. A restored `~/.companion` no longer keeps device files from the archive; the overlay
+  whiteouts of rootless containers stay.
 - **An rclone backup target kept one archive too few, and none at all with the default keep of one** (#1590). rclone
   uploaded first and rotated after, while the rotation still left room for the archive about to arrive, so it deleted
   the one it had just uploaded and the run reported success. ftp, sftp and rclone now share one rotation and upload.

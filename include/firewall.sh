@@ -234,9 +234,10 @@ fw_set_jump() {
 	fw_sec setjump "		ip saddr @$(fw_set_id "$2") jump $(fw_chain_id "$1")"
 }
 
-# IPv6 counterpart: declared v6 so the render types the set and filters its source file to v6 addresses.
+# IPv6 counterpart, typed v6 so the render filters its source file to v6 addresses. Interval: a range decision is a
+# prefix, and a plain set refuses the whole document over one.
 fw_set_jump6() {
-	fw_set_declare "$2" v6
+	fw_set_declare "$2" v6interval
 	fw_sec setjump "		ip6 saddr @$(fw_set_id "$2") jump $(fw_chain_id "$1")"
 }
 
@@ -408,9 +409,7 @@ fw_render_sets() {
 		[ -n "$elems" ] && elems=" elements = { $elems };"
 		case "$kind" in
 			interval) echo "	set $id { type ipv4_addr; flags interval; auto-merge;${elems} }" ;;
-			# Blocklists and jails take prefixes; the CrowdSec v6 set holds single addresses and stays plain.
 			v6interval) echo "	set $id { type ipv6_addr; flags interval; auto-merge;${elems} }" ;;
-			v6) echo "	set $id { type ipv6_addr;${elems} }" ;;
 			*) echo "	set $id { type ipv4_addr;${elems} }" ;;
 		esac
 	done
@@ -866,6 +865,13 @@ fw_boot_unit_write() {
 	mv -f "$tmp" "$sd_unit"
 	chmod 644 "$sd_unit"
 	systemctl -q daemon-reload
+}
+
+# The update's way in: a change to the render reaches a box only when something renders, and the boot loads the saved
+# document. A failed render leaves the entry open for the next update.
+firewall_render_apply() {
+	"$BIN/h-update-firewall" > /dev/null 2>&1 || echo "Warning: the firewall did not render, run h-update-firewall" >&2
+	return 0
 }
 
 fw_persist_enable() {

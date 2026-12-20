@@ -2358,6 +2358,14 @@ is_object_format_valid() {
 	fi
 }
 
+# For a new chain only: fw_set_id turns a dash into _ in some of the places that spell its sets, so nft refuses every
+# render, and the add commands grep the name as a regex. Check and delete keep the wider check, so an old one can go.
+is_chain_format_valid() {
+	if ! [[ "$1" =~ ^[A-Za-z0-9_]{1,64}$ ]]; then
+		check_result "$E_INVALID" "invalid chain format :: $1 (letters, digits and _ only)"
+	fi
+}
+
 # A remote host: a name OR a bare address, the name form has no colon.
 is_host46_format_valid() {
 	case "$1" in

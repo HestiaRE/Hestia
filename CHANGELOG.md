@@ -45,6 +45,9 @@ the releases of the command audit, into another.
   0.1 ms per check) and refuse a value that starts or ends in an emoji or symbol, while names like Renée stay valid.
   IP status and interface names are compared as text, not as patterns. A user setting refuses a quote, backslash,
   backtick or line break, which the record could not hold.
+- **Remote backup targets could look fine when they were not** (#1596). ftp went on after a failed change into the
+  target folder and wrote, listed and deleted in the ftp home, where the presence check found the file again. Adding
+  an rclone target that could not be written reported success and left a directory behind.
 - **An rclone backup target kept one archive too few, and none at all with the default keep of one** (#1590). rclone
   uploaded first and rotated after, while the rotation still left room for the archive about to arrive, so it deleted
   the one it had just uploaded and the run reported success. ftp, sftp and rclone now share one rotation and upload.

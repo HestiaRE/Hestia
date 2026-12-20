@@ -379,7 +379,12 @@ fw_set_elements() {
 # The one hand-kept source. The regex passes a line nft refuses (1.2.3.4/33), and one such element fails the whole
 # ruleset, so what the add command would refuse is left out and named; the boot copy renders it a second time, quietly.
 fw_excludes_valid() { # FILE RE FAMILY [boot]
-	local a
+	local a memo="$FW_WORK/excludes.valid.$3"
+	# The check starts PHP per line; the boot copy takes the answer of the first render.
+	if [ "$4" = boot ] && [ -f "$memo" ]; then
+		cat "$memo"
+		return 0
+	fi
 	while read -r a; do
 		# Only a firm no: an unanswered check prints nothing, and that must not empty the whitelist.
 		if [ "$(_is_cidr_valid "$a" "$3")" = 1 ]; then
@@ -390,7 +395,7 @@ fw_excludes_valid() { # FILE RE FAMILY [boot]
 			continue
 		fi
 		echo "$a"
-	done < <(grep -oE "$2" "$1")
+	done < <(grep -oE "$2" "$1") | tee "$memo"
 }
 
 fw_render_sets() {

@@ -75,6 +75,11 @@ the releases of the command audit, into another.
   the web model) wrote each line of the Cloudflare answer as a `set_real_ip_from` directive. Now every line must be a
   range, else the shipped list stays. A v6 nameserver from `resolv.conf` is checked the same way before it becomes the
   `resolver` line, and one malformed entry no longer costs the whole line.
+- **One CrowdSec v6 range or one jail name with a dash stopped every firewall change** (#1590). The CrowdSec v6 set
+  took single addresses only, so a range decision failed the whole ruleset until it expired; it now takes ranges like
+  the v4 set; the update renders the firewall once to bring it in. A chain name with a dash named its sets two ways,
+  so nft refused the ruleset from then on; a new chain or ban now takes letters, digits and `_` only, while checking
+  and deleting still accept an old name. The live ruleset stayed as it was in both.
 - **A wildcard in the home directory backup exclusions could let excluded files into the archive** (#1590). The list
   was split with the customer's home as working directory, so `*.log` turned into the names of the `.log` files at the
   top of the home, and a `.log` file deeper down went into the backup.

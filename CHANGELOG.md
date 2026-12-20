@@ -68,6 +68,10 @@ the releases of the command audit, into another.
   pair while that port was taken; it now compares the public keys. A domain whose vhost had not been written ended
   the customer's whole backup with rc 12. The public suffix list was fetched again on every call once it had not
   changed upstream for a week.
+- **The Cloudflare ranges went unchecked into the nginx config** (#1590). Setting up nginx (install, or adding it to
+  the web model) wrote each line of the Cloudflare answer as a `set_real_ip_from` directive. Now every line must be a
+  range, else the shipped list stays. A v6 nameserver from `resolv.conf` is checked the same way before it becomes the
+  `resolver` line, and one malformed entry no longer costs the whole line.
 - **A wildcard in the home directory backup exclusions could let excluded files into the archive** (#1590). The list
   was split with the customer's home as working directory, so `*.log` turned into the names of the `.log` files at the
   top of the home, and a `.log` file deeper down went into the backup.

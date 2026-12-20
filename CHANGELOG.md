@@ -59,6 +59,9 @@ the releases of the command audit, into another.
   a link the customer had put there gave its target away. And the base a differential archive names went unchecked to
   the sftp client, which runs as root, when only the sftp target held it. The leftovers now go through the home
   helpers without the archive's devices, and a base is one archive name or none.
+- **A database dump from a backup archive could run commands as root on restore** (#1590). The restore hands the dump
+  to the mariadb or psql client, and both run their own commands (`\!` starts a shell) besides SQL. mariadb now runs
+  with `--sandbox`, psql under `\restrict`; dumps made here carry both already and import as before.
 - **Web domain fixes in the shared library** (#1590). A wildcard alias such as `*.example.com` was expanded against
   the caller's working directory: a rebuild run in `~/web` replaced it by the subdomain folders there, and the check of
   a new alias looked at those names. The certificate check started a test server on port 4433 and refused a valid

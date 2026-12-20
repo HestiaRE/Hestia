@@ -139,11 +139,7 @@ DNSP_OVH_JQ='
 # the ones the zone is served with (FLAG ns).
 dnsp_ovh_records() {
 	dnsp_ovh_read "$1" || return
-	jq -r --arg z "$1" "$DNSP_OVH_JQ"'
-		def ctl: "[[:cntrl:]]";
-		.[] | rec | [.rel, .type, (.prio | tostring), (.ttl | tostring), (.value | tostring), (.raw | tostring)] as $f
-		| ($f | map(gsub(ctl; " "))) as $c
-		| $c[0:5] + [if ($f | any(test(ctl))) then "ctl" else .flag end, $c[5]] | join("\t")' <<< "$DNSP_ZONE"
+	jq -r --arg z "$1" "$DNSP_OVH_JQ$DNSP_ROWS_JQ"'.[] | rec | rows' <<< "$DNSP_ZONE"
 }
 
 # dnsp_ovh_change ZONE REF FILE: the "add|rem REL TYPE PRIORITY TTL VALUE" lines of FILE, one request each, as the API

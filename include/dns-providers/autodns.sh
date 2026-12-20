@@ -68,13 +68,11 @@ dnsp_autodns_zones() {
 # dnsp_autodns_records ZONE REF: "REL TYPE PRIORITY TTL VALUE FLAG RAW", REL relative to the zone and @ for the
 # apex, targets as absolute names, RAW the value as stored, which a rem has to name. The main IP is no record but
 # the apex address (FLAG main); wwwInclude serves the whole apex at www as well (FLAG include), next to any www
-# record of its own; the zone's name servers come as apex NS (FLAG ns). A control character in a field would shift
-# the columns or start a row: it becomes a blank and the row FLAG ctl, which no write may take as the stored value.
+# record of its own; the zone's name servers come as apex NS (FLAG ns). FLAG ctl: DNSP_ROWS_JQ.
 dnsp_autodns_records() {
 	dnsp_autodns_req GET "/zone/$1/$2" || return
-	jq -r --arg z "$1" '
+	jq -r --arg z "$1" "$DNSP_ROWS_JQ"'
 		def abs: if endswith(".") then ascii_downcase elif . == "@" or . == "" then "\($z)." else "\(. | ascii_downcase).\($z)." end;
-		def ctl: "[[:cntrl:]]";
 		.data[0] as $d
 		| [ (if ($d.main.address // "") != "" then
 				{rel: "@", type: (if ($d.main.address | test(":")) then "AAAA" else "A" end), prio: "",
@@ -87,9 +85,7 @@ dnsp_autodns_records() {
 				flag: "ns", raw: .name}) ]
 		| . + (if $d.wwwInclude then [ .[] | select(.rel == "@" and (.type | IN("A", "AAAA")))
 				| .rel = "www" | .flag = "include" ] else [] end)
-		| .[] | [.rel, .type, (.prio | tostring), (.ttl | tostring), (.value | tostring), (.raw | tostring)] as $f
-		| ($f | map(gsub(ctl; " "))) as $c
-		| $c[0:5] + [if ($f | any(test(ctl))) then "ctl" else .flag end, $c[5]] | join("\t")' <<< "$DNSP_BODY"
+		| .[] | rows' <<< "$DNSP_BODY"
 }
 
 # dnsp_autodns_change ZONE REF FILE: the "add|rem REL TYPE PRIORITY TTL VALUE" lines of FILE as one stream. A rem

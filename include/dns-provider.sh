@@ -14,6 +14,15 @@ declare -A DNSP_MEMO
 # Spelled out: under a German locale a-z matches umlauts.
 DNSP_AN='abcdefghijklmnopqrstuvwxyz0123456789'
 
+# The end of every driver's records verb, jq def rows: an object (rel type prio ttl value flag raw) as one row. A
+# control character in a field would shift the columns or start a row: it becomes a blank and the row FLAG ctl, which
+# no write may take as the stored value.
+DNSP_ROWS_JQ='
+	def rows: [.rel, .type, (.prio | tostring), (.ttl | tostring), (.value | tostring), (.raw | tostring)] as $f
+		| ($f | map(gsub("[[:cntrl:]]"; " "))) as $c
+		| $c[0:5] + [if ($f | any(test("[[:cntrl:]]"))) then "ctl" else .flag end, $c[5]] | join("\t");
+'
+
 # Names an account may have: they become file names and panel ids.
 dnsp_account_format_valid() {
 	[[ "$1" =~ ^[$DNSP_AN][${DNSP_AN}_-]{0,31}$ ]] || check_result "$E_INVALID" "invalid account name: $1"

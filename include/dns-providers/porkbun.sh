@@ -85,18 +85,15 @@ dnsp_porkbun_zones() {
 # quote is part of the text); the name servers come as apex NS (FLAG ns).
 dnsp_porkbun_records() {
 	dnsp_porkbun_req "/dns/retrieve/$1" || return
-	jq -r --arg z "$1" --arg ns "$DNSP_PORKBUN_NS" '
+	jq -r --arg z "$1" --arg ns "$DNSP_PORKBUN_NS" "$DNSP_ROWS_JQ"'
 		def abs: ascii_downcase | rtrimstr(".") + ".";
-		def ctl: "[[:cntrl:]]";
 		[ (.records[]? | (.name // "" | ascii_downcase) as $n | (.content // "") as $c
 			| {rel: (if $n == $z or $n == "" then "@" else ($n | rtrimstr(".\($z)")) end), type: .type,
 				prio: (if (.type | IN("MX", "SRV")) then (.prio // "") else "" end), ttl: (.ttl // ""),
 				value: (if (.type | IN("MX", "CNAME", "NS", "PTR", "ALIAS")) then ($c | abs) else $c end), flag: "",
 				raw: $c}),
 			($ns | split(" ")[] | {rel: "@", type: "NS", prio: "", ttl: "", value: "\(.).", flag: "ns", raw: .}) ]
-		| .[] | [.rel, .type, (.prio | tostring), (.ttl | tostring), (.value | tostring), (.raw | tostring)] as $f
-		| ($f | map(gsub(ctl; " "))) as $c
-		| $c[0:5] + [if ($f | any(test(ctl))) then "ctl" else .flag end, $c[5]] | join("\t")' <<< "$DNSP_BODY"
+		| .[] | rows' <<< "$DNSP_BODY"
 }
 
 # dnsp_porkbun_change ZONE REF FILE: the "add|rem REL TYPE PRIORITY TTL VALUE" lines of FILE, one request each, as

@@ -26,14 +26,6 @@ ip6_canonical() {
 	echo "$out"
 }
 
-# Check ip ownership
-is_ip_owner() {
-	owner=$(grep 'OWNER=' $CONF_DIR/ips/$ip | cut -f 2 -d \')
-	if [ "$owner" != "$user" ]; then
-		check_result "$E_FORBIDEN" "$ip is not owned by $user"
-	fi
-}
-
 # Check if ip address is free
 is_ip_free() {
 	if [ -e "$CONF_DIR/ips/$ip" ]; then
@@ -73,19 +65,6 @@ update_ip_value() {
 	new=$(echo "$value" | sed -e 's/\\/\\\\/g' -e 's/&/\\&/g' -e 's/\//\\\//g')
 	sed -i "$str_number s/$c_key='${old//\*/\\*}'/$c_key='${new//\*/\\*}'/g" \
 		$conf
-}
-
-# New method that is improved on a later date we need to check if we can improve it for other locations
-update_ip_value_new() {
-	key="$1"
-	value="$2"
-	conf="$CONF_DIR/ips/$ip"
-	check_ckey=$(grep "^$key='" $conf)
-	if [ -z "$check_ckey" ]; then
-		echo "$key='$value'" >> $conf
-	else
-		sed -i "s|^$key=.*|$key='$value'|g" $conf
-	fi
 }
 
 # Get ip name

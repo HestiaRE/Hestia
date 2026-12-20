@@ -156,9 +156,3 @@ sieve_learn_compile() {
 	done
 	return $rc
 }
-
-sieve_learn_remove() {
-	rm -f "$SIEVE_SCRIPT_DIR"/report-spam.sieve "$SIEVE_SCRIPT_DIR"/report-spam.svbin \
-		"$SIEVE_SCRIPT_DIR"/report-ham.sieve "$SIEVE_SCRIPT_DIR"/report-ham.svbin \
-		"$SIEVE_SCRIPT_DIR"/hestia-rspamd-learn
-}

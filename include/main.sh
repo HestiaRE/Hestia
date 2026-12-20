@@ -2276,7 +2276,8 @@ is_int_format_valid() {
 # Interface validator
 is_interface_format_valid() {
 	nic_names="$(ip -d -j link show | jq -r '.[] | if .link_type == "loopback" then empty else .ifname, if .altnames then .altnames[] else empty end end')"
-	if ! grep -qxF -- "$1" <<< "$nic_names"; then
+	# An empty value would match the one empty line of a box without a non-loopback interface.
+	if [ -z "$1" ] || ! grep -qxF -- "$1" <<< "$nic_names"; then
 		check_result "$E_INVALID" "invalid interface format :: $1"
 	fi
 }

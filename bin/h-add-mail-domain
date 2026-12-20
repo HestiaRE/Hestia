@@ -110,7 +110,7 @@ if [[ "$MAIL_SYSTEM" =~ exim ]]; then
 	if [ -n "$local_ip" ]; then
 		echo "$local_ip" > $HOMEDIR/$user/conf/mail/$domain/ip
 	fi
-	# The v6 pin without a relay check: no relay can exist yet at add time, and adding one removes both pins.
+	# The v6 pin without a relay check: no relay can exist yet at add time.
 	local_ip6=$(get_object_value 'web' 'DOMAIN' "$domain" '$IP6' 2> /dev/null)
 	if [ -z "$local_ip6" ] && get_user_ip6; then
 		local_ip6="$ip6"

@@ -2697,6 +2697,9 @@ backup_diff_probe() {
 	tar -xOf "$_arc" "./$BACKUP_CONTAINER/backup.map" > "$_wd/backup.map" 2> /dev/null || true
 	[ -s "$_wd/backup.base" ] || return 0
 	DIFF_BASE=$(sed -n "s/.*BASE='\([^']*\)'.*/\1/p" "$_wd/backup.base")
+	# The archive's word, handed to the remote clients' command lines as root: one archive name or none, and none with
+	# diff members is refused by the caller.
+	[[ "$DIFF_BASE" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*\.tar$ ]] || DIFF_BASE=''
 }
 
 # backup_member_needs_base MEMBERSFILE PREFIX: anything not explicitly "full" needs the base:

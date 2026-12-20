@@ -130,12 +130,6 @@ if [ -n "$WEB_SYSTEM" ] && [ "$WEB" != '*' ]; then
 			cp $HOMEDIR/$user/conf/web/$domain/$WEB_SYSTEM.conf* conf/
 		elif [ -e "$HOMEDIR/$user/conf/web/$domain.$WEB_SYSTEM.conf" ]; then
 			cp $HOMEDIR/$user/conf/web/$domain.$WEB_SYSTEM.conf* conf/
-		else
-			# legacy format: all domain configs in single file
-			tpl_file=$(web_template_file "$WEB_SYSTEM" "$TPL" 'tpl')
-			conf="$HOMEDIR/$user/conf/web/$WEB_SYSTEM.conf"
-			get_web_config_lines "$tpl_file" "$conf"
-			sed -n "$top_line,$bottom_line p" $conf > conf/$WEB_SYSTEM.conf
 		fi
 
 		if [ "$SSL" = 'yes' ]; then
@@ -154,12 +148,6 @@ if [ -n "$WEB_SYSTEM" ] && [ "$WEB" != '*' ]; then
 				cp $HOMEDIR/$user/conf/web/$domain/$PROXY_SYSTEM.conf* conf/
 			elif [ -e "$HOMEDIR/$user/conf/web/$domain.$PROXY_SYSTEM.conf" ]; then
 				cp $HOMEDIR/$user/conf/web/$domain.$PROXY_SYSTEM.conf* conf/
-			else
-				# legacy format: all domain configs in single file
-				tpl_file=$(web_template_file "$PROXY_SYSTEM" "$PROXY" 'tpl')
-				conf="$HOMEDIR/$user/conf/web/$PROXY_SYSTEM.conf"
-				get_web_config_lines "$tpl_file" "$conf"
-				sed -n "$top_line,$bottom_line p" $conf > conf/$PROXY_SYSTEM.conf
 			fi
 		fi
 

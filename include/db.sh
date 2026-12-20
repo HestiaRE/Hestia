@@ -290,7 +290,7 @@ psql_dump() {
 
 get_next_dbhost() {
 	if [ -z "$host" ] || [ "$host" == 'default' ]; then
-		IFS=$'\n'
+		local IFS=$'\n'
 		host='EMPTY_DB_HOST'
 		config="$HESTIA/conf/$type.conf"
 		host_str=$(grep "SUSPENDED='no'" $config)
@@ -1058,8 +1058,10 @@ get_mysql_disk_usage() {
 	if [ "$usage" == '' ] || [ "$usage" == 'NULL' ] || [ "${usage:0:1}" -eq '0' ]; then
 		usage=1
 	fi
-	export LC_ALL=C
-	usage=$(printf "%0.f\n" $usage)
+	usage=$(
+		export LC_ALL=C
+		printf "%0.f\n" "$usage"
+	)
 }
 
 get_pgsql_disk_usage() {

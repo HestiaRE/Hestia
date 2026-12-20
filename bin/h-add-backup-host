@@ -145,12 +145,11 @@ if [ "$type" = 'rclone' ]; then
 	# copyto and deletefile: copy reads the target as a directory and leaves one behind.
 	probe=$(mktemp) || check_result "$E_NOTEXIST" "no temporary file for the rclone test"
 	echo "test" > "$probe"
-	dest="$host:${path:-/}"
-	dest="${dest%/}/hestia-backup.txt"
+	dest=$(rclone_target "$host" "$path" hestia-backup.txt)
 	rclone_rc=0
 	rclone copyto "$probe" "$dest" && rclone deletefile "$dest" || rclone_rc=1
 	rm -f "$probe"
-	check_result "$rclone_rc" "rclone could not write to and delete from $host:${path:-/}" "$E_CONNECT"
+	check_result "$rclone_rc" "rclone could not write to and delete from $host:$path" "$E_CONNECT"
 fi
 
 if [ $type == 'ftp' ] || [ $type = 'sftp' ]; then

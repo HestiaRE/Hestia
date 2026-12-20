@@ -1324,6 +1324,12 @@ backup_remote_list() {
 	esac
 }
 
+# rclone_target REMOTE BPATH NAME: NAME in BPATH. An empty BPATH is the remote's own root, "remote:", never "remote:/":
+# on sftp or ftp that one is the server's /, and the list and the upload go to "remote:".
+rclone_target() {
+	echo "$1:${2:+${2%/}/}$3"
+}
+
 # backup_remote_put TYPE FILE: FILE from the current directory into BPATH.
 backup_remote_put() {
 	case "$1" in
@@ -1344,7 +1350,7 @@ backup_remote_del() {
 	case "$1" in
 		ftp) if [ -z "$BPATH" ]; then ftpc "delete $2"; else ftpc "delete $BPATH/$2"; fi ;;
 		sftp) if [ -z "$BPATH" ]; then sftpc "rm $2"; else sftpc "cd $BPATH" "rm $2"; fi > /dev/null 2>&1 ;;
-		rclone) if [ -z "$BPATH" ]; then rclone deletefile "$HOST:/$2"; else rclone deletefile "$HOST:$BPATH/$2"; fi ;;
+		rclone) rclone deletefile "$(rclone_target "$HOST" "$BPATH" "$2")" ;;
 	esac
 }
 
@@ -2025,11 +2031,7 @@ rclone_download() {
 	source_conf "$HESTIA/conf/rclone.backup.conf"
 	backup_user_dir "$user"
 	cd $BACKUP/$user
-	if [ -z "$BPATH" ]; then
-		rclone copy -v $HOST:/$1 ./
-	else
-		rclone copy -v $HOST:$BPATH/$1 ./
-	fi
+	rclone copy -v "$(rclone_target "$HOST" "$BPATH" "$1")" ./
 	backup_download_norm "$1"
 }
 

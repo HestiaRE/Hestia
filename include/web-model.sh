@@ -243,6 +243,16 @@ apache_remoteip_refresh() {
 	apache_remoteip_enable $(web_sys_proxy_ips)
 }
 
+# The remoteip state of the model in hestia.conf; the caller restarts. Reads the shell's keys, which source_conf after a
+# flip only gets right because every keyset emits WEB_SYSTEM and PROXY_SYSTEM, empty ones included.
+apache_remoteip_sync() {
+	if [ "$(web_current_model)" = both ]; then
+		apache_remoteip_refresh
+	elif [ -d /etc/apache2/mods-available ]; then
+		apache_remoteip_disable
+	fi
+}
+
 # Without nginx in front a trusted X-Real-IP lets any client spoof its address. The caller restarts.
 apache_remoteip_disable() {
 	a2dismod -q remoteip > /dev/null 2>&1 || true
@@ -399,7 +409,7 @@ web_model_snapshot() {
 }
 
 web_model_rollback() {
-	local snap="$1" restored pfx u dir ip
+	local snap="$1" restored pfx
 	[ -d "$snap" ] || return 1
 	# An apt run cut off by a signal leaves the install mask until reboot, and the restart below would fail on it.
 	systemctl unmask --runtime nginx > /dev/null 2>&1
@@ -408,29 +418,12 @@ web_model_rollback() {
 	source_conf "$HESTIA/conf/hestia.conf"
 	restored="$(web_current_model)"
 	# Re-asserted, not restored: tar does not delete, so a failed apache-only to both would keep trusting X-Real-IP.
-	if [ "$restored" = "both" ]; then
-		local rips
-		rips=$(web_sys_proxy_ips | tr '\n' ' ')
-		# shellcheck disable=SC2086
-		apache_remoteip_enable $rips
-	elif [ -d /etc/apache2/mods-available ]; then
-		apache_remoteip_disable
-	fi
+	apache_remoteip_sync
 	# tar does not delete what the failed target already wrote.
 	local keep=" $WEB_SYSTEM $PROXY_SYSTEM "
 	for pfx in nginx apache2; do
 		case "$keep" in *" $pfx "*) continue ;; esac
-		while IFS=$'\t' read -r u dir; do
-			rm -f "$dir/$pfx.conf" "$dir/$pfx.ssl.conf"
-		done < <(web_domain_dirs)
-		while IFS=$'\t' read -r u dir; do
-			rm -f "$dir/$pfx.conf" "$dir/$pfx.ssl.conf"
-		done < <(web_mail_dirs)
-		rm -f "/etc/$pfx/conf.d/domains/"*.conf 2> /dev/null
-		while IFS= read -r ip; do
-			[ -n "$ip" ] || continue
-			rm -f "/etc/$pfx/conf.d/$ip.conf"
-		done < <(web_sys_ips)
+		web_server_files_drop "$pfx"
 		# Written for the target before validation; a server installed later would load it.
 		rm -f "/etc/$pfx/conf.d/phpmyadmin.inc"
 	done
@@ -483,28 +476,32 @@ web_users() { "$BIN/h-list-users" list 2> /dev/null; }
 web_sys_proxy_ips() {
 	"$BIN/h-list-sys-ips" plain 2> /dev/null | awk -F'\t' '{print $1; if ($9 != "" && $9 != $1) print $9}'
 }
-# USER<TAB>DIR for every web domain conf dir.
-web_domain_dirs() {
+# web_conf_dirs web|mail: USER<TAB>DIR for every domain conf dir of that kind. The webmail vhosts live under mail,
+# and the web rebuild never touches them.
+web_conf_dirs() {
 	local u dir
 	while IFS= read -r u; do
 		[ -n "$u" ] || continue
-		for dir in "$HOMEDIR/$u/conf/web/"*/; do
+		for dir in "$HOMEDIR/$u/conf/$1/"*/; do
 			[ -d "$dir" ] || continue
 			printf '%s\t%s\n' "$u" "${dir%/}"
 		done
 	done < <(web_users)
 }
 
-# Same for the mail conf dirs: the webmail vhosts live there, and the web rebuild never touches them.
-web_mail_dirs() {
-	local u dir
-	while IFS= read -r u; do
-		[ -n "$u" ] || continue
-		for dir in "$HOMEDIR/$u/conf/mail/"*/; do
-			[ -d "$dir" ] || continue
-			printf '%s\t%s\n' "$u" "${dir%/}"
-		done
-	done < <(web_users)
+# web_server_files_drop nginx|apache2: the vhosts and per-IP configs one server's rebuild wrote.
+web_server_files_drop() {
+	local kind u dir ip
+	for kind in web mail; do
+		while IFS=$'\t' read -r u dir; do
+			rm -f "$dir/$1.conf" "$dir/$1.ssl.conf"
+		done < <(web_conf_dirs "$kind")
+	done
+	rm -f "/etc/$1/conf.d/domains/"*.conf 2> /dev/null
+	while IFS= read -r ip; do
+		[ -n "$ip" ] || continue
+		rm -f "/etc/$1/conf.d/$ip.conf"
+	done < <(web_sys_ips)
 }
 
 # web_model_run CURRENT TARGET MODE OPLABEL PURGE
@@ -600,14 +597,7 @@ web_model_run() {
 	web_model_flip_keyset "$target"
 	source_conf "$HESTIA/conf/hestia.conf"
 
-	if [ "$target" = "both" ]; then
-		local ips
-		ips=$(web_sys_proxy_ips | tr '\n' ' ')
-		# shellcheck disable=SC2086
-		apache_remoteip_enable $ips
-	elif [ -d /etc/apache2/mods-available ]; then
-		apache_remoteip_disable
-	fi
+	apache_remoteip_sync
 
 	# The customer vhosts include it optionally, so a server that arrives without it silently loses the route.
 	web_model_uses_nginx "$target" && pma_proxy_include_write nginx
@@ -709,7 +699,7 @@ web_model_run() {
 	fi
 
 	echo "[ * ] Cleaning old-model artifacts..."
-	web_model_cleanup "$OLD_WEB" "$OLD_PROXY" "$target"
+	web_model_cleanup "$OLD_WEB" "$OLD_PROXY"
 
 	rm -f "$(web_model_sentinel)"
 	web_lock_release
@@ -771,29 +761,19 @@ web_model_inventory_assert() {
 			case "$tolerate" in *" $pfx "*) continue ;; esac
 			{ [ -f "$dir/$pfx.conf" ] || [ -f "$dir/$pfx.ssl.conf" ]; } && bad="$bad $u/$d:foreign-$pfx"
 		done
-	done < <(web_domain_dirs)
+	done < <(web_conf_dirs web)
 	[ -z "$bad" ] && return 0
 	echo "  mixed-tree files:$bad" >&2
 	return 1
 }
 
 web_model_cleanup() {
-	local old_web="$1" old_proxy="$2" target="$3" u dir ip pfx
+	local old_web="$1" old_proxy="$2" pfx
 	local keep=" $WEB_SYSTEM $PROXY_SYSTEM "
 	for pfx in "$old_web" "$old_proxy"; do
 		[ -n "$pfx" ] || continue
 		case "$keep" in *" $pfx "*) continue ;; esac
-		while IFS=$'\t' read -r u dir; do
-			rm -f "$dir/$pfx.conf" "$dir/$pfx.ssl.conf"
-		done < <(web_domain_dirs)
-		while IFS=$'\t' read -r u dir; do
-			rm -f "$dir/$pfx.conf" "$dir/$pfx.ssl.conf"
-		done < <(web_mail_dirs)
-		rm -f "/etc/$pfx/conf.d/domains/"*.conf 2> /dev/null
-		while IFS= read -r ip; do
-			[ -n "$ip" ] || continue
-			rm -f "/etc/$pfx/conf.d/$ip.conf"
-		done < <(web_sys_ips)
+		web_server_files_drop "$pfx"
 	done
 }
 
@@ -933,7 +913,7 @@ web_precheck_delete_apache2() {
 			findings+=("apache-include:$u/$d")
 			break
 		done
-	done < <(web_domain_dirs)
+	done < <(web_conf_dirs web)
 	if [ ${#findings[@]} -gt 0 ]; then
 		echo "Removing apache2 would drop apache-only config for:" >&2
 		local x
@@ -967,7 +947,7 @@ web_precheck_delete_nginx() {
 			&& findings+=("fastcgi-cache-inert:$u/$d")
 		grep -F "DOMAIN='$d'" "$CONF_DIR/users/$u/web.conf" 2> /dev/null | grep -q "PROXY_CACHE='yes'" \
 			&& findings+=("proxy-cache-inert:$u/$d")
-	done < <(web_domain_dirs)
+	done < <(web_conf_dirs web)
 	echo "Note: removing nginx also disables mod_remoteip (apache serves :80 directly)." >&2
 	if [ ${#findings[@]} -gt 0 ]; then
 		echo "Removing nginx would drop nginx-only config for:" >&2

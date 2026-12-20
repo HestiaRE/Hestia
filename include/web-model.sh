@@ -267,11 +267,8 @@ rebuild_ip_web_config() {
 		local web_conf="/etc/$web_sys/conf.d/$ip.conf"
 		rm -f "$web_conf"
 
-		if [ "$web_sys" = 'httpd' ] || [ "$web_sys" = 'apache2' ]; then
-			if ! /usr/sbin/apachectl -v 2> /dev/null | grep -q "Apache/2.4"; then
-				echo "NameVirtualHost $addr:$WEB_PORT" > "$web_conf"
-			fi
-			echo "Listen $addr:$WEB_PORT" >> "$web_conf"
+		if [ "$web_sys" = 'apache2' ]; then
+			echo "Listen $addr:$WEB_PORT" > "$web_conf"
 			cat "$HESTIA/share/apache2/unassigned.conf" >> "$web_conf"
 			# ServerName takes no bracketed v6 literal.
 			if [ "$family" = 6 ]; then
@@ -289,9 +286,6 @@ rebuild_ip_web_config() {
 		fi
 
 		if [ "$WEB_SSL" = 'mod_ssl' ]; then
-			if ! /usr/sbin/apachectl -v 2> /dev/null | grep -q "Apache/2.4"; then
-				sed -i "1s/^/NameVirtualHost $addr:$WEB_SSL_PORT\n/" "$web_conf"
-			fi
 			sed -i "1s/^/Listen $addr:$WEB_SSL_PORT\n/" "$web_conf"
 			sed -i "s/directSSLPORT/$WEB_SSL_PORT/g" "$web_conf"
 		fi

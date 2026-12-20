@@ -942,15 +942,13 @@ is_web_domain_cert_valid() {
 		check_result "$E_FORBIDEN" "SSL Key is protected (remove pass_phrase)"
 	fi
 
-	# no pkill openssl: it reaped every openssl on the box; our own $pid dies just below
-
-	openssl s_server -quiet -cert $ssl_dir/$domain.crt \
-		-key $ssl_dir/$domain.key >> /dev/null 2>&1 &
-	pid=$!
-	sleep 0.5
-	disown &> /dev/null
-	kill $pid &> /dev/null
-	check_result $? "ssl certificate key pair is not valid" $E_INVALID
+	# The public halves compared: a test server on a fixed port refused a valid pair while that port was taken.
+	local crt_pub key_pub
+	crt_pub=$(openssl x509 -noout -pubkey -in "$ssl_dir/$domain.crt" 2> /dev/null)
+	key_pub=$(openssl pkey -pubout -in "$ssl_dir/$domain.key" 2> /dev/null)
+	if [ -z "$crt_pub" ] || [ "$crt_pub" != "$key_pub" ]; then
+		check_result "$E_INVALID" "ssl certificate key pair is not valid"
+	fi
 }
 
 # web_httpauth_fragments USER DOMAIN [remove]: the basic auth fragment of every server that answers for the domain.

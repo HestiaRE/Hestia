@@ -391,6 +391,9 @@ record_del_field() {
 	_rec_ref="$_rdf_new"
 }
 
+# What an archive may call its diff base: one archive name, since it reaches the remote clients' command lines.
+BACKUP_NAME_RE='^[A-Za-z0-9][A-Za-z0-9._-]*\.tar$'
+
 # The one container directory an archive carries its records in. Vesta's './vesta' is refused, not threaded through.
 BACKUP_CONTAINER='hestia'
 
@@ -588,6 +591,8 @@ backup_probe() {
 	if grep -qx "\./$BACKUP_CONTAINER/backup.base" <<< "$_members"; then
 		PROBE_DIFF_BASE=$(tar -xOf "$_arc" "./$BACKUP_CONTAINER/backup.base" 2> /dev/null \
 			| sed -n "s/.*BASE='\([^']*\)'.*/\1/p")
+		# Shown in the report and loss-report.txt: no control characters from the archive on the admin's terminal.
+		[[ -z "$PROBE_DIFF_BASE" || "$PROBE_DIFF_BASE" =~ $BACKUP_NAME_RE ]] || PROBE_DIFF_BASE='(no usable archive name)'
 		PROBE_DIFF_MEMBERS=$(tar -xOf "$_arc" "./$BACKUP_CONTAINER/backup.members" 2> /dev/null \
 			| sed -n 's/=diff$//p')
 	fi
@@ -1047,7 +1052,7 @@ backup_leftovers_plan() {
 # under web/: these are database dumps and mail spools. The home is the customer's, so root fills a directory of its own
 # it entered through home_cd and gives it away only at the end; a planted link would take the chown elsewhere.
 backup_leftovers_export() {
-	local _arc="$1" _owner="$2" _rel="leftovers/$3" _mode _pat _why _before _after _i=0
+	local _arc="$1" _owner="$2" _rel="leftovers/$3" _mode _pat _why _before _after _i=0 _special
 	LEFTOVERS_DONE=''
 	LEFTOVERS_FAILED=''
 	[ -n "$LEFTOVERS_PATTERNS" ] || return 0
@@ -1075,6 +1080,15 @@ backup_leftovers_export() {
 			LEFTOVERS_FAILED="$LEFTOVERS_FAILED$_why"$'\n'
 		fi
 	done <<< "$LEFTOVERS_PATTERNS"
+	# Devices and FIFOs from the archive would be the customer's after the chown, a raw disk among them on a /home without
+	# nodev. Removed while the directory is root's; files, directories and links are what a hand-over carries.
+	_special=$(home_run "$_owner" "$_rel" root -- find . -mindepth 1 ! -type f ! -type d ! -type l -print 2> /dev/null | wc -l)
+	if ! home_run "$_owner" "$_rel" root -- find . -mindepth 1 ! -type f ! -type d ! -type l -delete; then
+		LEFTOVERS_DONE=''
+		LEFTOVERS_FAILED=$LEFTOVERS_SUMMARY
+		return 1
+	fi
+	[ "$_special" -eq 0 ] || echo "Warning: $_special device or special file(s) from the archive left out of $HOMEDIR/$_owner/$_rel"
 	_lo_report() { backup_report > loss-report.txt 2> /dev/null; }
 	# chmod while the directory is still root's; chown -R walks without following links.
 	home_run "$_owner" "$_rel" root -- _lo_report
@@ -2458,7 +2472,7 @@ backup_diff_probe() {
 	DIFF_BASE=$(sed -n "s/.*BASE='\([^']*\)'.*/\1/p" "$_wd/backup.base")
 	# The archive's word, handed to the remote clients' command lines as root: one archive name or none, and none with
 	# diff members is refused by the caller.
-	[[ "$DIFF_BASE" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*\.tar$ ]] || DIFF_BASE=''
+	[[ "$DIFF_BASE" =~ $BACKUP_NAME_RE ]] || DIFF_BASE=''
 }
 
 # backup_member_needs_base MEMBERSFILE PREFIX: anything not explicitly "full" needs the base:

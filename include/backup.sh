@@ -1048,6 +1048,17 @@ backup_leftovers_plan() {
 	unset -f _lo
 }
 
+# devices_drop_here: remove the device nodes below the current directory except the overlay whiteout (character 0,0), the
+# only one a rootless container makes; prints how many went. Called through home_run, which enters the directory.
+devices_drop_here() {
+	local f n=0
+	while IFS= read -r -d '' f; do
+		[ -c "$f" ] && [ "$(stat -c '%t:%T' -- "$f")" = 0:0 ] && continue
+		rm -f -- "$f" && n=$((n + 1))
+	done < <(find . -xdev \( -type b -o -type c \) -print0 2> /dev/null)
+	echo "$n"
+}
+
 # backup_leftovers_export ARCHIVE OWNER STAMP: hand over what the plan named, into ~OWNER/leftovers/STAMP, 0700, never
 # under web/: these are database dumps and mail spools. The home is the customer's, so root fills a directory of its own
 # it entered through home_cd and gives it away only at the end; a planted link would take the chown elsewhere.

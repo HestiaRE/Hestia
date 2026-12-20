@@ -781,15 +781,17 @@ fw_ban_add() {
 
 # Declared on demand, since a banlist row can name a chain that chains.conf no longer has.
 fw_ban_emit() {
-	local set
-	set="$(fw_jail_set_for "$1" "$2")"
-	[ -n "$set" ] || return 0
-	# Interval like the jail declaration: a ban takes a CIDR, and a plain set fails the document on one.
-	if [ "$set" = "$(fw_jail_set6 "$1")" ]; then
-		fw_set_declare "$set" v6interval
+	local set kind
+	# The tests of fw_jail_set_for without its substitutions: the replay emits every row, and each one is a fork.
+	if fw_is_addr "$2"; then
+		set="$(fw_jail_set "$1")" kind=interval
+	elif fw_is_addr6 "$2"; then
+		set="$(fw_jail_set6 "$1")" kind=v6interval
 	else
-		fw_set_declare "$set" interval
+		return 0
 	fi
+	# Interval like the jail declaration: a ban takes a CIDR, and a plain set fails the document on one.
+	[ -f "$FW_WORK/set.$set" ] || fw_set_declare "$set" "$kind"
 	echo "$2" >> "$FW_WORK/elem.$set"
 }
 

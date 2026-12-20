@@ -1254,6 +1254,18 @@ mail_sni_name() { # DOMAIN
 	name_idn "$1"
 }
 
+# One local_name block of the domain's dovecot file: dovecot 2.4 renamed the settings.
+mail_dovecot_sni_block() { # NAME
+	local f="/etc/dovecot/conf.d/domains/$sni.conf" d="$HOMEDIR/$user/conf/mail/$domain/ssl"
+	if dovecot_ge_24; then
+		printf '\nlocal_name %s {\n  ssl_server_cert_file = %s\n  ssl_server_key_file = %s\n}\n' \
+			"$1" "$d/$domain.pem" "$d/$domain.key" >> "$f"
+	else
+		printf '\nlocal_name %s {\n  ssl_cert = <%s\n  ssl_key = <%s\n}\n' \
+			"$1" "$d/$domain.pem" "$d/$domain.key" >> "$f"
+	fi
+}
+
 add_mail_ssl_config() {
 	local sni
 	sni=$(mail_sni_name "$domain")
@@ -1299,39 +1311,13 @@ add_mail_ssl_config() {
 	mail_cert_match=$($BIN/h-list-mail-domain-ssl $user $domain | awk '/SUBJECT|ALIASES/' | grep -wE " $sni| $wildcard_domain")
 
 	if [ -n "$mail_cert_match" ]; then
-		if dovecot_ge_24; then
-			# Add domain SSL configuration to dovecot
-			echo "" >> "/etc/dovecot/conf.d/domains/$sni.conf"
-			echo "local_name $sni {" >> "/etc/dovecot/conf.d/domains/$sni.conf"
-			echo "  ssl_server_cert_file = $HOMEDIR/$user/conf/mail/$domain/ssl/$domain.pem" >> "/etc/dovecot/conf.d/domains/$sni.conf"
-			echo "  ssl_server_key_file = $HOMEDIR/$user/conf/mail/$domain/ssl/$domain.key" >> "/etc/dovecot/conf.d/domains/$sni.conf"
-			echo "}" >> "/etc/dovecot/conf.d/domains/$sni.conf"
-		else
-			echo "" >> "/etc/dovecot/conf.d/domains/$sni.conf"
-			echo "local_name $sni {" >> "/etc/dovecot/conf.d/domains/$sni.conf"
-			echo "  ssl_cert = <$HOMEDIR/$user/conf/mail/$domain/ssl/$domain.pem" >> "/etc/dovecot/conf.d/domains/$sni.conf"
-			echo "  ssl_key = <$HOMEDIR/$user/conf/mail/$domain/ssl/$domain.key" >> "/etc/dovecot/conf.d/domains/$sni.conf"
-			echo "}" >> "/etc/dovecot/conf.d/domains/$sni.conf"
-		fi
+		mail_dovecot_sni_block "$sni"
 		# Add domain SSL configuration to exim4
 		ln -s $HOMEDIR/$user/conf/mail/$domain/ssl/$domain.pem "$MAIL_SNI_DIR/$sni.crt"
 		ln -s $HOMEDIR/$user/conf/mail/$domain/ssl/$domain.key "$MAIL_SNI_DIR/$sni.key"
 	fi
 
-	# Add domain SSL configuration to dovecot
-	if dovecot_ge_24; then
-		echo "" >> "/etc/dovecot/conf.d/domains/$sni.conf"
-		echo "local_name mail.$sni {" >> "/etc/dovecot/conf.d/domains/$sni.conf"
-		echo "  ssl_server_cert_file = $HOMEDIR/$user/conf/mail/$domain/ssl/$domain.pem" >> "/etc/dovecot/conf.d/domains/$sni.conf"
-		echo "  ssl_server_key_file = $HOMEDIR/$user/conf/mail/$domain/ssl/$domain.key" >> "/etc/dovecot/conf.d/domains/$sni.conf"
-		echo "}" >> "/etc/dovecot/conf.d/domains/$sni.conf"
-	else
-		echo "" >> "/etc/dovecot/conf.d/domains/$sni.conf"
-		echo "local_name mail.$sni {" >> "/etc/dovecot/conf.d/domains/$sni.conf"
-		echo "  ssl_cert = <$HOMEDIR/$user/conf/mail/$domain/ssl/$domain.pem" >> "/etc/dovecot/conf.d/domains/$sni.conf"
-		echo "  ssl_key = <$HOMEDIR/$user/conf/mail/$domain/ssl/$domain.key" >> "/etc/dovecot/conf.d/domains/$sni.conf"
-		echo "}" >> "/etc/dovecot/conf.d/domains/$sni.conf"
-	fi
+	mail_dovecot_sni_block "mail.$sni"
 
 	# Add domain SSL configuration to exim4
 	ln -s $HOMEDIR/$user/conf/mail/$domain/ssl/$domain.pem "$MAIL_SNI_DIR/mail.$sni.crt"
@@ -1346,9 +1332,6 @@ del_mail_ssl_config() {
 	# Check to prevent accidental removal of mismatched certificate
 	wildcard_domain="\\*.$(echo "$sni" | cut -f 1 -d . --complement)"
 	mail_cert_match=$($BIN/h-list-mail-domain-ssl $user $domain | awk '/SUBJECT|ALIASES/' | grep -wE " $sni| $wildcard_domain")
-
-	# Remove old mail certificates
-	rm -f $HOMEDIR/$user/conf/mail/$domain/ssl/*
 
 	# Remove dovecot configuration
 	rm -f "/etc/dovecot/conf.d/domains/$domain.conf" "/etc/dovecot/conf.d/domains/$sni.conf"
@@ -1683,58 +1666,38 @@ get_domain_values() {
 # 2 Char domain name detection                             #
 #----------------------------------------------------------#
 
-is_valid_extension() {
-	local psl
-	psl="https://publicsuffix.org/list/public_suffix_list.dat"
-	if [ ! -e "$CONF_DIR/public_suffix_list.dat" ]; then
-		if /usr/bin/wget --tries=3 --timeout=15 --read-timeout=15 --waitretry=3 --no-dns-cache --quiet -O "$CONF_DIR/public_suffix_list.dat.tmp" "$psl"; then
-			mv "$CONF_DIR/public_suffix_list.dat.tmp" "$CONF_DIR/public_suffix_list.dat"
+# The public suffix list, fetched once and refreshed weekly; a failed refresh keeps the old copy. The local time
+# stamps the copy: with the server's, a list unchanged for a week would be fetched on every call.
+psl_ensure() {
+	local psl="$CONF_DIR/public_suffix_list.dat" tmp
+	if [ ! -e "$psl" ] || find "$psl" -mtime +7 2> /dev/null | grep -q .; then
+		tmp=$(mktemp "$psl.XXXXXX") || check_result "$E_NOTEXIST" "no temporary file for the public suffix list"
+		if /usr/bin/wget --tries=3 --timeout=15 --read-timeout=15 --waitretry=3 --no-dns-cache --no-use-server-timestamps \
+			--quiet -O "$tmp" https://publicsuffix.org/list/public_suffix_list.dat && [ -s "$tmp" ]; then
+			chmod 644 "$tmp" && mv -f "$tmp" "$psl"
 		else
-			rm -f "$CONF_DIR/public_suffix_list.dat.tmp"
-		fi
-	elif find "$CONF_DIR/public_suffix_list.dat" -mtime +7 2> /dev/null | grep -q .; then
-		mv "$CONF_DIR/public_suffix_list.dat" "$CONF_DIR/public_suffix_list.dat.save"
-		if /usr/bin/wget --tries=3 --timeout=15 --read-timeout=15 --waitretry=3 --no-dns-cache --quiet -O "$CONF_DIR/public_suffix_list.dat.tmp" "$psl"; then
-			mv "$CONF_DIR/public_suffix_list.dat.tmp" "$CONF_DIR/public_suffix_list.dat"
-			rm -f "$CONF_DIR/public_suffix_list.dat.save"
-		else
-			rm -f "$CONF_DIR/public_suffix_list.dat.tmp"
-			mv "$CONF_DIR/public_suffix_list.dat.save" "$CONF_DIR/public_suffix_list.dat"
+			rm -f "$tmp"
+			# A day before the next try: every domain add would otherwise wait out the timeouts again.
+			[ -e "$psl" ] && touch -d '7 days ago' "$psl"
 		fi
 	fi
-	if [ ! -e "$CONF_DIR/public_suffix_list.dat" ]; then
-		check_result "$E_NOTEXIST" "public_suffix_list.dat not found"
-	fi
-	test_domain=$(idn2 -d "$1")
-	extension="${test_domain##*.}"
-	exten=$(grep -Fx "$extension" "$CONF_DIR/public_suffix_list.dat")
+	[ -e "$psl" ] || check_result "$E_NOTEXIST" "public_suffix_list.dat not found"
 }
 
-is_valid_2_part_extension() {
-	local psl
-	psl="https://publicsuffix.org/list/public_suffix_list.dat"
-	if [ ! -e "$CONF_DIR/public_suffix_list.dat" ]; then
-		if /usr/bin/wget --tries=3 --timeout=15 --read-timeout=15 --waitretry=3 --no-dns-cache --quiet -O "$CONF_DIR/public_suffix_list.dat.tmp" "$psl"; then
-			mv "$CONF_DIR/public_suffix_list.dat.tmp" "$CONF_DIR/public_suffix_list.dat"
-		else
-			rm -f "$CONF_DIR/public_suffix_list.dat.tmp"
-		fi
-	elif find "$CONF_DIR/public_suffix_list.dat" -mtime +7 2> /dev/null | grep -q .; then
-		mv "$CONF_DIR/public_suffix_list.dat" "$CONF_DIR/public_suffix_list.dat.save"
-		if /usr/bin/wget --tries=3 --timeout=15 --read-timeout=15 --waitretry=3 --no-dns-cache --quiet -O "$CONF_DIR/public_suffix_list.dat.tmp" "$psl"; then
-			mv "$CONF_DIR/public_suffix_list.dat.tmp" "$CONF_DIR/public_suffix_list.dat"
-			rm -f "$CONF_DIR/public_suffix_list.dat.save"
-		else
-			rm -f "$CONF_DIR/public_suffix_list.dat.tmp"
-			mv "$CONF_DIR/public_suffix_list.dat.save" "$CONF_DIR/public_suffix_list.dat"
-		fi
-	fi
-	if [ ! -e "$CONF_DIR/public_suffix_list.dat" ]; then
-		check_result "$E_NOTEXIST" "public_suffix_list.dat not found"
-	fi
+# rc 0 when the last label of NAME is a public suffix.
+is_valid_extension() {
+	psl_ensure
 	test_domain=$(idn2 -d "$1")
-	extension=$(/bin/echo "${test_domain}" | awk -F. '{print $(NF-1)"."$NF}')
-	exten=$(grep -Fx "$extension" "$CONF_DIR/public_suffix_list.dat")
+	extension="${test_domain##*.}"
+	exten=$(grep -Fx -- "$extension" "$CONF_DIR/public_suffix_list.dat")
+}
+
+# rc 0 when the last two labels of NAME are a public suffix, like co.uk.
+is_valid_2_part_extension() {
+	psl_ensure
+	test_domain=$(idn2 -d "$1")
+	extension=$(awk -F. '{print $(NF-1)"."$NF}' <<< "$test_domain")
+	exten=$(grep -Fx -- "$extension" "$CONF_DIR/public_suffix_list.dat")
 }
 
 # awk, not rev: rev never returns on a UTF-8 name under a C locale.

@@ -756,31 +756,6 @@ add_web_config() {
 	return 0
 }
 
-get_web_config_lines() {
-	tpl_lines=$(egrep -ni "name %domain_idn%" $1 | grep -w %domain_idn%)
-	tpl_lines=$(echo "$tpl_lines" | cut -f 1 -d :)
-	tpl_last_line=$(wc -l $1 | cut -f 1 -d ' ')
-	if [ -z "$tpl_lines" ]; then
-		check_result $E_PARSING "can't parse template $1"
-	fi
-
-	domain_idn=$domain
-	format_domain_idn
-	vhost_lines=$(grep -niF "name $domain_idn" $2)
-	vhost_lines=$(echo "$vhost_lines" | egrep "$domain_idn($| |;)")
-	vhost_lines=$(echo "$vhost_lines" | cut -f 1 -d :)
-	if [ -z "$vhost_lines" ]; then
-		check_result $E_PARSING "can't parse config $2"
-	fi
-
-	top_line=$((vhost_lines + 1 - tpl_lines))
-	bottom_line=$((top_line - 1 + tpl_last_line))
-	multi=$(sed -n "$top_line,$bottom_line p" $2 | grep ServerAlias | wc -l)
-	if [ "$multi" -ge 2 ]; then
-		bottom_line=$((bottom_line + multi - 1))
-	fi
-}
-
 replace_web_config() {
 	# Only an IP change calls this: both server blocks live in one .conf and carry the same IP, so
 	# one value-replace covers them. Anything that must tell the two blocks apart re-renders

@@ -407,17 +407,14 @@ if [ -n "$WEB_SYSTEM" ] && [ "$WEB" != '*' ]; then
 				hestia/web.conf
 		fi
 
-		# A docker domain has no backend vhost where the front is the proxy: the legacy lookup would abort the backup.
+		# A docker domain has no backend vhost where the front is the proxy. Any vhost is rendered again on restore.
 		if [ -e "$HOMEDIR/$user/conf/web/$domain/$WEB_SYSTEM.conf" ]; then
 			cp $HOMEDIR/$user/conf/web/$domain/$WEB_SYSTEM.conf* conf/
 		elif [ -e "$HOMEDIR/$user/conf/web/$domain.$WEB_SYSTEM.conf" ]; then
 			cp $HOMEDIR/$user/conf/web/$domain.$WEB_SYSTEM.conf* conf/
 		elif [ -z "$DOCKER" ]; then
-			# legacy format: all domain configs in single file
-			tpl_file=$(web_template_file "$WEB_SYSTEM" "$TPL" 'tpl')
-			conf="$HOMEDIR/$user/conf/web/$WEB_SYSTEM.conf"
-			get_web_config_lines "$tpl_file" "$conf"
-			sed -n "$top_line,$bottom_line p" $conf > conf/$WEB_SYSTEM.conf
+			echo "Warning!: no $WEB_SYSTEM vhost of $domain to save, the restore renders it" \
+				| tee -a $BACKUP/$user/$user.log
 		fi
 
 		# A merged template keeps the SSL server block in the .conf above, so only SSL include fragments exist here;
@@ -437,12 +434,6 @@ if [ -n "$WEB_SYSTEM" ] && [ "$WEB" != '*' ]; then
 				cp $HOMEDIR/$user/conf/web/$domain/$PROXY_SYSTEM.conf* conf/
 			elif [ -e "$HOMEDIR/$user/conf/web/$domain.$PROXY_SYSTEM.conf" ]; then
 				cp $HOMEDIR/$user/conf/web/$domain.$PROXY_SYSTEM.conf* conf/
-			else
-				# legacy format: all domain configs in single file
-				tpl_file=$(web_template_file "$PROXY_SYSTEM" "$PROXY" 'tpl')
-				conf="$HOMEDIR/$user/conf/web/$PROXY_SYSTEM.conf"
-				get_web_config_lines "$tpl_file" "$conf"
-				sed -n "$top_line,$bottom_line p" $conf > conf/$PROXY_SYSTEM.conf
 			fi
 		fi
 

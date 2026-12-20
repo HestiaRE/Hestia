@@ -93,10 +93,13 @@ if [ -f "$CONF_DIR/firewall/crowdsec.conf" ]; then
 fi
 
 IFS=$'\n'
-for line in $(sort -r -n -k 2 -t \' $rules); do
+# One parser start per file, not per record: the banlist grows with every ban. Only blank lines are dropped: a broken
+# record must still abort the run, or a missing accept goes live under the drop policy.
+parse_object_kv_rows < <(sort -r -n -k 2 -t \' "$rules" | grep -v '^[[:space:]]*$')
+for row in "${!OBJECT_ROWS[@]}"; do
 	# Older records carry no IP_VERSION, and the parse would leave the previous rule's in place.
 	IP_VERSION=''
-	parse_object_kv_list "$line"
+	object_row_load "$row"
 	if [ "$SUSPENDED" = 'no' ]; then
 		# Warn but still render: a missing set costs the one rule, not the whole batch.
 		if [[ "$IP" =~ ^ipset: ]]; then
@@ -114,16 +117,19 @@ fw_policy INPUT DROP
 # Jails and bans go in the same batch as the base ruleset, so no instant has the jails detached.
 if [ -n "$FIREWALL_EXTENSION" ]; then
 	if [ -f "$chains" ]; then
-		for chain in $(cat "$chains"); do
-			parse_object_kv_list "$chain"
+		parse_object_kv_rows < <(grep -v '^[[:space:]]*$' "$chains")
+		for row in "${!OBJECT_ROWS[@]}"; do
+			object_row_load "$row"
 			fw_jail_rebuild "$CHAIN" "$PROTOCOL" "$PORT"
 		done
 	fi
 
 	# Replayed from banlist.conf, which is the record of truth: the ruleset is rebuilt from scratch.
 	if [ -f "$banlist" ]; then
-		for ban in $(cat "$banlist"); do
-			parse_object_kv_list "$ban"
+		parse_object_kv_rows < <(grep -v '^[[:space:]]*$' "$banlist")
+		for row in "${!OBJECT_ROWS[@]}"; do
+			CHAIN=''
+			object_row_load "$row"
 			fw_ban_emit "$CHAIN" "$IP"
 		done
 	fi

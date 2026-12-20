@@ -2596,7 +2596,7 @@ format_domain() {
 		domain=$(echo "$domain" | sed -e "s/^[.]*//")
 	fi
 	# Remove white spaces
-	domain=$(echo $domain | sed 's/^[ \t]*//;s/[ \t]*$//')
+	domain=$(echo "$domain" | sed 's/^[ \t]*//;s/[ \t]*$//')
 }
 
 # Always the twin of $domain as format_domain left it. Seeded unconditionally: a surviving raw
@@ -2653,7 +2653,9 @@ name_idn() { # NAME
 
 format_aliases() {
 	if [ -n "$aliases" ] && [ "$aliases" != 'none' ]; then
-		aliases=$(echo $aliases | tr '[:upper:]' '[:lower:]' | tr ',' '\n')
+		# Whitespace runs as one blank and none at the ends, what an unquoted echo gave, without its glob.
+		aliases=$(printf '%s' "$aliases" | tr -s '[:space:]' ' ' | sed 's/^ //; s/ $//' \
+			| tr '[:upper:]' '[:lower:]' | tr ',' '\n')
 		aliases=$(echo "$aliases" | sed -e "s/\.$//" | sort -u)
 		aliases=$(echo "$aliases" | tr -s '.')
 		aliases=$(echo "$aliases" | sed -e "s/[.]*$//g")

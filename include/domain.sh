@@ -250,11 +250,15 @@ delete_web_backend() {
 }
 
 prepare_web_aliases() {
+	local -a _al_list
+	# read, not word splitting: a wildcard alias would glob against the working directory.
+	IFS=$', \t\n' read -rd '' -a _al_list <<< "$1" || true
 	i=1
-	for tmp_alias in ${1//,/ }; do
+	for tmp_alias in "${_al_list[@]}"; do
+		[ -n "$tmp_alias" ] || continue
 		tmp_alias_idn="$tmp_alias"
 		if [[ "$tmp_alias" = *[![:ascii:]]* ]]; then
-			tmp_alias_idn=$(idn2 --quiet $tmp_alias)
+			tmp_alias_idn=$(idn2 --quiet "$tmp_alias")
 		fi
 		if [[ $i -eq 1 ]]; then
 			aliases="$tmp_alias"
@@ -291,7 +295,7 @@ prepare_web_domain_values() {
 	alias_string=''
 	aliases_idn=''
 	ssl_ca_str=''
-	prepare_web_aliases $ALIAS
+	prepare_web_aliases "$ALIAS"
 
 	ssl_crt="$HOMEDIR/$user/conf/web/$domain/ssl/$domain.crt"
 	ssl_key="$HOMEDIR/$user/conf/web/$domain/ssl/$domain.key"
@@ -1646,14 +1650,17 @@ web_dns_move() {
 }
 
 is_domain_new() {
+	local -a _dn_list
 	type=$1
-	for object in ${2//,/ }; do
+	IFS=$', \t\n' read -rd '' -a _dn_list <<< "$2" || true
+	for object in "${_dn_list[@]}"; do
+		[ -n "$object" ] || continue
 		if [ -n "$WEB_SYSTEM" ]; then
-			is_web_domain_new $object $type
-			is_web_alias_new $object $type
+			is_web_domain_new "$object" "$type"
+			is_web_alias_new "$object" "$type"
 		fi
 		if [ -n "$MAIL_SYSTEM" ]; then
-			is_mail_domain_new $object $type
+			is_mail_domain_new "$object" "$type"
 		fi
 		is_mail_web_pair_free "$object" "$type"
 	done

@@ -918,10 +918,11 @@ RESTORE_CONSENT_TOKENS='all web mail db cron udir leftovers php-fallback'
 # restore_consent_parse LIST [TOKENSET]: validate against a closed set; an unknown token is refused,
 # not dropped. TOKENSET is a parameter because the server restore consents to COMPONENTS.
 restore_consent_parse() {
-	local _item _set="${2:-$RESTORE_CONSENT_TOKENS}"
+	local _item _set="${2:-$RESTORE_CONSENT_TOKENS}" _cons
 	RESTORE_CONSENT=' '
 	[ -n "$1" ] || return 0
-	for _item in ${1//,/ }; do
+	IFS=$', \t\n' read -rd '' -a _cons <<< "$1" || true
+	for _item in "${_cons[@]}"; do
 		[ -n "$_item" ] || continue
 		case " $_set " in
 			*" $_item "*) RESTORE_CONSENT="$RESTORE_CONSENT$_item " ;;

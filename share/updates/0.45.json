@@ -194,6 +194,25 @@
         "/etc/systemd/system/nginx.service.d/hestia-limits.conf"
       ],
       "reversible": false
+    },
+    {
+      "id": "crowdsec-v6-ranges",
+      "description": "The CrowdSec v6 set takes ranges like the v4 set: a single range decision made nft refuse the whole ruleset, so no firewall change applied until it expired. The boot loads the saved ruleset, so the firewall is rendered once",
+      "conditions": [
+        {
+          "type": "file_contains",
+          "path": "/etc/hestia/firewall/ruleset.nft",
+          "value": "set crowdsec6_blacklists { type ipv6_addr; }"
+        }
+      ],
+      "action": {
+        "type": "function_call",
+        "function": "firewall_render_apply"
+      },
+      "paths": [
+        "/etc/hestia/firewall"
+      ],
+      "reversible": false
     }
   ]
 }

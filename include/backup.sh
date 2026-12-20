@@ -1043,39 +1043,44 @@ backup_leftovers_plan() {
 	unset -f _lo
 }
 
-# backup_leftovers_export ARCHIVE DEST: hand over what the plan named. The destination is the
-# customer's, 0700, never under web/: these are database dumps and mail spools.
+# backup_leftovers_export ARCHIVE OWNER STAMP: hand over what the plan named, into ~OWNER/leftovers/STAMP, 0700, never
+# under web/: these are database dumps and mail spools. The home is the customer's, so root fills a directory of its own
+# it entered through home_cd and gives it away only at the end; a planted link would take the chown elsewhere.
 backup_leftovers_export() {
-	local _arc="$1" _dest="$2" _owner="$3" _mode _pat _why _before _after _i=0
+	local _arc="$1" _owner="$2" _rel="leftovers/$3" _mode _pat _why _before _after _i=0
 	LEFTOVERS_DONE=''
 	LEFTOVERS_FAILED=''
 	[ -n "$LEFTOVERS_PATTERNS" ] || return 0
-	mkdir -p "$_dest" || return 1
+	# Nothing landed is said as such, or the caller's report goes silent about the whole plan.
+	if ! [[ "$3" =~ ^[0-9A-Za-z_-]+$ ]] || ! home_dir_own "$_owner" leftovers "$_owner:$_owner" 0700 \
+		|| ! home_run "$_owner" leftovers -- mkdir -m 0700 -- "$3"; then
+		LEFTOVERS_FAILED=$LEFTOVERS_SUMMARY
+		return 1
+	fi
 	while IFS=$'\t' read -r _mode _pat; do
 		[ -n "$_pat" ] || continue
 		_i=$((_i + 1))
 		_why=$(sed -n "${_i}p" <<< "$LEFTOVERS_SUMMARY")
 		# Counted, not trusted: tar's exit status does not say whether anything landed.
-		_before=$(find "$_dest" -type f 2> /dev/null | wc -l)
+		_before=$(home_run "$_owner" "$_rel" root -- find . -type f 2> /dev/null | wc -l)
 		if [ "$_mode" = 'w' ]; then
-			tar -xf "$_arc" -C "$_dest" --wildcards "$_pat" 2> /dev/null
+			home_run "$_owner" "$_rel" root -- tar -xf "$_arc" -C . --no-same-owner --wildcards "$_pat" 2> /dev/null
 		else
-			tar -xf "$_arc" -C "$_dest" --no-wildcards "$_pat" 2> /dev/null
+			home_run "$_owner" "$_rel" root -- tar -xf "$_arc" -C . --no-same-owner --no-wildcards "$_pat" 2> /dev/null
 		fi
-		_after=$(find "$_dest" -type f 2> /dev/null | wc -l)
+		_after=$(home_run "$_owner" "$_rel" root -- find . -type f 2> /dev/null | wc -l)
 		if [ "$_after" -gt "$_before" ]; then
 			LEFTOVERS_DONE="$LEFTOVERS_DONE$_why"$'\n'
 		else
 			LEFTOVERS_FAILED="$LEFTOVERS_FAILED$_why"$'\n'
 		fi
 	done <<< "$LEFTOVERS_PATTERNS"
-	backup_report > "$_dest/loss-report.txt" 2> /dev/null
-	# The parent too: mkdir -p made it as root, and a root-owned directory in the customer's home is
-	# one they cannot clear out themselves.
-	chown "$_owner:$_owner" "$(dirname "$_dest")"
-	chmod 0700 "$(dirname "$_dest")"
-	chown -R "$_owner:$_owner" "$_dest"
-	chmod -R u=rwX,go= "$_dest"
+	_lo_report() { backup_report > loss-report.txt 2> /dev/null; }
+	# chmod while the directory is still root's; chown -R walks without following links.
+	home_run "$_owner" "$_rel" root -- _lo_report
+	home_run "$_owner" "$_rel" root -- chmod -R u=rwX,go= .
+	home_run "$_owner" "$_rel" root -- chown -R "$_owner:$_owner" .
+	unset -f _lo_report
 	[ -z "$LEFTOVERS_FAILED" ]
 }
 

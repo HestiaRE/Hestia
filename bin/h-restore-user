@@ -462,8 +462,9 @@ elif [ -z "$LEFTOVERS_PATTERNS" ]; then
 	echo "$(date '+%F %T') nothing to hand over - this host can restore everything in the archive" \
 		| tee -a $tmpdir/restore.log
 else
-	leftovers_dir="$HOMEDIR/$user/leftovers/$(date '+%F_%H-%M-%S')"
-	backup_leftovers_export "$backup_path" "$leftovers_dir" "$user"
+	leftovers_stamp=$(date '+%F_%H-%M-%S')
+	leftovers_dir="$HOMEDIR/$user/leftovers/$leftovers_stamp"
+	backup_leftovers_export "$backup_path" "$user" "$leftovers_stamp"
 	# What landed, not what was planned: they differ exactly when something went wrong.
 	[ -n "$LEFTOVERS_DONE" ] \
 		&& echo "$LEFTOVERS_DONE" | sed '/^$/d;s|^|'"$(date '+%F %T')"' |' | tee -a $tmpdir/restore.log

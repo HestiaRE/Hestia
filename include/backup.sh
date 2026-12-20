@@ -1299,7 +1299,8 @@ backup_target_keep() {
 backup_remote_list() {
 	case "$1" in
 		ftp)
-			if [ -z "$BPATH" ]; then ftpc "ls"; else ftpc "cd $BPATH" "ls"; fi | tr -d "\r" | awk '{print $9}'
+			# The path in every ftp command, never a cd: tnftp goes on after a failed cd and works in the home.
+			if [ -z "$BPATH" ]; then ftpc "ls"; else ftpc "ls $BPATH"; fi | tr -d "\r" | awk '{print $9}'
 			;;
 		sftp)
 			if [ -z "$BPATH" ]; then sftpc "ls -l"; else sftpc "cd $BPATH" "ls -l"; fi | tr -d "\r" | awk '{print $9}'
@@ -1312,7 +1313,7 @@ backup_remote_list() {
 # backup_remote_put TYPE FILE: FILE from the current directory into BPATH.
 backup_remote_put() {
 	case "$1" in
-		ftp) if [ -z "$BPATH" ]; then ftpc "put $2"; else ftpc "cd $BPATH" "put $2"; fi ;;
+		ftp) if [ -z "$BPATH" ]; then ftpc "put $2"; else ftpc "put $2 $BPATH/$2"; fi ;;
 		sftp)
 			if [ -z "$BPATH" ]; then
 				sftpc "put $2" "chmod 0600 $2"
@@ -1327,7 +1328,7 @@ backup_remote_put() {
 # backup_remote_del TYPE NAME: NAME in BPATH.
 backup_remote_del() {
 	case "$1" in
-		ftp) if [ -z "$BPATH" ]; then ftpc "delete $2"; else ftpc "cd $BPATH" "delete $2"; fi ;;
+		ftp) if [ -z "$BPATH" ]; then ftpc "delete $2"; else ftpc "delete $BPATH/$2"; fi ;;
 		sftp) if [ -z "$BPATH" ]; then sftpc "rm $2"; else sftpc "cd $BPATH" "rm $2"; fi > /dev/null 2>&1 ;;
 		rclone) if [ -z "$BPATH" ]; then rclone deletefile "$HOST:/$2"; else rclone deletefile "$HOST:$BPATH/$2"; fi ;;
 	esac
@@ -1527,7 +1528,7 @@ ftp_download() {
 	if [ -z $BPATH ]; then
 		ftpc "get $1"
 	else
-		ftpc "cd $BPATH" "get $1"
+		ftpc "get $BPATH/$1 $1"
 	fi
 	backup_download_norm "$1"
 }

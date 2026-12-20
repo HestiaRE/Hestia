@@ -1048,6 +1048,17 @@ backup_leftovers_plan() {
 	unset -f _lo
 }
 
+# devices_drop_here: remove the device nodes below the current directory except the overlay whiteout (character 0,0), the
+# only one a rootless container makes; prints how many went. Called through home_run, which enters the directory.
+devices_drop_here() {
+	local f n=0
+	while IFS= read -r -d '' f; do
+		[ -c "$f" ] && [ "$(stat -c '%t:%T' -- "$f")" = 0:0 ] && continue
+		rm -f -- "$f" && n=$((n + 1))
+	done < <(find . -xdev \( -type b -o -type c \) -print0 2> /dev/null)
+	echo "$n"
+}
+
 # backup_leftovers_export ARCHIVE OWNER STAMP: hand over what the plan named, into ~OWNER/leftovers/STAMP, 0700, never
 # under web/: these are database dumps and mail spools. The home is the customer's, so root fills a directory of its own
 # it entered through home_cd and gives it away only at the end; a planted link would take the chown elsewhere.
@@ -1313,7 +1324,8 @@ backup_target_keep() {
 backup_remote_list() {
 	case "$1" in
 		ftp)
-			if [ -z "$BPATH" ]; then ftpc "ls"; else ftpc "cd $BPATH" "ls"; fi | tr -d "\r" | awk '{print $9}'
+			# The path in every ftp command, never a cd: tnftp goes on after a failed cd and works in the home.
+			if [ -z "$BPATH" ]; then ftpc "ls"; else ftpc "ls $BPATH"; fi | tr -d "\r" | awk '{print $9}'
 			;;
 		sftp)
 			if [ -z "$BPATH" ]; then sftpc "ls -l"; else sftpc "cd $BPATH" "ls -l"; fi | tr -d "\r" | awk '{print $9}'
@@ -1323,10 +1335,16 @@ backup_remote_list() {
 	esac
 }
 
+# rclone_target REMOTE BPATH NAME: NAME in BPATH. An empty BPATH is the remote's own root, "remote:", never "remote:/":
+# on sftp or ftp that one is the server's /, and the list and the upload go to "remote:".
+rclone_target() {
+	echo "$1:${2:+${2%/}/}$3"
+}
+
 # backup_remote_put TYPE FILE: FILE from the current directory into BPATH.
 backup_remote_put() {
 	case "$1" in
-		ftp) if [ -z "$BPATH" ]; then ftpc "put $2"; else ftpc "cd $BPATH" "put $2"; fi ;;
+		ftp) if [ -z "$BPATH" ]; then ftpc "put $2"; else ftpc "put $2 $BPATH/$2"; fi ;;
 		sftp)
 			if [ -z "$BPATH" ]; then
 				sftpc "put $2" "chmod 0600 $2"
@@ -1341,9 +1359,9 @@ backup_remote_put() {
 # backup_remote_del TYPE NAME: NAME in BPATH.
 backup_remote_del() {
 	case "$1" in
-		ftp) if [ -z "$BPATH" ]; then ftpc "delete $2"; else ftpc "cd $BPATH" "delete $2"; fi ;;
+		ftp) if [ -z "$BPATH" ]; then ftpc "delete $2"; else ftpc "delete $BPATH/$2"; fi ;;
 		sftp) if [ -z "$BPATH" ]; then sftpc "rm $2"; else sftpc "cd $BPATH" "rm $2"; fi > /dev/null 2>&1 ;;
-		rclone) if [ -z "$BPATH" ]; then rclone deletefile "$HOST:/$2"; else rclone deletefile "$HOST:$BPATH/$2"; fi ;;
+		rclone) rclone deletefile "$(rclone_target "$HOST" "$BPATH" "$2")" ;;
 	esac
 }
 
@@ -1541,7 +1559,7 @@ ftp_download() {
 	if [ -z $BPATH ]; then
 		ftpc "get $1"
 	else
-		ftpc "cd $BPATH" "get $1"
+		ftpc "get $BPATH/$1 $1"
 	fi
 	backup_download_norm "$1"
 }
@@ -2024,11 +2042,7 @@ rclone_download() {
 	source_conf "$HESTIA/conf/rclone.backup.conf"
 	backup_user_dir "$user"
 	cd $BACKUP/$user
-	if [ -z "$BPATH" ]; then
-		rclone copy -v $HOST:/$1 ./
-	else
-		rclone copy -v $HOST:$BPATH/$1 ./
-	fi
+	rclone copy -v "$(rclone_target "$HOST" "$BPATH" "$1")" ./
 	backup_download_norm "$1"
 }
 

@@ -1401,10 +1401,16 @@ if [ "$udir" != 'no' ]; then
 				else
 					home_run "$user" .companion -- tar -xpzf "$udir_container" --strip-components=1
 				fi
+				companion_rc=$?
+				# root's tar keeps the archive's devices, and the companion takes the tree over below.
+				companion_devs=$(home_run "$user" .companion -- devices_drop_here)
+				if [ "${companion_devs:-0}" != 0 ]; then
+					echo "Warning!: $companion_devs device file(s) from the archive left out of .companion" | tee -a $tmpdir/restore.log
+				fi
 				# Failing can mean tar stopped part way, so the entry is neither reliably restored nor untouched.
 				# Nothing is removed (over an existing home that deletes data the archive only meant to add to), and
 				# 'skipped' would claim more than is known.
-				if [ "$?" -ne 0 ]; then
+				if [ "$companion_rc" -ne 0 ]; then
 					echo "Warning!: unpacking home entry $user_dir failed - whatever it wrote is left as it is" | tee -a $tmpdir/restore.log
 					restore_failures="$restore_failures$(printf '\n  home entry %s (unpacking failed, anything written is left as it is)' "$user_dir")"
 				fi

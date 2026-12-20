@@ -934,8 +934,6 @@ rebuild_mysql_slot() {
 	ident="IDENTIFIED BY PASSWORD '$hash'"
 	[ -n "$hash" ] || ident="${auth# }"
 	if [ "$mysql_fork" = "mysql" ]; then
-		mysql_ver_sub=$(echo $mysql_ver | cut -d '.' -f1)
-		mysql_ver_sub_sub=$(echo $mysql_ver | cut -d '.' -f2)
 		if [ "$mysql_ver_sub" -ge 8 ] || { [ "$mysql_ver_sub" -eq 5 ] && [ "$mysql_ver_sub_sub" -ge 7 ]; }; then
 			mysql_query "CREATE USER IF NOT EXISTS \`$u\`$auth" > /dev/null
 			mysql_query "CREATE USER IF NOT EXISTS \`$u\`@localhost$auth" > /dev/null
@@ -950,8 +948,6 @@ rebuild_mysql_slot() {
 			query="UPDATE mysql.user SET Password='$hash' WHERE User='$u'"
 		fi
 	else
-		mysql_ver_sub=$(echo $mysql_ver | cut -d '.' -f1)
-		mysql_ver_sub_sub=$(echo $mysql_ver | cut -d '.' -f2)
 		if [ "$mysql_ver_sub" -eq 5 ]; then
 			mysql_query "CREATE USER \`$u\`$auth" > /dev/null
 			mysql_query "CREATE USER \`$u\`@localhost$auth" > /dev/null

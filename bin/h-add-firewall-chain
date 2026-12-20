@@ -28,6 +28,7 @@ hestiaport="${BACKEND_PORT:-8083}"
 
 check_args '1' "$#" 'CHAIN [PORT] [PROTOCOL]'
 is_format_valid 'chain' 'port_ext' 'protocol'
+is_chain_format_valid "$chain"
 is_system_enabled "$FIREWALL_SYSTEM" 'FIREWALL_SYSTEM'
 
 case $chain in

@@ -74,3 +74,5 @@ f25b4ff922964705c70bca391f2293c56f0ea40e
 e4fc2a604561667366c09a1f787e998cb98165b7
 # [#1584] h-add-web-domain-backend header names the domains without a pool
 00b9b53f46d91936e5b4c61300bba10aab4086be
+# [#1604] h-add-mail-domain: adding a relay no longer removes the pins
+128d04350e4754c5ce23c5c2da14726aa9be493b

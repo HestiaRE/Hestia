@@ -199,6 +199,9 @@ web domain whose nginx.conf or apache2.conf lacks Retry-After. The HTTPS vhost a
 renews it with the other.
 `mail_relay_pin_missing` takes no field and is true while a mail domain with `U_SMTP_RELAY='true'` has neither
 `conf/mail/<domain>/ip` nor `ipv6`. A domain whose directory is missing or a link is not looked at.
+The rebuild writes the pin whatever the relay, so a mail rebuild by hand between the new files and the
+`exim-relay-source` patch sends a domain's own relay without login from the pin until the patch is in. Accepted:
+nothing in the update rebuilds mail before the entry.
 `locale_missing` takes a `name` (`en_US.UTF-8`) and asks `locale -a`, not `/etc/locale.gen`: a line
 there says nothing about whether the locale was generated.
 Only the panel's own locale is an update's business. `LANG` in `/etc/default/locale` belongs to the admin

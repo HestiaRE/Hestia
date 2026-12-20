@@ -1149,8 +1149,11 @@ update_object_value() {
 	# all helpers local: the escaped $old must never leak into a caller's $old
 	local row lnr object varname old new
 	row=$(_object_rows "$1" "$2='$3'")
-	lnr=$(echo $row | cut -f 1 -d ':')
-	object=$(echo $row | sed "s/^$lnr://")
+	row=${row%%$'\n'*}
+	lnr=${row%%:*}
+	# sed without an address edits every line: with a value of the key still in scope, every record would take it.
+	[[ "$lnr" =~ ^[0-9]+$ ]] || return 1
+	object=${row#*:}
 	parse_object_kv_list "$object"
 	varname="${4#\$}"
 	old="${!varname}"
@@ -1351,6 +1354,13 @@ get_user_value() {
 # Update user value in user.conf
 update_user_value() {
 	key="${2//$/}"
+	# A line break ends the text of sed's c and runs the rest as sed commands, e among them; the others break the record.
+	case "$3" in
+		*\'* | *\"* | *\\* | *\`* | *$'\n'*)
+			check_result "$E_INVALID" "invalid value for $key: a quote, backslash, backtick or line break cannot be stored"
+			return "$E_INVALID"
+			;;
+	esac
 	lnr=$(grep -m 1 -n "^$key='" $CONF_DIR/users/$1/user.conf | cut -f 1 -d ':')
 	if [ -n "$lnr" ]; then
 		# 'c' rewrites any line, the last included, and unlike 's' has no delimiter a value could
@@ -1440,12 +1450,11 @@ increase_user_value() {
 	key="${2//$/}"
 	factor="${3-1}"
 	conf="$CONF_DIR/users/$1/user.conf"
-	old=$(grep "$key=" $conf | cut -f 2 -d \')
-	if [ -z "$old" ]; then
-		old=0
-	fi
-	new=$((old + factor))
-	record_sed "s/$key='$old'/$key='$new'/g" "$conf"
+	old=$(grep -m 1 "^$key='" "$conf" | cut -f 2 -d \')
+	# Arithmetic evaluates a value such as a[$(cmd)]; a counter is digits or nothing.
+	[[ "$old" =~ ^[0-9]*$ ]] || return 1
+	new=$((${old:-0} + factor))
+	record_sed "s/^$key='$old'/$key='$new'/" "$conf"
 }
 
 # Decrease user counter
@@ -1453,19 +1462,11 @@ decrease_user_value() {
 	key="${2//$/}"
 	factor="${3-1}"
 	conf="$CONF_DIR/users/$1/user.conf"
-	old=$(grep "$key=" $conf | cut -f 2 -d \')
-	if [ -z "$old" ]; then
-		old=0
-	fi
-	if [ "$old" -le 1 ]; then
-		new=0
-	else
-		new=$((old - factor))
-	fi
-	if [ "$new" -lt 0 ]; then
-		new=0
-	fi
-	record_sed "s/$key='$old'/$key='$new'/g" "$conf"
+	old=$(grep -m 1 "^$key='" "$conf" | cut -f 2 -d \')
+	[[ "$old" =~ ^[0-9]*$ ]] || return 1
+	new=$((${old:-0} - factor))
+	[ "$new" -ge 0 ] || new=0
+	record_sed "s/^$key='$old'/$key='$new'/" "$conf"
 }
 
 # Notify user
@@ -2047,116 +2048,37 @@ is_ip_list_format_valid() {
 	done
 }
 
-# Common format validator
+# The rules both validators share; SPACES yes lets single inner spaces through. First and last character by class,
+# so a name may start or end in a letter like é under C.UTF-8, never in a symbol, an emoji or a control character.
+_common_format_ok() { # VALUE SPACES
+	local v="$1"
+	local exclude="[!|#|$|^|&|(|)|+|=|{|}|:|<|>|?|/|\|\"|'|;|%|\`]"
+	[[ "$v" =~ $exclude ]] && return 1
+	[ "${#v}" -lt 400 ] || return 1
+	[[ "$v" == *@* && "${#v}" -gt 1 ]] && return 1
+	[[ "$v" == *'*'* && "$v" != *'*.'* && "$v" != '*' ]] && return 1
+	case "$v" in *..* | *--* | *__*) return 1 ;; esac
+	if [ "$2" = yes ]; then
+		[[ "$v" == *[$'\t\n\r\v\f']* || "$v" == ' '* || "$v" == *' ' || "$v" == *'  '* ]] && return 1
+		[ -z "$v" ] || [[ "${v:0:1}" == [[:alnum:]] && "${v: -1}" == [[:alnum:]] ]]
+	else
+		[[ "$v" == *' '* ]] && return 1
+		[ -z "$v" ] || [[ "${v:0:1}" == [[:alnum:]_*@] && "${v: -1}" == [[:alnum:]_*@.] ]]
+	fi
+}
+
 is_common_format_valid() {
-	# Deny list: the `|` are literal members, not separators. Dropping them drops | too.
-	exclude="[!|#|$|^|&|(|)|+|=|{|}|:|<|>|?|/|\|\"|'|;|%|\`| ]"
-	if [[ "$1" =~ $exclude ]]; then
-		check_result "$E_INVALID" "invalid $2 format :: $1"
-	fi
-	if [ 400 -le ${#1} ]; then
-		check_result "$E_INVALID" "invalid $2 format :: $1"
-	fi
-	if [[ "$1" =~ @ ]] && [ ${#1} -gt 1 ]; then
-		check_result "$E_INVALID" "invalid $2 format :: $1"
-	fi
-	if [[ $1 =~ \* ]]; then
-		if [[ "$(echo $1 | grep -o '\*\.' | wc -l)" -eq 0 ]] && [[ $1 != '*' ]]; then
-			check_result "$E_INVALID" "invalid $2 format :: $1"
-		fi
-	fi
-	if [[ $(echo -n "$1" | tail -c 1) =~ [^a-zA-Z0-9_*@.] ]]; then
-		check_result "$E_INVALID" "invalid $2 format :: $1"
-	fi
-	if [[ $(echo -n "$1" | grep -c '\.\.') -gt 0 ]]; then
-		check_result "$E_INVALID" "invalid $2 format :: $1"
-	fi
-	if [[ $(echo -n "$1" | head -c 1) =~ [^a-zA-Z0-9_*@] ]]; then
-		check_result "$E_INVALID" "invalid $2 format :: $1"
-	fi
-	if [[ $(echo -n "$1" | grep -c '\-\-') -gt 0 ]]; then
-		check_result "$E_INVALID" "invalid $2 format :: $1"
-	fi
-	if [[ $(echo -n "$1" | grep -c '\_\_') -gt 0 ]]; then
-		check_result "$E_INVALID" "invalid $2 format :: $1"
-	fi
+	_common_format_ok "$1" no || check_result "$E_INVALID" "invalid $2 format :: $1"
 	is_no_new_line_format "$1"
 }
 
-# Common format validator for fields that need spaces
+# For fields that need spaces: a name, a comment.
 is_common_format_spaces_valid() {
-	# Block injection chars but allow spaces
-	# Deny list: the `|` are literal members, not separators. Dropping them drops | too.
-	exclude="[!|#|$|^|&|(|)|+|=|{|}|:|<|>|?|/|\|\"|'|;|%|\`]"
-
-	# Block tabs, newlines, carriage returns
-	if [[ "$1" == *$'\t'* || "$1" == *$'\n'* || "$1" == *$'\r'* || "$1" == *$'\v'* || "$1" == *$'\f'* ]]; then
-		check_result "$E_INVALID" "invalid $2 format :: $1"
-	fi
-
-	# No leading/trailing spaces
-	if [[ "$1" == " "* || "$1" == *" " ]]; then
-		check_result "$E_INVALID" "invalid $2 format :: $1"
-	fi
-
-	# No multiple consecutive spaces
-	if [[ "$1" =~ "  " ]]; then
-		check_result "$E_INVALID" "invalid $2 format :: $1"
-	fi
-
-	# Check excluded chars
-	if [[ "$1" =~ $exclude ]]; then
-		check_result "$E_INVALID" "invalid $2 format :: $1"
-	fi
-
-	# Max length
-	if [ 400 -le ${#1} ]; then
-		check_result "$E_INVALID" "invalid $2 format :: $1"
-	fi
-
-	# No @ (except single char)
-	if [[ "$1" =~ @ ]] && [ ${#1} -gt 1 ]; then
-		check_result "$E_INVALID" "invalid $2 format :: $1"
-	fi
-
-	# No wildcards
-	if [[ "$1" =~ \* ]]; then
-		if [[ "$(echo "$1" | grep -o '\*\.' | wc -l)" -eq 0 ]] && [[ "$1" != '*' ]]; then
-			check_result "$E_INVALID" "invalid $2 format :: $1"
-		fi
-	fi
-
-	# Must end with alphanumeric
-	if [[ $(echo -n "$1" | tail -c 1) =~ [^a-zA-Z0-9] ]]; then
-		check_result "$E_INVALID" "invalid $2 format :: $1"
-	fi
-
-	# No consecutive dots
-	if [[ $(echo -n "$1" | grep -c '\.\.') -gt 0 ]]; then
-		check_result "$E_INVALID" "invalid $2 format :: $1"
-	fi
-
-	# Must start with alphanumeric
-	if [[ $(echo -n "$1" | head -c 1) =~ [^a-zA-Z0-9] ]]; then
-		check_result "$E_INVALID" "invalid $2 format :: $1"
-	fi
-
-	# No consecutive dashes
-	if [[ $(echo -n "$1" | grep -c '\-\-') -gt 0 ]]; then
-		check_result "$E_INVALID" "invalid $2 format :: $1"
-	fi
-
-	# No consecutive underscores
-	if [[ $(echo -n "$1" | grep -c '\_\_') -gt 0 ]]; then
-		check_result "$E_INVALID" "invalid $2 format :: $1"
-	fi
-
-	is_no_new_line_format "$1"
+	_common_format_ok "$1" yes || check_result "$E_INVALID" "invalid $2 format :: $1"
 }
 
 is_no_new_line_format() {
-	test=$(echo "$1" | head -n1)
-	if [[ "$test" != "$1" ]]; then
+	if [[ "$1" == *$'\n'* ]]; then
 		check_result "$E_INVALID" "invalid value :: contains a line break"
 	fi
 }
@@ -2354,16 +2276,18 @@ is_int_format_valid() {
 # Interface validator
 is_interface_format_valid() {
 	nic_names="$(ip -d -j link show | jq -r '.[] | if .link_type == "loopback" then empty else .ifname, if .altnames then .altnames[] else empty end end')"
-	if [ -z "$(echo "$nic_names" | grep -x "$1")" ]; then
+	# An empty value would match the one empty line of a box without a non-loopback interface.
+	if [ -z "$1" ] || ! grep -qxF -- "$1" <<< "$nic_names"; then
 		check_result "$E_INVALID" "invalid interface format :: $1"
 	fi
 }
 
 # IP status validator
 is_ip_status_format_valid() {
-	if [ -z "$(echo shared,dedicated | grep -w "$1")" ]; then
-		check_result "$E_INVALID" "invalid status format :: $1"
-	fi
+	case "$1" in
+		shared | dedicated) ;;
+		*) check_result "$E_INVALID" "invalid status format :: $1" ;;
+	esac
 }
 
 # Comment validator

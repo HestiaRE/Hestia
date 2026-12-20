@@ -45,6 +45,14 @@ the releases of the command audit, into another.
   0.1 ms per check) and refuse a value that starts or ends in an emoji or symbol, while names like Renée stay valid.
   IP status and interface names are compared as text, not as patterns. A user setting refuses a quote, backslash,
   backtick or line break, which the record could not hold.
+- **An rclone backup target kept one archive too few, and none at all with the default keep of one** (#1590). rclone
+  uploaded first and rotated after, while the rotation still left room for the archive about to arrive, so it deleted
+  the one it had just uploaded and the run reported success. ftp, sftp and rclone now share one rotation and upload.
+- **A restore could hand a directory outside the home to the customer, or run a command from the archive** (#1590).
+  Where the archive held parts this host cannot restore, root wrote them to `~/leftovers` and chowned it by name, so
+  a link the customer had put there gave its target away. And the base a differential archive names went unchecked to
+  the sftp client, which runs as root, when only the sftp target held it. The leftovers now go through the home
+  helpers without the archive's devices, and a base is one archive name or none.
 - **nginx stopped taking new configuration past about 325 web domains** (#1591). Its master opens three logs per
   domain at every reload and ran at systemd's 1024 open files, so each reload beyond that failed in silence: the
   command and systemd reported success, while new domains, certificates and templates never reached nginx. A few

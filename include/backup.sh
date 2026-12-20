@@ -391,6 +391,9 @@ record_del_field() {
 	_rec_ref="$_rdf_new"
 }
 
+# What an archive may call its diff base: one archive name, since it reaches the remote clients' command lines.
+BACKUP_NAME_RE='^[A-Za-z0-9][A-Za-z0-9._-]*\.tar$'
+
 # The one container directory an archive carries its records in. Vesta's './vesta' is refused, not threaded through.
 BACKUP_CONTAINER='hestia'
 
@@ -588,6 +591,8 @@ backup_probe() {
 	if grep -qx "\./$BACKUP_CONTAINER/backup.base" <<< "$_members"; then
 		PROBE_DIFF_BASE=$(tar -xOf "$_arc" "./$BACKUP_CONTAINER/backup.base" 2> /dev/null \
 			| sed -n "s/.*BASE='\([^']*\)'.*/\1/p")
+		# Shown in the report and loss-report.txt: no control characters from the archive on the admin's terminal.
+		[[ -z "$PROBE_DIFF_BASE" || "$PROBE_DIFF_BASE" =~ $BACKUP_NAME_RE ]] || PROBE_DIFF_BASE='(no usable archive name)'
 		PROBE_DIFF_MEMBERS=$(tar -xOf "$_arc" "./$BACKUP_CONTAINER/backup.members" 2> /dev/null \
 			| sed -n 's/=diff$//p')
 	fi
@@ -1043,39 +1048,53 @@ backup_leftovers_plan() {
 	unset -f _lo
 }
 
-# backup_leftovers_export ARCHIVE DEST: hand over what the plan named. The destination is the
-# customer's, 0700, never under web/: these are database dumps and mail spools.
+# backup_leftovers_export ARCHIVE OWNER STAMP: hand over what the plan named, into ~OWNER/leftovers/STAMP, 0700, never
+# under web/: these are database dumps and mail spools. The home is the customer's, so root fills a directory of its own
+# it entered through home_cd and gives it away only at the end; a planted link would take the chown elsewhere.
 backup_leftovers_export() {
-	local _arc="$1" _dest="$2" _owner="$3" _mode _pat _why _before _after _i=0
+	local _arc="$1" _owner="$2" _rel="leftovers/$3" _mode _pat _why _before _after _i=0 _special
 	LEFTOVERS_DONE=''
 	LEFTOVERS_FAILED=''
 	[ -n "$LEFTOVERS_PATTERNS" ] || return 0
-	mkdir -p "$_dest" || return 1
+	# Nothing landed is said as such, or the caller's report goes silent about the whole plan.
+	if ! [[ "$3" =~ ^[0-9A-Za-z_-]+$ ]] || ! home_dir_own "$_owner" leftovers "$_owner:$_owner" 0700 \
+		|| ! home_run "$_owner" leftovers -- mkdir -m 0700 -- "$3"; then
+		LEFTOVERS_FAILED=$LEFTOVERS_SUMMARY
+		return 1
+	fi
 	while IFS=$'\t' read -r _mode _pat; do
 		[ -n "$_pat" ] || continue
 		_i=$((_i + 1))
 		_why=$(sed -n "${_i}p" <<< "$LEFTOVERS_SUMMARY")
 		# Counted, not trusted: tar's exit status does not say whether anything landed.
-		_before=$(find "$_dest" -type f 2> /dev/null | wc -l)
+		_before=$(home_run "$_owner" "$_rel" root -- find . -type f 2> /dev/null | wc -l)
 		if [ "$_mode" = 'w' ]; then
-			tar -xf "$_arc" -C "$_dest" --wildcards "$_pat" 2> /dev/null
+			home_run "$_owner" "$_rel" root -- tar -xf "$_arc" -C . --no-same-owner --wildcards "$_pat" 2> /dev/null
 		else
-			tar -xf "$_arc" -C "$_dest" --no-wildcards "$_pat" 2> /dev/null
+			home_run "$_owner" "$_rel" root -- tar -xf "$_arc" -C . --no-same-owner --no-wildcards "$_pat" 2> /dev/null
 		fi
-		_after=$(find "$_dest" -type f 2> /dev/null | wc -l)
+		_after=$(home_run "$_owner" "$_rel" root -- find . -type f 2> /dev/null | wc -l)
 		if [ "$_after" -gt "$_before" ]; then
 			LEFTOVERS_DONE="$LEFTOVERS_DONE$_why"$'\n'
 		else
 			LEFTOVERS_FAILED="$LEFTOVERS_FAILED$_why"$'\n'
 		fi
 	done <<< "$LEFTOVERS_PATTERNS"
-	backup_report > "$_dest/loss-report.txt" 2> /dev/null
-	# The parent too: mkdir -p made it as root, and a root-owned directory in the customer's home is
-	# one they cannot clear out themselves.
-	chown "$_owner:$_owner" "$(dirname "$_dest")"
-	chmod 0700 "$(dirname "$_dest")"
-	chown -R "$_owner:$_owner" "$_dest"
-	chmod -R u=rwX,go= "$_dest"
+	# Devices and FIFOs from the archive would be the customer's after the chown, a raw disk among them on a /home without
+	# nodev. Removed while the directory is root's; files, directories and links are what a hand-over carries.
+	_special=$(home_run "$_owner" "$_rel" root -- find . -mindepth 1 ! -type f ! -type d ! -type l -print 2> /dev/null | wc -l)
+	if ! home_run "$_owner" "$_rel" root -- find . -mindepth 1 ! -type f ! -type d ! -type l -delete; then
+		LEFTOVERS_DONE=''
+		LEFTOVERS_FAILED=$LEFTOVERS_SUMMARY
+		return 1
+	fi
+	[ "$_special" -eq 0 ] || echo "Warning: $_special device or special file(s) from the archive left out of $HOMEDIR/$_owner/$_rel"
+	_lo_report() { backup_report > loss-report.txt 2> /dev/null; }
+	# chmod while the directory is still root's; chown -R walks without following links.
+	home_run "$_owner" "$_rel" root -- _lo_report
+	home_run "$_owner" "$_rel" root -- chmod -R u=rwX,go= .
+	home_run "$_owner" "$_rel" root -- chown -R "$_owner:$_owner" .
+	unset -f _lo_report
 	[ -z "$LEFTOVERS_FAILED" ]
 }
 
@@ -1290,35 +1309,100 @@ backup_target_keep() {
 	echo "${_k:-$BACKUPS}"
 }
 
-# remote_file_present TYPE NAME: asked from a FRESH listing, content over exit codes: the put pipelines
-# discard theirs. Same pipelines as the rotation listings, CR stripped.
-remote_file_present() {
-	local _t="$1" _n="$2" _l=''
-	case "$_t" in
+# backup_remote_list TYPE: the names in the target's BPATH, one per line, CR stripped. The caller loaded the conf.
+backup_remote_list() {
+	case "$1" in
 		ftp)
-			if [ -z "$BPATH" ]; then
-				_l=$(ftpc "ls" | tr -d "\r" | awk '{print $9}')
-			else
-				_l=$(ftpc "cd $BPATH" "ls" | tr -d "\r" | awk '{print $9}')
-			fi
+			if [ -z "$BPATH" ]; then ftpc "ls"; else ftpc "cd $BPATH" "ls"; fi | tr -d "\r" | awk '{print $9}'
 			;;
 		sftp)
-			if [ -z "$BPATH" ]; then
-				_l=$(sftpc "ls -l" | tr -d "\r" | awk '{print $9}')
-			else
-				_l=$(sftpc "cd $BPATH" "ls -l" | tr -d "\r" | awk '{print $9}')
-			fi
+			if [ -z "$BPATH" ]; then sftpc "ls -l"; else sftpc "cd $BPATH" "ls -l"; fi | tr -d "\r" | awk '{print $9}'
 			;;
-		rclone)
-			if [ -z "$BPATH" ]; then
-				# $HOST is an rclone REMOTE name from rclone.conf, never an address: nothing to bracket
-				_l=$(rclone lsf "$HOST:" 2> /dev/null | cut -d' ' -f1)
-			else
-				_l=$(rclone lsf "$HOST:$BPATH" 2> /dev/null | cut -d' ' -f1)
-			fi
-			;;
+		# $HOST is an rclone REMOTE name from rclone.conf, never an address: nothing to bracket
+		rclone) rclone lsf "$HOST:$BPATH" 2> /dev/null | cut -d' ' -f1 ;;
 	esac
-	grep -qxF -- "$_n" <<< "$_l"
+}
+
+# backup_remote_put TYPE FILE: FILE from the current directory into BPATH.
+backup_remote_put() {
+	case "$1" in
+		ftp) if [ -z "$BPATH" ]; then ftpc "put $2"; else ftpc "cd $BPATH" "put $2"; fi ;;
+		sftp)
+			if [ -z "$BPATH" ]; then
+				sftpc "put $2" "chmod 0600 $2"
+			else
+				sftpc "cd $BPATH" "put $2" "chmod 0600 $2"
+			fi > /dev/null 2>&1
+			;;
+		rclone) rclone copy -v "$2" "$HOST:$BPATH" ;;
+	esac
+}
+
+# backup_remote_del TYPE NAME: NAME in BPATH.
+backup_remote_del() {
+	case "$1" in
+		ftp) if [ -z "$BPATH" ]; then ftpc "delete $2"; else ftpc "cd $BPATH" "delete $2"; fi ;;
+		sftp) if [ -z "$BPATH" ]; then sftpc "rm $2"; else sftpc "cd $BPATH" "rm $2"; fi > /dev/null 2>&1 ;;
+		rclone) if [ -z "$BPATH" ]; then rclone deletefile "$HOST:/$2"; else rclone deletefile "$HOST:$BPATH/$2"; fi ;;
+	esac
+}
+
+# remote_file_present TYPE NAME: asked from a FRESH listing, content over exit codes: the put pipelines discard theirs.
+remote_file_present() {
+	backup_remote_list "$1" | grep -qxF -- "$2"
+}
+
+# backup_remote_fail CODE MESSAGE: a remote target's failure, mailed and kept for the run's exit.
+backup_remote_fail() {
+	error="$2"
+	echo "$error" | $SENDMAIL -s "$subj" $email $notify
+	echo "$error"
+	errorcode="$1"
+}
+
+# backup_remote_ship TYPE CODE: rotation, a base the target lacks, then this run's archive; the same steps for every
+# remote target, the conf loaded. Rotation first, as local_backup: the new archive is not in the records yet, so
+# backup_set_removals keeps one set less, and an archive already listed would cost the target one set. rc CODE when an
+# upload did not arrive.
+backup_remote_ship() {
+	local t="$1" code="$2" list keep b arc="$user.$backup_new_date.tar"
+	list=$(backup_remote_list "$t" | grep -E "^${user//./\\.}\.[0-9]{4}-.+\.tar$" | sort)
+	list=$(backup_drop_exempt "$USER_DATA/backup.conf" <<< "$list")
+	keep=$(backup_rotation_keep "$(backup_target_keep "$t")" "$USER_DATA/backup.conf")
+	if [ "$(grep -c . <<< "$list")" -ge "$keep" ]; then
+		# read, not a word list: the names come from the target, and a * in one would glob against the cwd.
+		while IFS= read -r b; do
+			[ -n "$b" ] || continue
+			b=${b#"$user".}
+			echo -e "$(date "+%F %T") Rotated $t backup: ${b%.tar}" | tee -a $BACKUP/$user/$user.log
+			backup_remote_del "$t" "$user.$b"
+		done < <(backup_set_removals "$USER_DATA/backup.conf" "$keep" "$diff_base" <<< "$list")
+	fi
+
+	# A diff without its base on THIS target is unrestorable there: a target enabled after the base run never got it.
+	if [ -n "$diff_base" ] && ! grep -qxF -- "$diff_base" <<< "$list"; then
+		if ! backup_archive_path "$user" "$diff_base"; then
+			# Not fatal: the restore chain fetches the base from whichever place still has it. But said out loud.
+			echo "$(date "+%F %T") Warning: base $diff_base is not local and not on the $t target - a restore needs another source for it" \
+				| tee -a $BACKUP/$user/$user.log
+		else
+			echo "$(date "+%F %T") Uploading base $diff_base missing on $t target" | tee -a $BACKUP/$user/$user.log
+			(cd "${BACKUP_ARCHIVE%/*}" && backup_remote_put "$t" "$diff_base")
+			if ! remote_file_present "$t" "$diff_base"; then
+				backup_remote_fail "$code" "base $diff_base did not arrive on the $t target - every diff there would be unrestorable"
+				return "$code"
+			fi
+		fi
+	fi
+
+	echo "$(date "+%F %T") Uploading $arc" | tee -a $BACKUP/$user/$user.log
+	[ "$localbackup" = 'yes' ] || (cd "$tmpdir" && tar -cf "$BACKUP/$user/$arc" .)
+	(cd "$BACKUP/$user" && backup_remote_put "$t" "$arc")
+	[ "$localbackup" = 'yes' ] || rm -f "$BACKUP/$user/$arc"
+	if ! remote_file_present "$t" "$arc"; then
+		backup_remote_fail "$code" "$arc did not arrive on the $t target"
+		return "$code"
+	fi
 }
 
 # backup_download_norm NAME: a fetched copy carries the same rights picture as a locally
@@ -1443,80 +1527,7 @@ ftp_backup() {
 		return "$E_FTP"
 	fi
 
-	# tr -d CR: expect runs in a pty, every line ends CRLF and tar$ never matches.
-	if [ -z $BPATH ]; then
-		backup_list=$(ftpc "ls" | tr -d "\r" | awk '{print $9}' | grep -E "^${user//./\\.}\.[0-9]{4}-.+\.tar$" | sort)
-	else
-		backup_list=$(ftpc "cd $BPATH" "ls" | tr -d "\r" | awk '{print $9}' | grep -E "^${user//./\\.}\.[0-9]{4}-.+\.tar$" | sort)
-	fi
-	backup_list=$(backup_drop_exempt "$USER_DATA/backup.conf" <<< "$backup_list")
-	backups_count=$(grep -c . <<< "$backup_list")
-	target_keep=$(backup_rotation_keep "$(backup_target_keep ftp)" "$USER_DATA/backup.conf")
-	if [ "$backups_count" -ge "$target_keep" ]; then
-		for backup in $(echo "$backup_list" \
-			| backup_set_removals "$USER_DATA/backup.conf" "$target_keep" "$diff_base"); do
-			backup_date=$(echo $backup | sed -e "s/$user.//" -e "s/.tar$//")
-			echo -e "$(date "+%F %T") Rotated ftp backup: $backup_date" \
-				| tee -a $BACKUP/$user/$user.log
-			if [ -z $BPATH ]; then
-				ftpc "delete $backup"
-			else
-				ftpc "cd $BPATH" "delete $backup"
-			fi
-		done
-	fi
-
-	# A diff without its base on THIS target is unrestorable there: a target enabled after the
-	# base run never received it. The listing is already fetched; ship the base first.
-	if [ -n "$diff_base" ] && ! grep -qxF -- "$diff_base" <<< "$backup_list" \
-		&& ! backup_archive_path "$user" "$diff_base"; then
-		# Not fatal: the restore chain fetches the base from whichever place still has it. But
-		# said out loud: this target alone cannot restore the diff it is about to receive.
-		echo "$(date "+%F %T") Warning: base $diff_base is not local and not on the ftp target - a restore needs another source for it" \
-			| tee -a $BACKUP/$user/$user.log
-	fi
-	if [ -n "$diff_base" ] && backup_archive_path "$user" "$diff_base" && ! grep -qxF -- "$diff_base" <<< "$backup_list"; then
-		echo "$(date "+%F %T") Uploading base $diff_base missing on ftp target" | tee -a $BACKUP/$user/$user.log
-		cd "${BACKUP_ARCHIVE%/*}"
-		if [ -z $BPATH ]; then
-			ftpc "put $diff_base"
-		else
-			ftpc "cd $BPATH" "put $diff_base"
-		fi
-		if ! remote_file_present ftp "$diff_base"; then
-			error="base $diff_base did not arrive on the ftp target - every diff there would be unrestorable"
-			echo "$error" | $SENDMAIL -s "$subj" $email $notify
-			echo "$error"
-			errorcode="$E_FTP"
-			return "$E_FTP"
-		fi
-	fi
-
-	if [ "$localbackup" = 'yes' ]; then
-		cd $BACKUP/$user
-		if [ -z $BPATH ]; then
-			ftpc "put $user.$backup_new_date.tar"
-		else
-			ftpc "cd $BPATH" "put $user.$backup_new_date.tar"
-		fi
-	else
-		cd $tmpdir
-		tar -cf $BACKUP/$user/$user.$backup_new_date.tar .
-		cd $BACKUP/$user/
-		if [ -z $BPATH ]; then
-			ftpc "put $user.$backup_new_date.tar"
-		else
-			ftpc "cd $BPATH" "put $user.$backup_new_date.tar"
-		fi
-		rm -f $user.$backup_new_date.tar
-	fi
-	if ! remote_file_present ftp "$user.$backup_new_date.tar"; then
-		error="$user.$backup_new_date.tar did not arrive on the ftp target"
-		echo "$error" | $SENDMAIL -s "$subj" $email $notify
-		echo "$error"
-		errorcode="$E_FTP"
-		return "$E_FTP"
-	fi
+	backup_remote_ship ftp "$E_FTP"
 }
 
 ftp_download() {
@@ -1540,11 +1551,7 @@ ftp_delete() {
 	if [ -z "$PORT" ]; then
 		PORT='21'
 	fi
-	if [ -z $BPATH ]; then
-		ftpc "delete $1"
-	else
-		ftpc "cd $BPATH" "delete $1"
-	fi
+	backup_remote_del ftp "$1"
 }
 
 # restic_exclude_entry BASE ENTRY web|mail: domain[:part...] as paths under BASE, read the way h-backup-user reads it.
@@ -1855,16 +1862,17 @@ restic_restore_home() {
 sftpc() {
 	# sftp reads host:path, so a v6 needs brackets, ESCAPED: the script below is Tcl and a
 	# bare [ starts a command substitution. Not url_host: this quoting is expect's, not a URL's.
-	local sftp_host="$HOST"
+	local sftp_host="$HOST" key=''
 	case "$HOST" in
 		*:*) sftp_host="\\[$HOST\\]" ;;
 	esac
-	if [ "$PRIVATEKEY" != "yes" ]; then
-		expect -f "-" "$@" << EOF
+	# With PRIVATEKEY=yes, PASSWORD holds the key file.
+	[ "$PRIVATEKEY" = yes ] && key="-i $PASSWORD"
+	expect -f "-" "$@" << EOF
             set timeout 60
             set count 0
             spawn /usr/bin/sftp -o StrictHostKeyChecking=no \
-                -o Port=$PORT $USERNAME@$sftp_host
+                -o Port=$PORT $key $USERNAME@$sftp_host
             expect {
                 -nocase "password:" {
                     send "$PASSWORD\r"
@@ -1923,68 +1931,6 @@ sftpc() {
 
         exit \$rc
 EOF
-	else
-
-		expect -f "-" "$@" << EOF
-            set timeout 60
-            set count 0
-            spawn /usr/bin/sftp -o StrictHostKeyChecking=no \
-                -o Port=$PORT -i $PASSWORD $USERNAME@$sftp_host
-            expect {
-                -nocase "password:" {
-                    send "$PASSWORD\r"
-                    exp_continue
-                }
-
-                -re "Couldn't|(.*)disconnect|(.*)stalled|(.*)not found" {
-                    set count \$argc
-                    set output "Disconnected."
-                    set rc $E_FTP
-                    exp_continue
-                }
-
-                -re ".*denied.*(publickey|password)." {
-                    set output "Permission denied, wrong publickey or password."
-                    set rc $E_CONNECT
-                }
-
-                -re "\[0-9]*%" {
-                    exp_continue
-                }
-
-                "sftp>" {
-                    if {\$count < \$argc} {
-                        set arg [lindex \$argv \$count]
-                        send "\$arg\r"
-                        incr count
-                    } else {
-                        send "exit\r"
-                        set output "Disconnected."
-                        if {[info exists rc] != 1} {
-                            set rc $OK
-                        }
-                    }
-                    exp_continue
-                }
-
-                timeout {
-                    set output "Connection timeout."
-                    set rc $E_CONNECT
-                }
-            }
-
-            if {[info exists rc] != 1} {
-                set output "Connection to $HOST failed."
-                set rc $E_CONNECT
-            }
-            if {[info exists output] == 1} {
-                puts "\$output"
-            }
-
-        exit \$rc
-EOF
-
-	fi
 }
 
 sftp_download() {
@@ -2007,12 +1953,7 @@ sftp_delete() {
 	if [ -z "$PORT" ]; then
 		PORT='22'
 	fi
-	if [ -z "$BPATH" ]; then
-		sftpc "rm $1" > /dev/null 2>&1
-	else
-		sftpc "cd $BPATH" "rm $1" > /dev/null 2>&1
-	fi
-
+	backup_remote_del sftp "$1"
 }
 
 sftp_backup() {
@@ -2064,181 +2005,18 @@ sftp_backup() {
 		return "$rc"
 	fi
 
-	if [ -z $BPATH ]; then
-		backup_list=$(sftpc "ls -l" | tr -d "\r" | awk '{print $9}' | grep -E "^${user//./\\.}\.[0-9]{4}-.+\.tar$" | sort)
-	else
-		backup_list=$(sftpc "cd $BPATH" "ls -l" | tr -d "\r" | awk '{print $9}' | grep -E "^${user//./\\.}\.[0-9]{4}-.+\.tar$" | sort)
-	fi
-	backup_list=$(backup_drop_exempt "$USER_DATA/backup.conf" <<< "$backup_list")
-	backups_count=$(grep -c . <<< "$backup_list")
-	target_keep=$(backup_rotation_keep "$(backup_target_keep sftp)" "$USER_DATA/backup.conf")
-	if [ "$backups_count" -ge "$target_keep" ]; then
-		for backup in $(echo "$backup_list" \
-			| backup_set_removals "$USER_DATA/backup.conf" "$target_keep" "$diff_base"); do
-			backup_date=$(echo $backup | sed -e "s/$user.//" -e "s/.tar.*$//")
-			echo -e "$(date "+%F %T") Rotated sftp backup: $backup_date" \
-				| tee -a $BACKUP/$user/$user.log
-			if [ -z $BPATH ]; then
-				sftpc "rm $backup" > /dev/null 2>&1
-			else
-				sftpc "cd $BPATH" "rm $backup" > /dev/null 2>&1
-			fi
-		done
-	fi
-
-	# Same edge as on ftp: a base absent on this target makes every diff there unrestorable.
-	if [ -n "$diff_base" ] && ! grep -qxF -- "$diff_base" <<< "$backup_list" \
-		&& ! backup_archive_path "$user" "$diff_base"; then
-		echo "$(date "+%F %T") Warning: base $diff_base is not local and not on the sftp target - a restore needs another source for it" \
-			| tee -a $BACKUP/$user/$user.log
-	fi
-	if [ -n "$diff_base" ] && backup_archive_path "$user" "$diff_base" && ! grep -qxF -- "$diff_base" <<< "$backup_list"; then
-		echo "$(date "+%F %T") Uploading base $diff_base missing on sftp target" | tee -a $BACKUP/$user/$user.log
-		cd "${BACKUP_ARCHIVE%/*}"
-		if [ -z $BPATH ]; then
-			sftpc "put $diff_base" "chmod 0600 $diff_base" > /dev/null 2>&1
-		else
-			sftpc "cd $BPATH" "put $diff_base" "chmod 0600 $diff_base" > /dev/null 2>&1
-		fi
-		if ! remote_file_present sftp "$diff_base"; then
-			error="base $diff_base did not arrive on the sftp target - every diff there would be unrestorable"
-			echo "$error" | $SENDMAIL -s "$subj" $email $notify
-			echo "$error"
-			errorcode="$E_FTP"
-			return "$E_FTP"
-		fi
-	fi
-
-	echo "$(date "+%F %T") Uploading $user.$backup_new_date.tar" | tee -a $BACKUP/$user/$user.log
-	if [ "$localbackup" = 'yes' ]; then
-		cd $BACKUP/$user
-		if [ -z $BPATH ]; then
-			sftpc "put $user.$backup_new_date.tar" "chmod 0600 $user.$backup_new_date.tar" > /dev/null 2>&1
-		else
-			sftpc "cd $BPATH" "put $user.$backup_new_date.tar" "chmod 0600 $user.$backup_new_date.tar" > /dev/null 2>&1
-		fi
-	else
-		cd $tmpdir
-		tar -cf $BACKUP/$user/$user.$backup_new_date.tar .
-		cd $BACKUP/$user/
-		if [ -z $BPATH ]; then
-			sftpc "put $user.$backup_new_date.tar" "chmod 0600 $user.$backup_new_date.tar" > /dev/null 2>&1
-		else
-			sftpc "cd $BPATH" "put $user.$backup_new_date.tar" "chmod 0600 $user.$backup_new_date.tar" > /dev/null 2>&1
-		fi
-		rm -f $user.$backup_new_date.tar
-	fi
-	if ! remote_file_present sftp "$user.$backup_new_date.tar"; then
-		error="$user.$backup_new_date.tar did not arrive on the sftp target"
-		echo "$error" | $SENDMAIL -s "$subj" $email $notify
-		echo "$error"
-		errorcode="$E_FTP"
-		return "$E_FTP"
-	fi
+	backup_remote_ship sftp "$E_FTP"
 }
 
 rclone_backup() {
 	source_conf "$HESTIA/conf/rclone.backup.conf"
 	echo -e "$(date "+%F %T") Upload With Rclone to $HOST: $user.$backup_new_date.tar"
-	if [ "$localbackup" != 'yes' ]; then
-		cd $tmpdir
-		tar -cf $BACKUP/$user/$user.$backup_new_date.tar .
-	fi
-	cd $BACKUP/$user/
-
-	if [ -z "$BPATH" ]; then
-		# Same edge as on ftp/sftp; rclone lists only after the upload, so ask once beforehand.
-		# One listing, one truth: the same answer drives the warning and the upload branch.
-		if [ -n "$diff_base" ] \
-			&& ! rclone lsf $HOST: 2> /dev/null | cut -d' ' -f1 | grep -qxF -- "$diff_base"; then
-			if ! backup_archive_path "$user" "$diff_base"; then
-				echo "$(date "+%F %T") Warning: base $diff_base is not local and not on the rclone target - a restore needs another source for it" \
-					| tee -a $BACKUP/$user/$user.log
-			else
-				echo "$(date "+%F %T") Uploading base $diff_base missing on rclone target" | tee -a $BACKUP/$user/$user.log
-				if ! rclone copy -v "$BACKUP_ARCHIVE" $HOST:; then
-					error="base $diff_base did not arrive on the rclone target - every diff there would be unrestorable"
-					echo "$error" | $SENDMAIL -s "$subj" $email $notify
-					echo "$error"
-					errorcode="$E_CONNECT"
-					return "$E_CONNECT"
-				fi
-			fi
-		fi
-		# $HOST plain: $backup here is an earlier rotation's loop variable. Return, not check_result: that
-		# would exit before the record is written.
-		if ! rclone copy -v $user.$backup_new_date.tar $HOST:; then
-			error="$user.$backup_new_date.tar did not arrive on the rclone target"
-			echo "$error" | $SENDMAIL -s "$subj" $email $notify
-			echo "$error"
-			errorcode="$E_CONNECT"
-			return "$E_CONNECT"
-		fi
-
-		# Only include *.tar files
-		backup_list=$(rclone lsf $HOST: | cut -d' ' -f1 | grep -E "^${user//./\\.}\.[0-9]{4}-.+\.tar$" | sort)
-		backup_list=$(backup_drop_exempt "$USER_DATA/backup.conf" <<< "$backup_list")
-		backups_count=$(grep -c . <<< "$backup_list")
-		target_keep=$(backup_rotation_keep "$(backup_target_keep rclone)" "$USER_DATA/backup.conf")
-		if [ "$backups_count" -ge "$target_keep" ]; then
-			for backup in $(echo "$backup_list" \
-				| backup_set_removals "$USER_DATA/backup.conf" "$target_keep" "$diff_base"); do
-				echo "Delete file: $backup"
-				rclone deletefile $HOST:/$backup
-			done
-		fi
-	else
-		# One listing, one truth: the same answer drives the warning and the upload branch.
-		if [ -n "$diff_base" ] \
-			&& ! rclone lsf $HOST:$BPATH 2> /dev/null | cut -d' ' -f1 | grep -qxF -- "$diff_base"; then
-			if ! backup_archive_path "$user" "$diff_base"; then
-				echo "$(date "+%F %T") Warning: base $diff_base is not local and not on the rclone target - a restore needs another source for it" \
-					| tee -a $BACKUP/$user/$user.log
-			else
-				echo "$(date "+%F %T") Uploading base $diff_base missing on rclone target" | tee -a $BACKUP/$user/$user.log
-				if ! rclone copy -v "$BACKUP_ARCHIVE" $HOST:$BPATH; then
-					error="base $diff_base did not arrive on the rclone target - every diff there would be unrestorable"
-					echo "$error" | $SENDMAIL -s "$subj" $email $notify
-					echo "$error"
-					errorcode="$E_CONNECT"
-					return "$E_CONNECT"
-				fi
-			fi
-		fi
-		if ! rclone copy -v $user.$backup_new_date.tar $HOST:$BPATH; then
-			error="$user.$backup_new_date.tar did not arrive on the rclone target"
-			echo "$error" | $SENDMAIL -s "$subj" $email $notify
-			echo "$error"
-			errorcode="$E_CONNECT"
-			return "$E_CONNECT"
-		fi
-
-		# Only include *.tar files
-		backup_list=$(rclone lsf $HOST:$BPATH | cut -d' ' -f1 | grep -E "^${user//./\\.}\.[0-9]{4}-.+\.tar$" | sort)
-		backup_list=$(backup_drop_exempt "$USER_DATA/backup.conf" <<< "$backup_list")
-		backups_count=$(grep -c . <<< "$backup_list")
-		target_keep=$(backup_rotation_keep "$(backup_target_keep rclone)" "$USER_DATA/backup.conf")
-		if [ "$backups_count" -ge "$target_keep" ]; then
-			for backup in $(echo "$backup_list" \
-				| backup_set_removals "$USER_DATA/backup.conf" "$target_keep" "$diff_base"); do
-				echo "Delete file: $backup"
-				rclone deletefile $HOST:$BPATH/$backup
-			done
-		fi
-	fi
-	if [ "$localbackup" != 'yes' ]; then
-		rm -f $user.$backup_new_date.tar
-	fi
-
+	backup_remote_ship rclone "$E_CONNECT"
 }
 
 rclone_delete() {
 	source_conf "$HESTIA/conf/rclone.backup.conf"
-	if [ -z "$BPATH" ]; then
-		rclone deletefile $HOST:/$1
-	else
-		rclone deletefile $HOST:$BPATH/$1
-	fi
+	backup_remote_del rclone "$1"
 }
 
 rclone_download() {
@@ -2692,6 +2470,9 @@ backup_diff_probe() {
 	tar -xOf "$_arc" "./$BACKUP_CONTAINER/backup.map" > "$_wd/backup.map" 2> /dev/null || true
 	[ -s "$_wd/backup.base" ] || return 0
 	DIFF_BASE=$(sed -n "s/.*BASE='\([^']*\)'.*/\1/p" "$_wd/backup.base")
+	# The archive's word, handed to the remote clients' command lines as root: one archive name or none, and none with
+	# diff members is refused by the caller.
+	[[ "$DIFF_BASE" =~ $BACKUP_NAME_RE ]] || DIFF_BASE=''
 }
 
 # backup_member_needs_base MEMBERSFILE PREFIX: anything not explicitly "full" needs the base:

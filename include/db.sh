@@ -71,6 +71,8 @@ mysql_connect() {
 		exit $E_CONNECT
 	fi
 	mysql_ver=$(cat $mysql_out | tail -n1 | cut -f 1 -d -)
+	mysql_ver_sub=${mysql_ver%%.*}
+	mysql_ver_sub_sub=$(cut -d . -f2 <<< "$mysql_ver")
 	mysql_fork="mysql"
 	check_mysql_fork=$(grep "MariaDB" $mysql_out)
 	if [ "$check_mysql_fork" ]; then
@@ -106,22 +108,18 @@ mysql_query() {
 mysql_dump() {
 	local err
 	err=$(mktemp)
-	mariadb-dump --defaults-file=$mycnf --single-transaction --routines --events -r $1 $2 2> $err
-	if [ '0' -ne "$?" ]; then
-		mariadb-dump --defaults-extra-file=$mycnf --single-transaction --routines --events -r $1 $2 2> $err
-		if [ '0' -ne "$?" ]; then
-			rm -rf $tmpdir
-			if [ "$notify" != 'no' ]; then
-				email=$(grep CONTACT "$CONF_DIR/users/$ROOT_USER/user.conf" | cut -f 2 -d \')
-				subj="MySQL error on $(hostname)"
-				echo -e "Can't dump database $database\n$(cat $err)" \
-					| $SENDMAIL -s "$subj" $email
-			fi
-			rm -f "$err"
-			echo "Error: dump $database failed"
-			log_event "$E_DB" "$ARGUMENTS"
-			exit "$E_DB"
+	if ! mariadb-dump --defaults-file=$mycnf --single-transaction --routines --events -r $1 $2 2> $err; then
+		rm -rf $tmpdir
+		if [ "$notify" != 'no' ]; then
+			email=$(grep CONTACT "$CONF_DIR/users/$ROOT_USER/user.conf" | cut -f 2 -d \')
+			subj="MySQL error on $(hostname)"
+			echo -e "Can't dump database $database\n$(cat $err)" \
+				| $SENDMAIL -s "$subj" $email
 		fi
+		rm -f "$err"
+		echo "Error: dump $database failed"
+		log_event "$E_DB" "$ARGUMENTS"
+		exit "$E_DB"
 	fi
 	rm -f "$err"
 }
@@ -356,8 +354,6 @@ decrease_dbhost_values() {
 
 # mysql_read_md5 DBUSER: the hash the server keeps for DBUSER, into $md5, in the form each fork prints it.
 mysql_read_md5() {
-	mysql_ver_sub=$(echo $mysql_ver | cut -d '.' -f1)
-	mysql_ver_sub_sub=$(echo $mysql_ver | cut -d '.' -f2)
 	if [ "$mysql_fork" = "mysql" ]; then
 		if [ "$mysql_ver_sub" -ge 8 ] || { [ "$mysql_ver_sub" -eq 5 ] && [ "$mysql_ver_sub_sub" -ge 7 ]; }; then
 			if [ "$mysql_ver_sub" -ge 8 ]; then
@@ -385,9 +381,6 @@ mysql_read_md5() {
 
 add_mysql_database() {
 	mysql_connect $host
-
-	mysql_ver_sub=$(echo $mysql_ver | cut -d '.' -f1)
-	mysql_ver_sub_sub=$(echo $mysql_ver | cut -d '.' -f2)
 
 	# Before the CREATE: a user taken as new must not exist, or the GRANT below takes it over, another customer's too.
 	if [ -n "${reuse:-}" ]; then
@@ -473,9 +466,6 @@ add_pgsql_database() {
 add_mysql_database_temp_user() {
 	mysql_connect $host
 
-	mysql_ver_sub=$(echo $mysql_ver | cut -d '.' -f1)
-	mysql_ver_sub_sub=$(echo $mysql_ver | cut -d '.' -f2)
-
 	dbpass_esc=$(mysql_sql_escape "$dbpass")
 
 	if [ "$mysql_fork" = "mysql" ] && [ "$mysql_ver_sub" -ge 8 ]; then
@@ -529,9 +519,6 @@ get_database_values() {
 
 change_mysql_password() {
 	mysql_connect $HOST
-
-	mysql_ver_sub=$(echo $mysql_ver | cut -d '.' -f1)
-	mysql_ver_sub_sub=$(echo $mysql_ver | cut -d '.' -f2)
 
 	dbpass_esc=$(mysql_sql_escape "$dbpass")
 

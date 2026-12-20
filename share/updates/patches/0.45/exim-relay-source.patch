@@ -1,0 +1,30 @@
+--- a/exim4.conf.template
++++ b/exim4.conf.template
+@@ -476,7 +476,7 @@ send_via_unauthenticated_smtp_relay:
+   domains = !+local_domains
+   require_files = SMTP_RELAY_FILE
+   condition = ${if eq{SMTP_RELAY_USER}{}}
+-  transport = remote_smtp
++  transport = smtp_relay_noauth_smtp
+   route_list = * ${extract{1}{:}{$address_data}}::${extract{2}{:}{$address_data}}
+   no_more
+   no_verify
+@@ -639,6 +639,18 @@ remote_smtp:
+   hosts_try_fastopen = !*.l.google.com
+   interface = ${if exists{OUTGOING_IP}{${if exists{OUTGOING6_IP}{<; ${readfile{OUTGOING_IP}{}} ; ${readfile{OUTGOING6_IP}{}}}{<; ${readfile{OUTGOING_IP}{}}}}}{${if exists{OUTGOING6_IP}{<; ${readfile{OUTGOING6_IP}{}}}{}}}}
+ 
++# remote_smtp for a relay without login. The domain's own relay sends from the kernel's choice, which is what a relay
++# that admits by address knows; the server-wide one from the domain's address, like remote_smtp.
++smtp_relay_noauth_smtp:
++  driver = smtp
++  helo_data = ${lookup dnsdb{>: defer_never,ptr=$sending_ip_address}{${listextract{1}{$value}}}{$primary_hostname}}
++  dkim_domain = DKIM_DOMAIN
++  dkim_selector = DKIM_SELECTOR_NAME
++  dkim_private_key = DKIM_PRIVATE_KEY
++  dkim_canon = relaxed
++  dkim_strict = 0
++  interface = ${if exists{/etc/exim4/domains/${lookup{SENDER_DOMAIN}dsearch{/etc/exim4/domains}}/smtp_relay.conf}{}{${if exists{OUTGOING_IP}{${if exists{OUTGOING6_IP}{<; ${readfile{OUTGOING_IP}{}} ; ${readfile{OUTGOING6_IP}{}}}{<; ${readfile{OUTGOING_IP}{}}}}}{${if exists{OUTGOING6_IP}{<; ${readfile{OUTGOING6_IP}{}}}{}}}}}}
++
+ remote_forwarded_smtp:
+   driver = smtp
+   helo_data = ${lookup dnsdb{>: defer_never,ptr=$sending_ip_address}{${listextract{1}{$value}}}{$primary_hostname}}

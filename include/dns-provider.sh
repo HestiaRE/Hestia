@@ -14,6 +14,15 @@ declare -A DNSP_MEMO
 # Spelled out: under a German locale a-z matches umlauts.
 DNSP_AN='abcdefghijklmnopqrstuvwxyz0123456789'
 
+# The end of every driver's records verb, jq def rows: an object (rel type prio ttl value flag raw) as one row. A
+# control character in a field would shift the columns or start a row: it becomes a blank and the row FLAG ctl, which
+# no write may take as the stored value.
+DNSP_ROWS_JQ='
+	def rows: [.rel, .type, (.prio | tostring), (.ttl | tostring), (.value | tostring), (.raw | tostring)] as $f
+		| ($f | map(gsub("[[:cntrl:]]"; " "))) as $c
+		| $c[0:5] + [if ($f | any(test("[[:cntrl:]]"))) then "ctl" else .flag end, $c[5]] | join("\t");
+'
+
 # Names an account may have: they become file names and panel ids.
 dnsp_account_format_valid() {
 	[[ "$1" =~ ^[$DNSP_AN][${DNSP_AN}_-]{0,31}$ ]] || check_result "$E_INVALID" "invalid account name: $1"
@@ -202,7 +211,7 @@ dnsp_mask() {
 # DNSP_PLAN, CONFIRM and MOVE as dns-compare.php takes them. DNSP_ACTUAL keeps the provider's records, DNSP_REF names
 # the zone at the provider. rc 3 when no account holds the zone, else as dnsp_call. Needs dns.sh.
 dnsp_check_zone() {
-	local zone="$1" account ref desired rc tmp apex=no owners
+	local zone="$1" account ref desired rc tmp apex=no owners features resolvers
 	DNSP_CHECK='' DNSP_DIFFS='' DNSP_PLAN='' DNSP_REF='' DNSP_ACTUAL=''
 	dns_load
 	read -r account ref <<< "$(dns_zone_account "$zone")"
@@ -232,11 +241,13 @@ dnsp_check_zone() {
 	mapfile -t owners < <(cut -f 5 <<< "$desired" | sort -u | sed '/^$/d')
 	dns_exception_rows "$zone" "${owners[@]}" > "$tmp/kept"
 	dns_written_rows "$zone" > "$tmp/written"
-	DNSP_CHECK=$(DNSP_FEATURES=$(dnsp_features) DNS_PUBLIC=$(public_resolvers) "$HESTIA_PHP" "$HESTIA/include/dns-compare.php" "$zone" "$tmp/desired" "$tmp/actual" "$apex" \
+	features=$(dnsp_features)
+	resolvers=$(public_resolvers)
+	DNSP_CHECK=$(DNSP_FEATURES=$features DNS_PUBLIC=$resolvers "$HESTIA_PHP" "$HESTIA/include/dns-compare.php" "$zone" "$tmp/desired" "$tmp/actual" "$apex" \
 		"$tmp/kept" "$tmp/written" < /dev/null)
 	rc=$?
 	if [ "$rc" = 0 ] && [ -n "${4-}" ]; then
-		DNSP_PLAN=$(DNSP_FEATURES=$(dnsp_features) DNS_PUBLIC=$(public_resolvers) "$HESTIA_PHP" "$HESTIA/include/dns-compare.php" "$zone" "$tmp/desired" "$tmp/actual" "$apex" \
+		DNSP_PLAN=$(DNSP_FEATURES=$features DNS_PUBLIC=$resolvers "$HESTIA_PHP" "$HESTIA/include/dns-compare.php" "$zone" "$tmp/desired" "$tmp/actual" "$apex" \
 			"$tmp/kept" "$tmp/written" "$2" "$3" "$4" "${5-}" ${6:+"$6"} < /dev/null)
 		rc=$?
 	fi

@@ -88,9 +88,8 @@ dnsp_namesilo_zones() {
 # unquoted, a quote part of the text), keeps the priority apart as distance and joins SRV and CAA with colons.
 dnsp_namesilo_records() {
 	dnsp_namesilo_req dnsListRecords "domain=$(jq -rn --arg z "$1" '$z | @uri')" || return
-	jq -r --arg z "$1" --arg ns "$DNSP_NAMESILO_NS" '
+	jq -r --arg z "$1" --arg ns "$DNSP_NAMESILO_NS" "$DNSP_ROWS_JQ"'
 		def abs: ascii_downcase | rtrimstr(".") + ".";
-		def ctl: "[[:cntrl:]]";
 		[ (.reply.resource_record // [] | if type == "array" then .[] else . end
 			| (.host // "" | ascii_downcase | rtrimstr(".")) as $h | (.value // "" | tostring) as $c
 			| {rel: (if $h == "@" or $h == "" or $h == $z then "@" else ($h | rtrimstr(".\($z)")) end), type: .type,
@@ -100,9 +99,7 @@ dnsp_namesilo_records() {
 					elif .type == "CAA" then ($c | split(":") | "\(.[0]) \(.[1]) \"\(.[2:] | join(":"))\"")
 					else $c end), flag: "", raw: $c}),
 			($ns | split(" ")[] | {rel: "@", type: "NS", prio: "", ttl: "", value: "\(.).", flag: "ns", raw: .}) ]
-		| .[] | [.rel, .type, (.prio | tostring), (.ttl | tostring), (.value | tostring), (.raw | tostring)] as $f
-		| ($f | map(gsub(ctl; " "))) as $c
-		| $c[0:5] + [if ($f | any(test(ctl))) then "ctl" else .flag end, $c[5]] | join("\t")' <<< "$DNSP_BODY"
+		| .[] | rows' <<< "$DNSP_BODY"
 }
 
 # dnsp_namesilo_change ZONE REF FILE: the "add|rem REL TYPE PRIORITY TTL VALUE" lines of FILE, one request each, as

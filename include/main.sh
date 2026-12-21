@@ -18,10 +18,41 @@ case "${LC_ALL:-${LC_COLLATE:-$LANG}}" in
 esac
 
 # First, so a lone --help is answered before anything below runs.
-# shellcheck source=/usr/local/hestia/include/help.sh
-source "$HESTIA/include/help.sh"
-# shellcheck source=/usr/local/hestia/include/username.sh
-source "$HESTIA/include/username.sh"
+# Command help from the header of the running command ($0): main.sh sources it, the few commands that
+# load nothing else source it for --help only. POSIX and dependency-free, because hestia-php-refresh
+# is /bin/sh and h-learn-mail-message runs as the customer.
+
+# Every value of "# KEY:" in the header, which ends at the first line that is not a comment.
+cmd_header() {
+	awk -v k="# $1:" 'NR == 1 { next } !/^#/ { exit }
+		index($0, k) == 1 { v = substr($0, length(k) + 1); sub(/^[ \t]+/, "", v); if (v != "") print v }' "$0" 2> /dev/null
+}
+
+# FALLBACK is the options text a caller carries itself, for a header that has none.
+cmd_usage() {
+	_ch_opts=$(cmd_header options | head -n 1)
+	[ -n "$_ch_opts" ] || _ch_opts="$1"
+	case "$_ch_opts" in NONE | None | none | '(none)' | '[NONE]') _ch_opts='' ;; esac
+	echo "Usage: ${0##*/}${_ch_opts:+ $_ch_opts}"
+	cmd_header info | head -n 1 | sed 's/^/  /'
+	cmd_header example | sed 's/^/  example: /'
+	if cmd_header labels | grep -qw internal; then
+		_ch_caller=$(cmd_header caller | head -n 1)
+		echo "  internal${_ch_caller:+, called by $_ch_caller}: not meant to be run by hand"
+	fi
+}
+
+# Only a lone -h/--help, and it exits before anything runs. A caller's value handed through as the
+# only argument is therefore a no-op, and every check a login rests on takes two arguments or more.
+# Only commands: update.sh sourcing main.sh keeps its own arguments.
+case "${0##*/}" in
+	h-* | hestia-*)
+		if [ "$#" -eq 1 ] && { [ "$1" = '--help' ] || [ "$1" = '-h' ]; }; then
+			cmd_usage ''
+			exit 0
+		fi
+		;;
+esac
 
 # Names a record must never bind: values are validated everywhere, the NAME was not, so a restored
 # user.conf with PATH=/tmp/x rebound PATH in the root shell reading it. ROOT_USER, REPO, BACKUP and
@@ -257,8 +288,184 @@ user_notes_install() {
 
 # System key registry readers (share/hestia/sys-keys.json). Loaded here because the panel's config
 # emitter and the repair both sit behind main.sh.
-# shellcheck source=/usr/local/hestia/include/sysreg.sh
-source "$HESTIA/include/sysreg.sh"
+# The system key registry (share/hestia/sys-keys.json): readers and the schema guard. jq only, no other
+# include, so the readers on a box and the CI guard on a checkout run the same code. A broken registry fails loudly,
+# never as an empty set: the login feeds its session from here.
+
+# $HESTIA on a box, the checkout otherwise; SYSREG_FILE overrides.
+sysreg_file() {
+	echo "${SYSREG_FILE:-${HESTIA:-.}/share/hestia/sys-keys.json}"
+}
+
+# Schema: name, class, default per class, token_fn wherever tokens is true, secret boolean, values
+# holding its own default. One line per defect, rc 1 on any. Duplicates textually, because a JSON
+# parser keeps the last of two silently.
+sysreg_check() {
+	local f="${1:-$(sysreg_file)}" bad=0 n names dups k class def fn sec tok vals _v _def _has_def _has_empty
+	[ -f "$f" ] || {
+		echo "sysreg: $f is missing" >&2
+		return 1
+	}
+	command -v jq > /dev/null 2>&1 || {
+		echo "sysreg: jq is not installed" >&2
+		return 1
+	}
+	jq -e '.keys | type == "object"' "$f" > /dev/null 2>&1 || {
+		echo "sysreg: $f does not parse or has no .keys object" >&2
+		return 1
+	}
+	n=$(jq -r '.keys | length' "$f")
+	[ "${n:-0}" -gt 0 ] || {
+		echo "sysreg: registry is empty" >&2
+		return 1
+	}
+	names=$(grep -oE '^ *"[A-Z][A-Z0-9_]*": *\{' "$f" | grep -oE '[A-Z][A-Z0-9_]*')
+	dups=$(echo "$names" | sort | uniq -d)
+	[ -z "$dups" ] || {
+		echo "sysreg: duplicate key(s): $(echo "$dups" | tr '\n' ' ')" >&2
+		bad=1
+	}
+	# \x1f, not a tab: read collapses whitespace and an empty default would shift the columns.
+	while IFS=$'\x1f' read -r k class def fn sec tok vals; do
+		case "$k" in [A-Z]*) ;; *)
+			echo "sysreg: $k is not a key name" >&2
+			bad=1
+			;;
+		esac
+		case "$class" in
+			betreiber) [ "$def" != "__absent__" ] || {
+				echo "sysreg: $k is betreiber without a default" >&2
+				bad=1
+			} ;;
+			system) [ "$def" = "__absent__" ] || [ -z "$def" ] || {
+				echo "sysreg: $k is system with a default '$def' (the repair never fills system keys)" >&2
+				bad=1
+			} ;;
+			*)
+				echo "sysreg: $k has class '$class', expected system or betreiber" >&2
+				bad=1
+				;;
+		esac
+		case "$sec" in __absent__ | true | false) ;; *)
+			echo "sysreg: $k has secret '$sec', expected true or false" >&2
+			bad=1
+			;;
+		esac
+		if [ "$fn" != "__absent__" ]; then
+			grep -qE "^${fn}\(\) \{" "${HESTIA:-.}"/include/*.sh 2> /dev/null || {
+				echo "sysreg: $k names token_fn '$fn', which no include/*.sh defines" >&2
+				bad=1
+			}
+		fi
+		# A token list without its function is a half nothing can use.
+		if [ "$tok" = true ] && [ "$fn" = "__absent__" ]; then
+			echo "sysreg: $k is tokens:true without a token_fn" >&2
+			bad=1
+		fi
+		# The vocabulary as data. Default must be a member, or the repair writes a value the key may not
+		# carry; a system key must list the empty value, since absent == empty there.
+		if [ "$vals" != "__absent__" ]; then
+			_def="$def"
+			[ "$_def" = "__absent__" ] && _def=""
+			# An empty array and a set of only the empty value join alike; neither is a vocabulary.
+			if [ -z "$vals" ]; then
+				echo "sysreg: $k has an empty values set" >&2
+				bad=1
+			else
+				_has_def=no _has_empty=no
+				while IFS= read -r _v; do
+					[ "$_v" = "$_def" ] && _has_def=yes
+					[ -z "$_v" ] && _has_empty=yes
+				done < <(printf '%s\n' "$vals" | tr '\036' '\n')
+				[ "$_has_def" = yes ] || {
+					echo "sysreg: $k has values without its own default '$_def'" >&2
+					bad=1
+				}
+				if [ "$class" = system ] && [ "$_has_empty" != yes ]; then
+					echo "sysreg: $k is system and its values omit the empty value (absent == empty)" >&2
+					bad=1
+				fi
+			fi
+		fi
+	done < <(jq -r '.keys | to_entries[] | [.key, (.value.class // "__absent__"), (.value.default // "__absent__"), (.value.token_fn // "__absent__"), (if .value | has("secret") then (.value.secret | tostring) else "__absent__" end), (if .value.tokens == true then "true" else "false" end), (if .value | has("values") then (.value.values | join("\u001e")) else "__absent__" end)] | join("\u001f")' "$f")
+	return $bad
+}
+
+# One jq call for missing, unparsable or empty. The full schema stays in sysreg_check: it costs
+# several processes and the emitter runs on every login.
+_sysreg_ok() {
+	local f
+	[ -n "${_SYSREG_CHECKED:-}" ] && return 0
+	f=$(sysreg_file)
+	[ -f "$f" ] || {
+		echo "sysreg: $f is missing" >&2
+		return 1
+	}
+	jq -e '.keys | type == "object" and length > 0' "$f" > /dev/null 2>&1 || {
+		echo "sysreg: $f does not parse, or holds no keys" >&2
+		return 1
+	}
+	_SYSREG_CHECKED=yes
+}
+
+# [betreiber|system]; file order
+sysreg_keys() {
+	_sysreg_ok || return 1
+	if [ -n "${1:-}" ]; then
+		jq -r --arg c "$1" '.keys | to_entries[] | select(.value.class == $c) | .key' "$(sysreg_file)"
+	else
+		jq -r '.keys | keys_unsorted[]' "$(sysreg_file)"
+	fi
+}
+
+# class / default / tokens (yes|no); unknown key is rc 1
+sysreg_class() {
+	_sysreg_ok || return 1
+	jq -er --arg k "$1" '.keys[$k].class // empty' "$(sysreg_file)"
+}
+sysreg_default() {
+	_sysreg_ok || return 1
+	jq -e --arg k "$1" '.keys | has($k)' "$(sysreg_file)" > /dev/null || return 1
+	jq -r --arg k "$1" '.keys[$k].default // ""' "$(sysreg_file)"
+}
+sysreg_tokens() {
+	_sysreg_ok || return 1
+	jq -e --arg k "$1" '.keys | has($k)' "$(sysreg_file)" > /dev/null || return 1
+	jq -r --arg k "$1" 'if .keys[$k].tokens == true then "yes" else "no" end' "$(sysreg_file)"
+}
+
+# The keys whose VALUE must not travel. Read once by a caller that walks every key, not per key:
+# two jq runs times ninety-odd keys is a login's worth of work for a two-entry answer.
+sysreg_secret_keys() {
+	_sysreg_ok || return 1
+	jq -r '.keys | to_entries[] | select(.value.secret == true) | .key' "$(sysreg_file)"
+}
+
+# One per line; an allowed empty value is an empty line, so read with mapfile.
+# rc 1 unknown key, rc 2 deliberately open set: a caller that cannot tell them apart reads
+# "no contract" as "no such key".
+sysreg_values() {
+	_sysreg_ok || return 1
+	jq -e --arg k "$1" '.keys | has($k)' "$(sysreg_file)" > /dev/null || return 1
+	jq -e --arg k "$1" '.keys[$k] | has("values")' "$(sysreg_file)" > /dev/null || return 2
+	jq -r --arg k "$1" '.keys[$k].values[]' "$(sysreg_file)"
+}
+
+# Silent: a probe that logs writes into every legitimate run. rc 0 allowed or no closed set, rc 1 not
+# in it, rc 2 unknown key. jq against the array, never joined text: a value may contain the separators.
+sysreg_value_ok() {
+	local k="$1" v="$2"
+	_sysreg_ok || return 2
+	jq -e --arg k "$k" '.keys | has($k)' "$(sysreg_file)" > /dev/null 2>&1 || return 2
+	jq -e --arg k "$k" '.keys[$k] | has("values")' "$(sysreg_file)" > /dev/null 2>&1 || return 0
+	jq -e --arg k "$k" --arg v "$v" '.keys[$k].values | index($v) != null' "$(sysreg_file)" > /dev/null 2>&1
+}
+
+# From the registry, never a table in a caller: a second list goes stale.
+sysreg_token_fn() {
+	_sysreg_ok || return 1
+	jq -er --arg k "$1" '.keys[$k].token_fn // empty' "$(sysreg_file)"
+}
 
 source_conf() {
 	# A key is followed by "=", never a space alone, or a value holding a line break could bind a key of its own.
@@ -1661,14 +1868,28 @@ is_user_format_valid() {
 	fi
 
 	local why
-	if [[ "$FROM_V_ADD_USER" == "true" ]] && why=$(new_user_name_refusal "$1"); then
-		check_result "$E_INVALID" "$2 name '$1' $why"
+	if [[ "$FROM_V_ADD_USER" == "true" ]]; then
+		name_rules_load
+		if why=$(new_user_name_refusal "$1"); then
+			check_result "$E_INVALID" "$2 name '$1' $why"
+		fi
 	fi
 }
 
-# The list is in include/username.sh; callers still check passwd/group themselves.
+# The name rules sit in helper.sh, which the install wizard loads before main.sh can run. Missing, a refusal would
+# read as no refusal, so this stops instead.
+name_rules_load() {
+	declare -F new_user_name_refusal login_name_reserved_reason > /dev/null && return 0
+	# shellcheck source=/usr/local/hestia/include/helper.sh
+	source "$HESTIA/include/helper.sh"
+	declare -F new_user_name_refusal login_name_reserved_reason > /dev/null \
+		|| check_result "$E_NOTEXIST" "include/helper.sh carries no login name rules"
+}
+
+# The list is in include/helper.sh; callers still check passwd/group themselves.
 is_login_name_reserved() {
 	local why
+	name_rules_load
 	if why=$(login_name_reserved_reason "$1"); then
 		check_result "$E_INVALID" "${2:-user} name '$1' $why"
 	fi
@@ -3225,4 +3446,173 @@ tpl_seed() {
 		mkdir -p "$TPL_OWN/${rel%/*}" && cp -p "$f" "$TPL_OWN/$rel" || return 1
 		echo "$rel"
 	done <<< "$(find "$TPL_SHIP/nginx" "$TPL_SHIP/php" "$TPL_SHIP/email" -type f 2> /dev/null | sort)"
+}
+
+#===========================================================================#
+#                                                                           #
+# HestiaRE - Panel user identity allocation                                 #
+#                                                                           #
+# Allocation, not derivation: the username hash only picks where to start   #
+# looking, and the first free slot is that user's uid from then on.         #
+#                                                                           #
+# Backups carry no authoritative identity; restores allocate fresh. What    #
+# makes that work is tar resolving ownership by NAME on extract - create    #
+# the account first, unpack second, and files land on the new uid by        #
+# themselves (measured: uid 5001 -> 5099 once the name maps there).         #
+#                                                                           #
+# Therefore: h-backup-user must NEVER gain --numeric-owner, which pins the  #
+# archived numbers and kills this. A restore under a different username has #
+# no local name to resolve to and is the one case still needing a chown.    #
+#                                                                           #
+# Layout: customers in the odd thousands (11000-41999), each companion in   #
+# the block below (10000-40999). Subordinate ranges are disjoint by         #
+# construction - overlap would let one customer own files that appear as    #
+# internal ids in another's containers.                                     #
+#===========================================================================#
+
+IDENTITY_BAND_START=11000
+IDENTITY_BLOCK=1000
+IDENTITY_STRIDE=2000
+IDENTITY_SLOTS=16000
+IDENTITY_SUB_START=100000
+# Not a knob: base images contain nobody (65534); the rootless setup refuses less.
+IDENTITY_SUB_SIZE=65536
+# For useradd -K UID_MAX, else the login.defs guard rail warns about our own -u.
+IDENTITY_BAND_END=$((IDENTITY_BAND_START + IDENTITY_STRIDE * (IDENTITY_SLOTS / IDENTITY_BLOCK - 1) + IDENTITY_BLOCK - 1))
+IDENTITY_MAX_PROBE=64
+
+# SHA-256 is identical on every platform, unlike crc32 or a language's own hash; the
+# mask keeps the value positive after bash's signed 64-bit conversion.
+identity_k() {
+	local name="${1,,}" probe="${2:-0}" hex
+	[ -n "$name" ] || return 1
+	[ "${probe:-0}" -gt 0 ] 2> /dev/null && name="$name:$probe"
+	hex="$(printf '%s' "$name" | sha256sum | cut -c1-16)"
+	echo $(((16#$hex & 0x7FFFFFFFFFFFFFFF) % IDENTITY_SLOTS))
+}
+
+identity_uid_from_k() {
+	echo $((IDENTITY_BAND_START + IDENTITY_STRIDE * ($1 / IDENTITY_BLOCK) + $1 % IDENTITY_BLOCK))
+}
+
+identity_sub_base_from_k() { echo $((IDENTITY_SUB_START + $1 * IDENTITY_SUB_SIZE)); }
+
+# Inverse of identity_uid_from_k. Nothing stores the slot, so enabling Docker for an
+# existing customer recovers it from the uid to place the subordinate range. Empty when
+# the uid is not a customer slot (a companion uid lands in the gap and is rejected).
+identity_k_from_uid() {
+	local uid="$1" d b r
+	[ "$uid" -ge "$IDENTITY_BAND_START" ] 2> /dev/null || return 1
+	d=$((uid - IDENTITY_BAND_START))
+	b=$((d / IDENTITY_STRIDE))
+	r=$((d % IDENTITY_STRIDE))
+	[ "$r" -lt "$IDENTITY_BLOCK" ] || return 1
+	echo $((b * IDENTITY_BLOCK + r))
+}
+
+# Both blocks: a free customer uid over an occupied companion block would only break
+# "enable Docker" later, when moving the account is no longer cheap.
+_identity_slot_free() {
+	local uid="$1"
+	getent passwd "$uid" > /dev/null 2>&1 && return 1
+	getent passwd $((uid - IDENTITY_BLOCK)) > /dev/null 2>&1 && return 1
+	getent group "$uid" > /dev/null 2>&1 && return 1
+	return 0
+}
+
+# Usage: identity_allocate <user>  ->  "<uid> <companion_uid> <k>" on stdout
+# Probing is deterministic, but nothing may depend on that.
+identity_allocate() {
+	local user="$1" probe=0 k uid
+	[ -n "$user" ] || return 1
+	while [ "$probe" -le "$IDENTITY_MAX_PROBE" ]; do
+		k="$(identity_k "$user" "$probe")" || return 1
+		uid="$(identity_uid_from_k "$k")"
+		if _identity_slot_free "$uid"; then
+			echo "$uid $((uid - IDENTITY_BLOCK)) $k"
+			return 0
+		fi
+		probe=$((probe + 1))
+	done
+	return 1
+}
+
+# Where a release comes from, for anything that runs on an installed box. install.sh keeps its own
+# copy because it resolves a release before this tree exists; the smoke holds the two mirror literals
+# against each other.
+# RELEASE_BRANCH is `release` for the newest tag or a vX.Y pin. There are no channels.
+
+# main.sh reads sysreg.sh through $HESTIA, so the variable has to exist, not just a fallback inside
+# one path expression.
+# Probed by function, not by variable: a variable arrives from the environment too, and an exported
+# HESTIA_RELEASE_MIRROR then skipped this source and left version_ge undefined - which made the
+# updater's lower-bound check refuse with "this box is too old" instead of saying what was missing.
+
+RELEASE_REPO="HestiaRE/Hestia"
+RELEASE_API="https://api.github.com/repos/$RELEASE_REPO"
+RELEASE_DL="https://github.com/$RELEASE_REPO/releases/download"
+
+# $1 = api|dl, $2 = path below it, rest = curl arguments. Bounded: an unroutable host otherwise
+# costs minutes before the first error.
+release_get() {
+	local kind="$1" path="$2" primary mirror
+	shift 2
+	case "$kind" in
+		api) primary="$RELEASE_API" mirror="$HESTIA_RELEASE_MIRROR/api" ;;
+		dl) primary="$RELEASE_DL" mirror="$HESTIA_RELEASE_MIRROR/raw" ;;
+		*) return 1 ;;
+	esac
+	curl -fsSL --connect-timeout 15 --max-time 600 "$@" "$primary$path" && return 0
+	[ -n "${HESTIA_RELEASE_MIRROR:-}" ] || return 1
+	curl -fsSL --connect-timeout 15 --max-time 600 "$@" "$mirror$path"
+}
+
+# The test override. One URL, taken as given, instead of resolving a tag against the release source.
+# It stops at the download: the tag functions below never consult it, so `--check` keeps asking the
+# real source and the panel flag keeps meaning what it says. The token goes into a header, never into
+# the URL, where a proxy log would keep it. Nothing writes it down, it lives in the environment only.
+release_override_url() { printf '%s' "${HESTIA_RELEASE_URL:-}"; }
+
+# $1 = "" for the tarball or ".sha256" for its checksum, $2 = destination, $3 = the tag (ignored when
+# an override is set, because then there is none).
+release_fetch_asset() {
+	local suffix="$1" dest="$2" tag="$3"
+	local -a auth=()
+	if [ -n "${HESTIA_RELEASE_URL:-}" ]; then
+		[ -n "${HESTIA_RELEASE_TOKEN:-}" ] && auth=(-H "Authorization: token ${HESTIA_RELEASE_TOKEN}")
+		curl -fsSL --connect-timeout 15 --max-time 600 "${auth[@]}" "${HESTIA_RELEASE_URL}${suffix}" -o "$dest"
+		return
+	fi
+	release_get dl "/$tag/hestiare-$tag.tar.gz$suffix" -o "$dest"
+}
+
+# Empty means "could not ask", never "there is none": a caller that reads it as nothing-to-do would
+# stop updating without saying so.
+release_latest_tag() {
+	local out
+	out=$(release_get api /releases/latest 2> /dev/null | jq -r '.tag_name // empty')
+	[ "$out" = null ] && out=""
+	printf '%s\n' "$out"
+}
+
+release_tag_exists() {
+	local out
+	[ -n "${1:-}" ] || return 1
+	out=$(release_get api "/releases/tags/$1" 2> /dev/null | jq -r '.tag_name // empty')
+	[ -n "$out" ] && [ "$out" != null ]
+}
+
+# What this box should run. Empty means the question stayed unanswered; the caller says so instead of
+# guessing a version.
+release_target_tag() {
+	local want
+	want=$(sed -n "s/^RELEASE_BRANCH='\(.*\)'\$/\1/p" "$HESTIA/conf/hestia.conf" | head -1)
+	case "${want:-release}" in
+		release) release_latest_tag ;;
+		v[0-9]*) printf '%s\n' "$want" ;;
+		*)
+			echo "release: RELEASE_BRANCH carries '$want', expected 'release' or a tag such as v0.21" >&2
+			return 1
+			;;
+	esac
 }

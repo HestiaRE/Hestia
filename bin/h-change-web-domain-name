@@ -188,8 +188,8 @@ fi
 
 # The jail is watching the old filename; a rename is invisible to it.
 if [ -n "$FIREWALL_EXTENSION" ]; then
-	# shellcheck source=/usr/local/hestia/include/fail2ban.sh
-	source $HESTIA/include/fail2ban.sh
+	# shellcheck source=/usr/local/hestia/include/firewall.sh
+	declare -F fail2ban_apply > /dev/null 2>&1 || source "$HESTIA/include/firewall.sh"
 	fail2ban_watch_domain del "$domain"
 	fail2ban_watch_domain add "$new_domain"
 fi

@@ -83,8 +83,8 @@ fi
 
 # Detach first, or the jail keeps polling a path that is gone.
 if [ -n "$FIREWALL_EXTENSION" ]; then
-	# shellcheck source=/usr/local/hestia/include/fail2ban.sh
-	source $HESTIA/include/fail2ban.sh
+	# shellcheck source=/usr/local/hestia/include/firewall.sh
+	declare -F fail2ban_apply > /dev/null 2>&1 || source "$HESTIA/include/firewall.sh"
 	fail2ban_watch_domain del "$domain"
 fi
 web_domain_logs "$domain" | while IFS= read -r f; do rm -f "$f"; done
@@ -129,8 +129,8 @@ restart_after_delete h-restart-proxy "$restart"
 restart_after_delete h-restart-web-backend "$restart" "$version" "$user"
 
 # The first or last log on the box arms or disarms the fail2ban web jails.
-# shellcheck source=/usr/local/hestia/include/fail2ban.sh
-declare -F fail2ban_regate_web_apply > /dev/null 2>&1 || source "$HESTIA/include/fail2ban.sh"
+# shellcheck source=/usr/local/hestia/include/firewall.sh
+declare -F fail2ban_regate_web_apply > /dev/null 2>&1 || source "$HESTIA/include/firewall.sh"
 fail2ban_regate_web_apply
 $BIN/h-log-action "$user" "Info" "Web" "Deleted web domain (Name: $domain)."
 log_event "$OK" "$ARGUMENTS"

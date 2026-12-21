@@ -736,7 +736,7 @@ backup_report() {
 
 	# Protections a domain asks for that this host cannot render. The setting survives on purpose, so only
 	# the report can say it does nothing here. Asked of the renderers, and only where present.
-	[ -f "$HESTIA/include/botpolicy.sh" ] && { type botpolicy_family_enabled > /dev/null 2>&1 || source "$HESTIA/include/botpolicy.sh"; }
+	{ type botpolicy_family_enabled > /dev/null 2>&1 || source "$HESTIA/include/domain.sh"; }
 	_prot=''
 	while IFS= read -r _dom; do
 		[ -n "$_dom" ] || continue

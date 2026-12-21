@@ -39,8 +39,6 @@ source $HESTIA/include/ip.sh
 source $HESTIA/include/db.sh
 # shellcheck source=/usr/local/hestia/include/rebuild.sh
 source $HESTIA/include/rebuild.sh
-# shellcheck source=/usr/local/hestia/include/docker.sh
-source $HESTIA/include/docker.sh
 # shellcheck source=/usr/local/hestia/include/syshealth.sh
 source $HESTIA/include/syshealth.sh
 # shellcheck source=/usr/local/hestia/include/quota.sh
@@ -1504,8 +1502,8 @@ if ! grep -qF "BACKUP='$backup'" "$USER_DATA/backup.conf" 2> /dev/null; then
 fi
 
 # A restore creates domains without the add commands (rebuild-based), so it must close the jail lifecycle itself.
-# shellcheck source=/usr/local/hestia/include/fail2ban.sh
-declare -F fail2ban_regate_web_apply > /dev/null 2>&1 || source "$HESTIA/include/fail2ban.sh"
+# shellcheck source=/usr/local/hestia/include/firewall.sh
+declare -F fail2ban_regate_web_apply > /dev/null 2>&1 || source "$HESTIA/include/firewall.sh"
 fail2ban_regate_web_apply
 
 $BIN/h-log-action "system" "Info" "Backup" "Restored backup contents (User: $user, Archive: $backup)."

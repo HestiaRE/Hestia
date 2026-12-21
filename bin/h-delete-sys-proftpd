@@ -47,13 +47,11 @@ if [ -f /etc/apparmor.d/proftpd ]; then
 fi
 
 # The purge takes /var/log/proftpd along, and fail2ban refuses to start with an enabled jail that has no log.
-if [ -f "$HESTIA/include/fail2ban.sh" ]; then
-	# shellcheck source=/usr/local/hestia/include/fail2ban.sh
-	source "$HESTIA/include/fail2ban.sh"
-	if fail2ban_jail_enabled proftpd-iptables; then
-		fail2ban_set_enabled proftpd-iptables 'false'
-		systemctl -q is-active fail2ban && fail2ban_restart reload
-	fi
+# shellcheck source=/usr/local/hestia/include/firewall.sh
+declare -F fail2ban_apply > /dev/null 2>&1 || source "$HESTIA/include/firewall.sh"
+if fail2ban_jail_enabled proftpd-iptables; then
+	fail2ban_set_enabled proftpd-iptables 'false'
+	systemctl -q is-active fail2ban && fail2ban_restart reload
 fi
 
 if [ "$FTP_SYSTEM" = 'proftpd' ]; then

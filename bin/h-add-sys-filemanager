@@ -13,8 +13,8 @@ source /etc/hestia/hestia.env
 source $HESTIA/include/main.sh
 source_conf "$HESTIA/conf/hestia.conf"
 
-# shellcheck source=/usr/local/hestia/include/filemanager.sh
-source "$HESTIA/include/filemanager.sh"
+# shellcheck source=/usr/local/hestia/include/php.sh
+source "$HESTIA/include/php.sh"
 
 TMPFILES="/etc/tmpfiles.d/hestia-fm.conf"
 : "${FILE_MANAGER_PORT:=8092}"

@@ -13,8 +13,6 @@ UPD_VERSION_MAX=99999
 
 # shellcheck source=/usr/local/hestia/include/main.sh
 source "$UPDATE_ROOT/include/main.sh"
-# shellcheck source=/usr/local/hestia/include/sysreg.sh
-source "$UPDATE_ROOT/include/sysreg.sh"
 
 #----------------------------------------------------------#
 # Conditions #
@@ -112,8 +110,8 @@ upd_cond_language_unlisted() {
 upd_cond_docker_map_drift() {
 	local u
 	if ! declare -F companion_map_ok > /dev/null; then
-		# shellcheck source=/usr/local/hestia/include/docker.sh
-		source "$UPDATE_ROOT/include/docker.sh" || return 2
+		# shellcheck source=/usr/local/hestia/include/domain.sh
+		declare -F docker_companion_map_apply > /dev/null 2>&1 || source "$UPDATE_ROOT/include/domain.sh" || return 2
 	fi
 	while IFS= read -r u; do
 		[ -n "$u" ] || continue
@@ -692,7 +690,8 @@ upd_act_dir_clear() {
 upd_act_function_call() {
 	local fn="$1" src
 	if ! declare -F "$fn" > /dev/null 2>&1; then
-		src=$(grep -lE "^${fn}\(\) \{" "$UPDATE_ROOT"/include/*.sh 2> /dev/null | head -1)
+		# Newest first: a file a release dropped stays on the box (the overlay never deletes) and may define it too.
+		src=$(grep -lE "^${fn}\(\) \{" "$UPDATE_ROOT"/include/*.sh 2> /dev/null | xargs -r ls -t 2> /dev/null | head -1)
 		[ -n "$src" ] || return 1
 		# shellcheck disable=SC1090 # the file is the one that defines the allow-listed name
 		source "$src" || return 1
@@ -1445,8 +1444,8 @@ suspended_user_lock_apply() {
 # customer_fpm_unit_apply: every version's template unit as the tree has it, and every running master of a version whose
 # unit changed restarted: a reload keeps the environment of the old start. One failure does not stop the others.
 customer_fpm_unit_apply() {
-	# shellcheck source=/usr/local/hestia/include/fpm.sh
-	source "$HESTIA/include/fpm.sh"
+	# shellcheck source=/usr/local/hestia/include/php.sh
+	declare -F customer_fpm_sync > /dev/null 2>&1 || source "$HESTIA/include/php.sh"
 	local v u changed='' units='' failed=''
 	for v in $("$BIN/h-list-sys-php" plain 2> /dev/null); do
 		[ -f "/etc/systemd/system/hestia-php$v-fpm@.service" ] || continue
@@ -1476,8 +1475,8 @@ customer_fpm_unit_apply() {
 # socket still held, and one after the other the last customer would wait for all the others. A pool.d file no record
 # names stays and is listed.
 fpm_per_customer_apply() {
-	# shellcheck source=/usr/local/hestia/include/fpm.sh
-	source "$HESTIA/include/fpm.sh"
+	# shellcheck source=/usr/local/hestia/include/php.sh
+	declare -F customer_fpm_sync > /dev/null 2>&1 || source "$HESTIA/include/php.sh"
 	local v f u dom p pv moved_v='' moved_d=' ' owners='' units='' running='' failed='' stray='' held _
 	for v in $("$BIN/h-list-sys-php" plain 2> /dev/null); do
 		mkdir -p "/etc/php/$v/fpm/users"

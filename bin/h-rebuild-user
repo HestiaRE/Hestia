@@ -35,7 +35,6 @@ fi
 $BIN/h-update-user-quota "$user"
 
 # The docker cap is per docker customer, applied whatever else is capped on the box.
-source $HESTIA/include/docker.sh
 docker_slice_apply "$user" "$(get_user_value '$DOCKER_LIMIT')"
 
 rebuild_user_conf

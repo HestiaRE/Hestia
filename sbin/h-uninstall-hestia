@@ -8,8 +8,8 @@
 # $CONF_DIR and the units that run from it. /home and the databases always stay.
 
 # The rest of the tree gets --help through main.sh, which this command does not load.
-# shellcheck source=/usr/local/hestia/include/help.sh
-case "$*" in -h | --help) . "${HESTIA:-/usr/local/hestia}/include/help.sh" ;; esac
+# shellcheck source=/usr/local/hestia/include/main.sh
+case "$*" in -h | --help) . "${HESTIA:-/usr/local/hestia}/include/main.sh" ;; esac
 
 HESTIA="${HESTIA:-/usr/local/hestia}"
 CONF_DIR="/etc/hestia"

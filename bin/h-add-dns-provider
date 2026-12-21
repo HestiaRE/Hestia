@@ -29,8 +29,6 @@ source_conf "$HESTIA/conf/hestia.conf"
 check_args '3' "$#" 'ACCOUNT PROVIDER KEY_FILE [CONTEXT|REGION]'
 dnsp_account_format_valid "$account"
 dnsp_driver_exists "$provider" || check_result "$E_INVALID" "unknown provider: $provider (drivers: $(dnsp_drivers | tr '\n' ' '))"
-# shellcheck source=/usr/local/hestia/include/dns-providers/autodns.sh
-source "$DNSP_DRIVERS/$provider.sh"
 regions_var="DNSP_${provider^^}_REGIONS"
 regions=${!regions_var-}
 region=''

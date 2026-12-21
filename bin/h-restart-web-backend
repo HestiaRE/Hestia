@@ -17,8 +17,8 @@ source /etc/hestia/hestia.env
 # shellcheck source=/usr/local/hestia/include/main.sh
 source $HESTIA/include/main.sh
 source_conf "$HESTIA/conf/hestia.conf"
-# shellcheck source=/usr/local/hestia/include/fpm.sh
-source "$HESTIA/include/fpm.sh"
+# shellcheck source=/usr/local/hestia/include/php.sh
+source "$HESTIA/include/php.sh"
 
 send_email_report() {
 	email=$(grep CONTACT "$CONF_DIR/users/$ROOT_USER/user.conf")

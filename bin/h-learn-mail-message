@@ -9,8 +9,8 @@
 # Reads the message on stdin. Runs as the mailbox's uid with dovecot's groups, so it loads nothing from
 # include/ but help.sh: hestia.env and hestia.conf are root-only. Exit codes mirror include/main.sh.
 
-# shellcheck source=/usr/local/hestia/include/help.sh
-case "$*" in -h | --help) . "${HESTIA:-/usr/local/hestia}/include/help.sh" ;; esac
+# shellcheck source=/usr/local/hestia/include/main.sh
+case "$*" in -h | --help) . "${HESTIA:-/usr/local/hestia}/include/main.sh" ;; esac
 
 class=$1
 account=$2

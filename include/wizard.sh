@@ -36,10 +36,6 @@ LOG_DIR="/var/log/hestia"
 [ -f "${INSTALL_DIR}/include/helper.sh" ] && . "${INSTALL_DIR}/include/helper.sh"
 
 # Reserved-port set for the panel-port question, derived from the shipped configs (#730).
-# shellcheck source=include/ports.sh
-[ -f "${INSTALL_DIR}/include/ports.sh" ] && . "${INSTALL_DIR}/include/ports.sh"
-# shellcheck source=include/username.sh
-[ -f "${INSTALL_DIR}/include/username.sh" ] && . "${INSTALL_DIR}/include/username.sh"
 
 # ── State ──────────────────────────────────────────────────
 HAS_WHIPTAIL=false
@@ -308,7 +304,7 @@ _wt_checklist() {
 fn_check_panel_port() {
 	local port="$1" reason holder current=''
 	if ! declare -F panel_port_refusal > /dev/null; then
-		echo "ERROR: ${INSTALL_DIR}/include/ports.sh is missing - the panel port cannot be validated." >&2
+		echo "ERROR: ${INSTALL_DIR}/include/helper.sh carries no port rules - the panel port cannot be validated." >&2
 		exit 1
 	fi
 	if ! reason=$(panel_port_refusal "$port" "$INSTALL_DIR"); then
@@ -329,7 +325,7 @@ fn_check_panel_port() {
 fn_check_admin_name() {
 	local why
 	if ! declare -F new_user_name_refusal > /dev/null; then
-		echo "ERROR: ${INSTALL_DIR}/include/username.sh is missing - the admin name cannot be validated." >&2
+		echo "ERROR: ${INSTALL_DIR}/include/helper.sh carries no name rules - the admin name cannot be validated." >&2
 		exit 1
 	fi
 	if why=$(new_user_name_refusal "$1") || why=$(login_name_reserved_reason "$1"); then

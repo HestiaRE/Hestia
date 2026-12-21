@@ -98,13 +98,13 @@ fi
 $BIN/h-change-sys-config-value 'FTP_SYSTEM' 'proftpd'
 
 # The install prunes the FTP jail before proftpd exists. The log goes first, or the reload prunes it again.
-if [ -n "$FIREWALL_EXTENSION" ] && [ -f "$HESTIA/include/fail2ban.sh" ]; then
+if [ -n "$FIREWALL_EXTENSION" ]; then
 	[ -e /var/log/proftpd/proftpd.log ] || {
 		mkdir -p /var/log/proftpd
 		touch /var/log/proftpd/proftpd.log
 	}
-	# shellcheck source=/usr/local/hestia/include/fail2ban.sh
-	source "$HESTIA/include/fail2ban.sh"
+	# shellcheck source=/usr/local/hestia/include/firewall.sh
+	declare -F fail2ban_apply > /dev/null 2>&1 || source "$HESTIA/include/firewall.sh"
 	fail2ban_rearm_jail proftpd-iptables
 fi
 

@@ -11,8 +11,12 @@ command -v jq > /dev/null 2>&1 || {
 	echo "jq is missing on this host"
 	exit 1
 }
-# shellcheck source=include/sysreg.sh
-source "$HESTIA/include/sysreg.sh"
+# The registry readers from main.sh, without the rest of it: main.sh reads the box's hestia.conf (see below).
+eval "$(sed -n '/^_\{0,1\}sysreg_[a-z_]*() {/,/^}/p' "$HESTIA/include/main.sh")"
+declare -F sysreg_keys sysreg_check sysreg_class > /dev/null || {
+	echo "the sysreg_* functions were not found in include/main.sh"
+	exit 1
+}
 # Not main.sh: it reads the box's hestia.conf, which a checkout does not have. The one value a guard
 # here needs from it is read as the literal instead; empty makes check_webmail_value_domain red.
 WEBMAIL_KNOWN_CLIENTS=$(sed -n "s/^WEBMAIL_KNOWN_CLIENTS='\(.*\)'\$/\1/p" "$HESTIA/include/main.sh")

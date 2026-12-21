@@ -23,8 +23,6 @@ FROM_V_ADD_USER=true
 source /etc/hestia/hestia.env
 # shellcheck source=/usr/local/hestia/include/main.sh
 source $HESTIA/include/main.sh
-# shellcheck source=/usr/local/hestia/include/identity.sh
-source $HESTIA/include/identity.sh
 # shellcheck source=/usr/local/hestia/include/db.sh
 source $HESTIA/include/db.sh
 source_conf "$HESTIA/conf/hestia.conf"

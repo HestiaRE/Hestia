@@ -72,8 +72,8 @@ crowdsec_status_record
 
 # CrowdSec no longer owns L7, so fail2ban's web jails come back on and that model regains its coverage.
 if [ "$FIREWALL_EXTENSION" = 'fail2ban' ] && [ -f /etc/fail2ban/jail.d/hestia.local ]; then
-	# shellcheck source=/usr/local/hestia/include/fail2ban.sh
-	source "$HESTIA/include/fail2ban.sh"
+	# shellcheck source=/usr/local/hestia/include/firewall.sh
+	declare -F fail2ban_apply > /dev/null 2>&1 || source "$HESTIA/include/firewall.sh"
 	fail2ban_gate_web_jail
 	fail2ban_prune_empty_jails
 	systemctl reload-or-restart fail2ban > /dev/null 2>&1

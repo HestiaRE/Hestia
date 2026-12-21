@@ -11,15 +11,17 @@ HESTIA="${HESTIA:-/usr/local/hestia}"
 # The library shipped with THIS updater, since after the handover $HESTIA is still the old tree. Absent only
 # on a recovery run from /root, then the installed one; absent after a handover is a broken unpack.
 UPD_SELF_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" 2> /dev/null && pwd)
-UPD_LIB="$UPD_SELF_DIR/include/release.sh"
+UPD_LIB="$UPD_SELF_DIR/include/main.sh"
 if [ ! -r "$UPD_LIB" ]; then
 	if [ -n "${HESTIA_UPDATE_HANDOVER:-}" ]; then
 		echo "update: handed over to ${HESTIA_UPDATE_HANDOVER}, but ${UPD_LIB} is missing - refusing to run against another tree's library" >&2
 		exit 1
 	fi
+	# An install before 0.46 keeps the release functions in release.sh, which loads its main.sh itself.
 	UPD_LIB="$HESTIA/include/release.sh"
+	[ -r "$UPD_LIB" ] || UPD_LIB="$HESTIA/include/main.sh"
 fi
-# shellcheck source=/usr/local/hestia/include/release.sh
+# shellcheck source=/usr/local/hestia/include/main.sh
 source "$UPD_LIB"
 
 CHECK_ONLY=no

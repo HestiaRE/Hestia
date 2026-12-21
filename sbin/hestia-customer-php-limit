@@ -8,13 +8,13 @@
 # from the next boot. Always exits 0 so a broken cap never blocks the boot; the smoke reports the live value.
 
 # The rest of the tree gets --help through main.sh, which this command does not load.
-# shellcheck source=/usr/local/hestia/include/help.sh
-case "$*" in -h | --help) . "${HESTIA:-/usr/local/hestia}/include/help.sh" ;; esac
+# shellcheck source=/usr/local/hestia/include/main.sh
+case "$*" in -h | --help) . "${HESTIA:-/usr/local/hestia}/include/main.sh" ;; esac
 
 # shellcheck source=/etc/hestia/hestia.env
 source /etc/hestia/hestia.env
-# shellcheck source=/usr/local/hestia/include/limits.sh
-source "$HESTIA/include/limits.sh"
+# shellcheck source=/usr/local/hestia/include/php.sh
+source "$HESTIA/include/php.sh"
 
 # At boot no master runs yet, so a new drop-in simply applies; outside boot the last loop moves the masters.
 # A drop-in missing when systemd built the boot transaction leaves that master outside until this unit restarts.

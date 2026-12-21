@@ -13,8 +13,8 @@ format=${1-shell}
 source /etc/hestia/hestia.env
 # shellcheck source=/usr/local/hestia/include/main.sh
 source $HESTIA/include/main.sh
-# shellcheck source=/usr/local/hestia/include/fail2ban.sh
-source $HESTIA/include/fail2ban.sh
+# shellcheck source=/usr/local/hestia/include/firewall.sh
+source $HESTIA/include/firewall.sh
 source_conf "$HESTIA/conf/hestia.conf"
 
 f2bcli="/usr/bin/fail2ban-client"

@@ -13,8 +13,8 @@ restart=$2
 source /etc/hestia/hestia.env
 # shellcheck source=/usr/local/hestia/include/main.sh
 source $HESTIA/include/main.sh
-# shellcheck source=/usr/local/hestia/include/docker.sh
-source $HESTIA/include/docker.sh
+# shellcheck source=/usr/local/hestia/include/domain.sh
+source $HESTIA/include/domain.sh
 source_conf "$HESTIA/conf/hestia.conf"
 
 check_args '1' "$#" 'USER [RESTART]'

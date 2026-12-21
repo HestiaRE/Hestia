@@ -16,8 +16,8 @@ source /etc/hestia/hestia.env
 source $HESTIA/include/main.sh
 # shellcheck source=/usr/local/hestia/include/domain.sh
 source $HESTIA/include/domain.sh
-# shellcheck source=/usr/local/hestia/include/forward.sh
-source $HESTIA/include/forward.sh
+# shellcheck source=/usr/local/hestia/include/mail.sh
+source $HESTIA/include/mail.sh
 source_conf "$HESTIA/conf/hestia.conf"
 
 format_domain

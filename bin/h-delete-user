@@ -21,8 +21,8 @@ source $HESTIA/include/domain.sh
 source $HESTIA/include/db.sh
 # shellcheck source=/usr/local/hestia/include/ip.sh
 source $HESTIA/include/ip.sh
-# shellcheck source=/usr/local/hestia/include/fpm.sh
-source "$HESTIA/include/fpm.sh"
+# shellcheck source=/usr/local/hestia/include/php.sh
+source "$HESTIA/include/php.sh"
 source_conf "$HESTIA/conf/hestia.conf"
 
 check_args '1' "$#" 'USER [RESTART] [BACKUPS]'

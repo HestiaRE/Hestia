@@ -78,7 +78,7 @@ sweep for it opportunistically in code/comment cleanup rounds over the panel and
 - **Line width: up to 120 columns.** One wide line beats three narrow ones.
 
 **Do NOT touch (these are API/tooling, not prose):**
-- Header directives parsed by `include/help.sh` for `--help` and `check_args`: `# info:`, `# options:`,
+- Header directives parsed by the help at the top of `include/main.sh` for `--help` and `check_args`: `# info:`, `# options:`,
   `# example:`, `# labels:`, `# caller:` (every `bin/h-*` must keep a non-empty `# info:`). `# options:`
   is the usage an empty call prints, so it has to match the arguments the code reads. Machinery gets
   `# labels: internal` plus `# caller: <who>`; `h-search-command` leaves it out.
@@ -280,7 +280,7 @@ its own reach is a guard nobody should trust.
 
 ### Fresh-install verification (installer / firewall / fail2ban changes)
 
-Any change to `h-install-hestia`, `include/fail2ban.sh`, the firewall renderer, or the service configs they
+Any change to `h-install-hestia`, the fail2ban part of `include/firewall.sh`, the firewall renderer, or the service configs they
 apply must be verified against a **genuinely fresh from-scratch install**, not only a re-run of the apply
 step on an already-populated box. Re-running on a box that already has domains, proftpd, a whitelist, etc.
 is what hid two separate breaks: the v0.12.2 template-include gap, and the installer aborting in the

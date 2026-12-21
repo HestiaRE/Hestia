@@ -26,11 +26,13 @@ command -v nginx > /dev/null 2>&1 && nginx -V 2>&1 | grep -q -- '--with-http_v3_
 # Every registry key, in registry order, never a second list. An unreadable registry ends non-zero: the login refuses.
 json_list() {
 	local _k _keys _secrets _n=0 _last
+	# Checked here once: the two lists below run in subshells, which would each check again.
+	_sysreg_ok || exit "$E_UPDATE"
 	_keys=$(sysreg_keys) || exit "$E_UPDATE"
 	# Refuses like the key list above: an unreadable registry would emit every secret in cleartext.
 	_secrets=$(sysreg_secret_keys) || exit "$E_UPDATE"
 	_secrets=" ${_secrets//$'\n'/ } "
-	_last=$(printf '%s\n' "$_keys" | tail -n1)
+	_last=${_keys##*$'\n'}
 	echo '{'
 	echo '		"config": {'
 	# Not a registry key and never in hestia.conf, hence outside the loop.

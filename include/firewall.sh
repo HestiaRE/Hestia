@@ -145,13 +145,13 @@ fw_update_or_rollback() {
 
 # Policy is a property of the chain in nft, so this records it for the render instead of emitting.
 fw_policy() {
-	[ "$1" = 'INPUT' ] && FW_INPUT_POLICY="$(echo "$2" | tr '[:upper:]' '[:lower:]')"
+	[ "$1" = 'INPUT' ] && FW_INPUT_POLICY="${2,,}"
 	return 0
 }
 
 # nft chain names are lower case; one shared conversion, or a lookup silently misses a chain that exists.
 fw_chain_id() {
-	echo "$1" | tr '[:upper:]' '[:lower:]'
+	echo "${1,,}"
 }
 
 # Chains are declared by being written to; replacing the table is the flush.
@@ -225,7 +225,7 @@ fw_return_source6() {
 }
 
 fw_chain_tail() {
-	fw_sec "chain.$(fw_chain_id "$1")" "		$(echo "$2" | tr '[:upper:]' '[:lower:]')"
+	fw_sec "chain.$(fw_chain_id "$1")" "		${2,,}"
 }
 
 # Declared here so the document never references a missing set.
@@ -360,13 +360,14 @@ fw_set_fed() {
 # Buffered bans plus the source file, filtered to the set's own family: one bad element fails the whole document.
 # The boot copy leaves every fed set empty, so a reboot cannot bring back an element its writer has lifted since.
 fw_set_elements() {
-	local id="$1" name src re fam
-	name="$(cat "$FW_WORK/name.$id")"
+	local id="$1" name kind='' src re fam
+	IFS= read -r name < "$FW_WORK/name.$id"
 	[ "${2:-}" = boot ] && fw_set_fed "$name" && return 0
 	[ -s "$FW_WORK/elem.$id" ] && cat "$FW_WORK/elem.$id"
 	src="$(fw_set_src "$name")"
 	[ -s "$src" ] || return 0
-	case "$(cat "$FW_WORK/set.$id" 2> /dev/null)" in
+	IFS= read -r kind 2> /dev/null < "$FW_WORK/set.$id"
+	case "$kind" in
 		v6*) re="$FW_ADDR6_RE" fam=6 ;;
 		*) re="$FW_ADDR_RE" fam=4 ;;
 	esac
@@ -400,12 +401,18 @@ fw_excludes_valid() { # FILE RE FAMILY [boot]
 }
 
 fw_render_sets() {
-	local f id kind elems
+	local f id kind elems list
 	for f in "$FW_WORK"/set.*; do
 		[ -e "$f" ] || continue
 		id="${f##*/set.}"
-		kind="$(cat "$f")"
-		elems="$(fw_set_elements "$id" "${1:-}" | sort -u | paste -sd, - | sed 's/,/, /g')"
+		IFS= read -r kind < "$f"
+		mapfile -t list < <(fw_set_elements "$id" "${1:-}" | sort -u)
+		elems=''
+		if [ ${#list[@]} -gt 0 ]; then
+			printf -v elems '%s,' "${list[@]}"
+			elems=${elems%,}
+			elems=${elems//,/, }
+		fi
 		[ -n "$elems" ] && elems=" elements = { $elems };"
 		case "$kind" in
 			interval) echo "	set $id { type ipv4_addr; flags interval; auto-merge;${elems} }" ;;
@@ -494,9 +501,12 @@ fw_restrict_docker_nets() {
 	web="$(id -u www-data 2> /dev/null)"
 	for uconf in "$CONF_DIR"/users/*/user.conf; do
 		[ -f "$uconf" ] || continue
-		net=$(grep -o "^DOCKER_IP='[^']*'" "$uconf" | cut -d"'" -f2)
+		net=$(grep -o "^DOCKER_IP='[^']*'" "$uconf")
+		net=${net//DOCKER_IP=\'/}
+		net=${net//\'/}
 		docker_ip_valid "$net" || continue
-		u=$(basename "$(dirname "$uconf")")
+		u=${uconf%/user.conf}
+		u=${u##*/}
 		uid=$(id -u "$u" 2> /dev/null) || continue
 		# the companion runs the daemon and rootlesskit, which does the actual binding
 		cuid=$(id -u "${u}-docker" 2> /dev/null)
@@ -558,7 +568,7 @@ fw_rule() {
 	local action="$1" protocol="$2" port_val="$3" source="$4" conntrack_ftp="${5:-}" ip_version="${6:-}"
 	local proto expr=""
 
-	proto="$(echo "$protocol" | tr '[:upper:]' '[:lower:]')"
+	proto="${protocol,,}"
 
 	# An unknown family is skipped like a malformed source: rendered without a qualifier it would cover both.
 	case "$ip_version" in
@@ -617,7 +627,7 @@ fw_rule() {
 		expr="${expr}${proto} dport $(fw_port_expr "$port_val") "
 	fi
 
-	fw_sec rules "		${expr}$(echo "$action" | tr '[:upper:]' '[:lower:]')"
+	fw_sec rules "		${expr}${action,,}"
 }
 
 # A jail is a set plus one rule, not a chain of per-IP rules: constant-time match, a ban is an element add.
@@ -649,7 +659,7 @@ fw_jail_verdict() {
 
 fw_jail_rebuild() {
 	local chain="$1" protocol="$2" port_val="$3" proto verdict
-	proto="$(echo "$protocol" | tr '[:upper:]' '[:lower:]')"
+	proto="${protocol,,}"
 	verdict="$(fw_jail_verdict "$chain")"
 	fw_set_declare "$(fw_jail_set "$chain")" interval
 	fw_set_declare "$(fw_jail_set6 "$chain")" v6interval
@@ -663,7 +673,7 @@ fw_jail_rebuild() {
 fw_jail_attach() {
 	local chain="$1" protocol="$2" port_val="$3" proto
 	local -a verdict
-	proto="$(echo "$protocol" | tr '[:upper:]' '[:lower:]')"
+	proto="${protocol,,}"
 	read -r -a verdict <<< "$(fw_jail_verdict "$chain")"
 	"$FW_NFT" add set "$FW_FAMILY" "$FW_TABLE" "$(fw_jail_set "$chain")" '{ type ipv4_addr; flags interval; auto-merge; }' 2> /dev/null
 	"$FW_NFT" add set "$FW_FAMILY" "$FW_TABLE" "$(fw_jail_set6 "$chain")" '{ type ipv6_addr; flags interval; auto-merge; }' 2> /dev/null

@@ -24,6 +24,186 @@
         "/etc/php/hestia/fpm/pool.d/roundcube.conf"
       ],
       "reversible": true
+    },
+    {
+      "id": "include-help-merged",
+      "description": "include/help.sh goes: its functions are in include/main.sh now, and the overlay of an update leaves the old file behind",
+      "conditions": [
+        { "type": "path_exists", "path": "/usr/local/hestia/include/help.sh" }
+      ],
+      "action": { "type": "path_delete", "path": "/usr/local/hestia/include/help.sh" },
+      "paths": ["/usr/local/hestia/include/help.sh"],
+      "reversible": false
+    },
+    {
+      "id": "include-username-merged",
+      "description": "include/username.sh goes: its functions are in include/helper.sh now, and the overlay of an update leaves the old file behind",
+      "conditions": [
+        { "type": "path_exists", "path": "/usr/local/hestia/include/username.sh" }
+      ],
+      "action": { "type": "path_delete", "path": "/usr/local/hestia/include/username.sh" },
+      "paths": ["/usr/local/hestia/include/username.sh"],
+      "reversible": false
+    },
+    {
+      "id": "include-sysreg-merged",
+      "description": "include/sysreg.sh goes: its functions are in include/main.sh now, and the overlay of an update leaves the old file behind",
+      "conditions": [
+        { "type": "path_exists", "path": "/usr/local/hestia/include/sysreg.sh" }
+      ],
+      "action": { "type": "path_delete", "path": "/usr/local/hestia/include/sysreg.sh" },
+      "paths": ["/usr/local/hestia/include/sysreg.sh"],
+      "reversible": false
+    },
+    {
+      "id": "include-identity-merged",
+      "description": "include/identity.sh goes: its functions are in include/main.sh now, and the overlay of an update leaves the old file behind",
+      "conditions": [
+        { "type": "path_exists", "path": "/usr/local/hestia/include/identity.sh" }
+      ],
+      "action": { "type": "path_delete", "path": "/usr/local/hestia/include/identity.sh" },
+      "paths": ["/usr/local/hestia/include/identity.sh"],
+      "reversible": false
+    },
+    {
+      "id": "include-ports-merged",
+      "description": "include/ports.sh goes: its functions are in include/helper.sh now, and the overlay of an update leaves the old file behind",
+      "conditions": [
+        { "type": "path_exists", "path": "/usr/local/hestia/include/ports.sh" }
+      ],
+      "action": { "type": "path_delete", "path": "/usr/local/hestia/include/ports.sh" },
+      "paths": ["/usr/local/hestia/include/ports.sh"],
+      "reversible": false
+    },
+    {
+      "id": "include-release-merged",
+      "description": "include/release.sh goes: its functions are in include/main.sh now, and the overlay of an update leaves the old file behind",
+      "conditions": [
+        { "type": "path_exists", "path": "/usr/local/hestia/include/release.sh" }
+      ],
+      "action": { "type": "path_delete", "path": "/usr/local/hestia/include/release.sh" },
+      "paths": ["/usr/local/hestia/include/release.sh"],
+      "reversible": false
+    },
+    {
+      "id": "include-crowdsec-mesh-merged",
+      "description": "include/crowdsec-mesh.sh goes: its functions are in include/crowdsec.sh now, and the overlay of an update leaves the old file behind",
+      "conditions": [
+        { "type": "path_exists", "path": "/usr/local/hestia/include/crowdsec-mesh.sh" }
+      ],
+      "action": { "type": "path_delete", "path": "/usr/local/hestia/include/crowdsec-mesh.sh" },
+      "paths": ["/usr/local/hestia/include/crowdsec-mesh.sh"],
+      "reversible": false
+    },
+    {
+      "id": "include-fail2ban-merged",
+      "description": "include/fail2ban.sh goes: its functions are in include/firewall.sh now, and the overlay of an update leaves the old file behind",
+      "conditions": [
+        { "type": "path_exists", "path": "/usr/local/hestia/include/fail2ban.sh" }
+      ],
+      "action": { "type": "path_delete", "path": "/usr/local/hestia/include/fail2ban.sh" },
+      "paths": ["/usr/local/hestia/include/fail2ban.sh"],
+      "reversible": false
+    },
+    {
+      "id": "include-botpolicy-merged",
+      "description": "include/botpolicy.sh goes: its functions are in include/domain.sh now, and the overlay of an update leaves the old file behind",
+      "conditions": [
+        { "type": "path_exists", "path": "/usr/local/hestia/include/botpolicy.sh" }
+      ],
+      "action": { "type": "path_delete", "path": "/usr/local/hestia/include/botpolicy.sh" },
+      "paths": ["/usr/local/hestia/include/botpolicy.sh"],
+      "reversible": false
+    },
+    {
+      "id": "include-docker-merged",
+      "description": "include/docker.sh goes: its functions are in include/domain.sh now, and the overlay of an update leaves the old file behind",
+      "conditions": [
+        { "type": "path_exists", "path": "/usr/local/hestia/include/docker.sh" }
+      ],
+      "action": { "type": "path_delete", "path": "/usr/local/hestia/include/docker.sh" },
+      "paths": ["/usr/local/hestia/include/docker.sh"],
+      "reversible": false
+    },
+    {
+      "id": "include-forward-merged",
+      "description": "include/forward.sh goes: its functions are in include/mail.sh now, and the overlay of an update leaves the old file behind",
+      "conditions": [
+        { "type": "path_exists", "path": "/usr/local/hestia/include/forward.sh" }
+      ],
+      "action": { "type": "path_delete", "path": "/usr/local/hestia/include/forward.sh" },
+      "paths": ["/usr/local/hestia/include/forward.sh"],
+      "reversible": false
+    },
+    {
+      "id": "include-sieve-merged",
+      "description": "include/sieve.sh goes: its functions are in include/mail.sh now, and the overlay of an update leaves the old file behind",
+      "conditions": [
+        { "type": "path_exists", "path": "/usr/local/hestia/include/sieve.sh" }
+      ],
+      "action": { "type": "path_delete", "path": "/usr/local/hestia/include/sieve.sh" },
+      "paths": ["/usr/local/hestia/include/sieve.sh"],
+      "reversible": false
+    },
+    {
+      "id": "include-vacation-merged",
+      "description": "include/vacation.sh goes: its functions are in include/mail.sh now, and the overlay of an update leaves the old file behind",
+      "conditions": [
+        { "type": "path_exists", "path": "/usr/local/hestia/include/vacation.sh" }
+      ],
+      "action": { "type": "path_delete", "path": "/usr/local/hestia/include/vacation.sh" },
+      "paths": ["/usr/local/hestia/include/vacation.sh"],
+      "reversible": false
+    },
+    {
+      "id": "include-fpm-merged",
+      "description": "include/fpm.sh goes: its functions are in include/php.sh now, and the overlay of an update leaves the old file behind",
+      "conditions": [
+        { "type": "path_exists", "path": "/usr/local/hestia/include/fpm.sh" }
+      ],
+      "action": { "type": "path_delete", "path": "/usr/local/hestia/include/fpm.sh" },
+      "paths": ["/usr/local/hestia/include/fpm.sh"],
+      "reversible": false
+    },
+    {
+      "id": "include-limits-merged",
+      "description": "include/limits.sh goes: its functions are in include/php.sh now, and the overlay of an update leaves the old file behind",
+      "conditions": [
+        { "type": "path_exists", "path": "/usr/local/hestia/include/limits.sh" }
+      ],
+      "action": { "type": "path_delete", "path": "/usr/local/hestia/include/limits.sh" },
+      "paths": ["/usr/local/hestia/include/limits.sh"],
+      "reversible": false
+    },
+    {
+      "id": "include-ioncube-merged",
+      "description": "include/ioncube.sh goes: its functions are in include/php.sh now, and the overlay of an update leaves the old file behind",
+      "conditions": [
+        { "type": "path_exists", "path": "/usr/local/hestia/include/ioncube.sh" }
+      ],
+      "action": { "type": "path_delete", "path": "/usr/local/hestia/include/ioncube.sh" },
+      "paths": ["/usr/local/hestia/include/ioncube.sh"],
+      "reversible": false
+    },
+    {
+      "id": "include-filemanager-merged",
+      "description": "include/filemanager.sh goes: its functions are in include/php.sh now, and the overlay of an update leaves the old file behind",
+      "conditions": [
+        { "type": "path_exists", "path": "/usr/local/hestia/include/filemanager.sh" }
+      ],
+      "action": { "type": "path_delete", "path": "/usr/local/hestia/include/filemanager.sh" },
+      "paths": ["/usr/local/hestia/include/filemanager.sh"],
+      "reversible": false
+    },
+    {
+      "id": "include-dns-providers-merged",
+      "description": "include/dns-providers/ goes: the drivers are in include/dns-provider.sh now, and the overlay of an update leaves the old files behind",
+      "conditions": [
+        { "type": "path_exists", "path": "/usr/local/hestia/include/dns-providers" }
+      ],
+      "action": { "type": "path_delete", "path": "/usr/local/hestia/include/dns-providers" },
+      "paths": ["/usr/local/hestia/include/dns-providers"],
+      "reversible": false
     }
   ]
 }

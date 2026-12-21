@@ -14,8 +14,8 @@ format=${3-shell}
 source /etc/hestia/hestia.env
 # shellcheck source=/usr/local/hestia/include/main.sh
 source $HESTIA/include/main.sh
-# shellcheck source=/usr/local/hestia/include/forward.sh
-source $HESTIA/include/forward.sh
+# shellcheck source=/usr/local/hestia/include/mail.sh
+source $HESTIA/include/mail.sh
 source_conf "$HESTIA/conf/hestia.conf"
 
 # With Sieve the customer can switch them in the webmail, so the script answers, not the record. Without, exim holds

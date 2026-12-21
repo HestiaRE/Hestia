@@ -40,8 +40,8 @@ done
 
 # File manager pools move with the default version. h-add-user-filemanager drops the old pool itself, only after the
 # new one passed and once the old master let go of the shared socket.
-# shellcheck source=/usr/local/hestia/include/filemanager.sh
-source "$HESTIA/include/filemanager.sh"
+# shellcheck source=/usr/local/hestia/include/php.sh
+source "$HESTIA/include/php.sh"
 fm_refresh no || echo "Warning: file manager pools not moved to PHP $version" >&2
 
 $BIN/h-restart-web-backend '' $(multiphp_default_version)

@@ -21,6 +21,14 @@ source /etc/hestia/hestia.env
 source "$HESTIA/include/main.sh"
 source_conf "$HESTIA/conf/hestia.conf"
 
+# Whether the user comes first among the names on its uid. getpwuid answers with the first, and ls, the file
+# manager and the vacation check (stat %U) take that name for the owner.
+user_first_on_uid() {
+	local uid
+	uid=$(id -u "$user" 2> /dev/null) || return 1
+	[ "$(getent passwd "$uid" | cut -d : -f 1)" = "$user" ]
+}
+
 check_args '2' "$#" 'USER NAME [PASSWORD]'
 is_format_valid 'user'
 is_user_format_valid "$alias" 'name'

@@ -736,7 +736,7 @@ backup_report() {
 
 	# Protections a domain asks for that this host cannot render. The setting survives on purpose, so only
 	# the report can say it does nothing here. Asked of the renderers, and only where present.
-	[ -f "$HESTIA/include/botpolicy.sh" ] && { type botpolicy_family_enabled > /dev/null 2>&1 || source "$HESTIA/include/botpolicy.sh"; }
+	{ type botpolicy_family_enabled > /dev/null 2>&1 || source "$HESTIA/include/domain.sh"; }
 	_prot=''
 	while IFS= read -r _dom; do
 		[ -n "$_dom" ] || continue
@@ -2614,4 +2614,57 @@ backup_set_removals() {
 			for (i = 1; i <= c; i++)
 				if (!(ids[names[i]] in keep)) print names[i]
 		}'
+}
+
+# An archived record is hostile input, so only registry-known keys reach the instance. Catches what
+# the floors above cannot: names legitimate in another file (ROOT_USER in hestia.conf, REPO in
+# restic.conf). A filter that keeps nothing fails rather than install an empty record.
+copy_record_filtered() {
+	local _src="$1" _dst="$2" _type="$3" _allow _lhs _line _kept=0 _tmp
+	command -v syshealth_known_keys > /dev/null 2>&1 || return 1
+	_allow=" $(syshealth_known_keys "$_type") " || return 1
+	[ -n "${_allow// /}" ] || return 1
+	[ -f "$_src" ] || return 1
+	_tmp=$(mktemp "$_dst.XXXXXX") || return 1
+	while IFS= read -r _line || [ -n "$_line" ]; do
+		[ -n "${_line// /}" ] || continue
+		_lhs=${_line%%=*}
+		case "$_allow" in
+			*" $_lhs "*) ;;
+			*)
+				echo "Warning: dropping unknown key '$_lhs' from the archived $_type record" >&2
+				continue
+				;;
+		esac
+		# Readers source these records: one quoted field per line, or a second key or text after the quote comes along.
+		if ! record_line_valid "$_line" || [ "$(record_keys "$_line")" != "$_lhs" ]; then
+			echo "Warning: dropping a malformed '$_lhs' line from the archived $_type record" >&2
+			continue
+		fi
+		# Counters and limits reach bash arithmetic, which evaluates a subscript in a value.
+		case " $USER_NUMERIC_KEYS " in
+			*" $_lhs "*)
+				if [[ "$_type" =~ ^(user|package)$ ]] && ! [[ "$(record_field "$_line" "$_lhs")" =~ ^([0-9]*|unlimited)$ ]]; then
+					echo "Warning: dropping a non-numeric '$_lhs' from the archived $_type record" >&2
+					continue
+				fi
+				;;
+		esac
+		printf '%s\n' "$_line" >> "$_tmp"
+		_kept=$((_kept + 1))
+	done < "$_src"
+	if [ "$_kept" -eq 0 ]; then
+		rm -f "$_tmp"
+		return 1
+	fi
+	chmod 660 "$_tmp" && mv -f "$_tmp" "$_dst"
+}
+
+# Only an absolute path is a local repository. rclone:, sftp:, rest: and s3: are not paths, so a glob
+# over one stays literal and an rm -rf removes nothing while the caller believes it deleted; a
+# relative path resolves against whatever directory the command started in. Anything unrecognised
+# counts as remote, the safe direction to be wrong in for a destructive command.
+restic_repo_is_local() {
+	case "$1" in /*) return 0 ;; esac
+	return 1
 }

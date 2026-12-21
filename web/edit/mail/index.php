@@ -1030,7 +1030,7 @@ if (!empty($_POST["save"]) && !empty($_GET["domain"]) && !empty($_GET["account"]
 	}
 	// Filters the panel does not write render the forward read-only and post nothing, which must not read as removal.
 	$forward_editable = $v_fwd_source != "custom";
-	// FORWARD_MAX in include/forward.sh. The CLI refuses a fifth address only after the first four went in. More set
+	// FORWARD_MAX in include/mail.sh. The CLI refuses a fifth address only after the first four went in. More set
 	// in the webmail stay as they are when saved unchanged.
 	$fwd_posted = preg_split("/[\s,]+/", trim($_POST["v_fwd"] ?? ""), -1, PREG_SPLIT_NO_EMPTY);
 	$fwd_unchanged = !array_diff($fwd_posted, $vfwd) && !array_diff(array_filter($vfwd), $fwd_posted)

@@ -10,6 +10,50 @@ source /etc/hestia/hestia.env
 source $HESTIA/include/main.sh
 source_conf "$HESTIA/conf/hestia.conf"
 
+# Log user history
+log_history() {
+	message=${1//\'/\´} # Avoid single quotes broken the log
+	evt_level=${2:-$event_level}
+	log_user=${3-$user}
+	evt_category=${4:-$event_category}
+
+	# Set default event level and category if not specified
+	if [ -z "$evt_level" ]; then
+		evt_level="Info"
+	fi
+	if [ -z "$evt_category" ]; then
+		evt_category="System"
+	fi
+
+	# Log system events to system log file
+	if [ "$log_user" = "system" ]; then
+		log=$HESTIA/log/activity.log
+	else
+		# h-list-user's two checks without its process start; the subshell keeps their exit from ending the caller.
+		if ! (user=$log_user && is_format_valid 'user' && is_object_valid 'user' 'USER' "$user") > /dev/null; then
+			return $E_NOTEXIST
+		fi
+		log=$CONF_DIR/users/$log_user/history.log
+	fi
+	touch $log
+
+	if [ '300' -lt "$(wc -l $log | cut -f 1 -d ' ')" ]; then
+		tail -n 250 $log > $log.moved
+		mv -f $log.moved $log
+		chmod 660 $log
+	fi
+
+	if [ -z "$date" ]; then
+		time_n_date=$(date +'%T %F')
+		time=$(echo "$time_n_date" | cut -f 1 -d \ )
+		date=$(echo "$time_n_date" | cut -f 2 -d \ )
+	fi
+
+	curr_str=$(tail -n1 $log | grep "ID=" --text | cut -f2 -d \')
+	id="$((curr_str + 1))"
+	echo "ID='$id' DATE='$date' TIME='$time' LEVEL='$evt_level' CATEGORY='$evt_category' MESSAGE='$message'" >> $log
+}
+
 user=$1
 event_level=$2
 export event_category=$3

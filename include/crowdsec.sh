@@ -180,7 +180,7 @@ crowdsec_apply() {
 		# A box that had the bouncer keeps no fragment that requires the missing module.
 		crowdsec_remove_nginx
 	fi
-	# Layer B (bot rate limiting) is include/botpolicy.sh; CrowdSec owns Layer A only.
+	# Layer B (bot rate limiting) is botpolicy in include/domain.sh; CrowdSec owns Layer A only.
 
 	# Only 'capi' keeps the central blocklist. mesh is local plus peer exchange, so it must not enrol either.
 	[ "$mode" = "capi" ] || crowdsec_disable_capi
@@ -205,8 +205,8 @@ crowdsec_apply() {
 	crowdsec_gate_bruteforce
 	if [ "$(sed -n "s/^FIREWALL_EXTENSION='\([^']*\)'.*/\1/p" "$HESTIA/conf/hestia.conf" 2> /dev/null)" = 'fail2ban' ] \
 		&& [ -f /etc/fail2ban/jail.d/hestia.local ]; then
-		# shellcheck source=/usr/local/hestia/include/fail2ban.sh
-		declare -F fail2ban_gate_web_jail > /dev/null 2>&1 || source "$HESTIA/include/fail2ban.sh"
+		# shellcheck source=/usr/local/hestia/include/firewall.sh
+		declare -F fail2ban_gate_web_jail > /dev/null 2>&1 || source "$HESTIA/include/firewall.sh"
 		fail2ban_gate_web_jail
 		systemctl reload-or-restart fail2ban > /dev/null 2>&1
 	fi
@@ -508,4 +508,179 @@ crowdsec_remove_nginx() {
 	find "${HOMEDIR:-/home}" -mindepth 5 -maxdepth 5 -path '*/conf/web/*' -name 'nginx.crowdsec.conf' \
 		-delete 2> /dev/null
 	nginx_test > /dev/null 2>&1 && { systemctl reload nginx > /dev/null 2>&1 || true; }
+}
+
+# CrowdSec fleet mesh: each box serves its ban list at /mesh-decisions.php behind a per-peer token and pulls its
+# peers' over the panel port; the LAPI stays loopback. TLS is pinned by SPKI, as panel certs are usually self-signed.
+# curl reads tokens from a 0600 config; the panel hands its payload over in a 0600 file and sees only token hashes.
+
+MESH_CONF_FILE="$CONF_DIR/crowdsec/mesh.conf"
+MESH_PEERS_CONF="$CONF_DIR/crowdsec/peers.conf"
+MESH_PAIRING_CONF="$CONF_DIR/crowdsec/pairing.conf"
+MESH_RUN_DIR='/run/hestia/mesh'
+
+# Returns 1 when the mesh is off: the conf's presence IS the switch, so callers no-op quietly.
+mesh_load() {
+	[ -f "$MESH_CONF_FILE" ] || return 1
+	# shellcheck source=/etc/hestia/crowdsec/mesh.conf
+	source "$MESH_CONF_FILE"
+	MESH_TTL="${MESH_TTL:-30m}"
+	MESH_PUBLISH="${MESH_PUBLISH:-/var/lib/crowdsec/mesh/published.json}"
+	MESH_PEERS_DIR="${MESH_PEERS_DIR:-/var/lib/crowdsec/mesh/peers}"
+	MESH_MAX_PER_PEER="${MESH_MAX_PER_PEER:-5000}"
+	MESH_MAX_TOTAL="${MESH_MAX_TOTAL:-50000}"
+	MESH_PAIRING_TTL="${MESH_PAIRING_TTL:-900}"
+	MESH_PAIRING_TRIES="${MESH_PAIRING_TRIES:-5}"
+	MESH_STALE_MIN="${MESH_STALE_MIN:-360}"
+	return 0
+}
+
+# The id doubles as filename, scenario suffix and firewall comment, hence the charset and the cap; the trailing
+# strip because is_comment_format_valid rejects a trailing . or -.
+mesh_peer_id() {
+	local id
+	id=$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]' | tr -cd 'a-z0-9._-' | cut -c1-32)
+	id=$(printf '%s' "$id" | sed -e 's/^[^a-z0-9]*//' -e 's/[^a-z0-9]*$//')
+	printf '%s' "$id"
+}
+
+mesh_fw_comment() { printf 'hestia-mesh %s' "$1"; }
+
+# MESH_TTL ("30m") in seconds, for deciding when imported decisions need renewing.
+mesh_ttl_seconds() {
+	local t="${MESH_TTL:-30m}" n u
+	n=${t%[smhd]}
+	u=${t: -1}
+	[[ "$n" =~ ^[0-9]+$ ]] || {
+		echo 1800
+		return
+	}
+	case "$u" in
+		s) echo "$n" ;;
+		m) echo $((n * 60)) ;;
+		h) echo $((n * 3600)) ;;
+		d) echo $((n * 86400)) ;;
+		*) echo 1800 ;;
+	esac
+}
+
+# Compare secrets without storing plaintext.
+mesh_hash() { printf '%s' "$1" | sha256sum | cut -f1 -d ' '; }
+
+mesh_token_new() { openssl rand -hex 32; }
+
+# The peer's key in curl's --pinnedpubkey form. Fetched over an unverified handshake on purpose:
+# there is no CA to trust, the pin IS the identity from here on.
+mesh_spki_pin() {
+	local host="$1" port="$2" pin
+	# bracketed: -connect splits on the last colon, and an address is full of them
+	pin=$(echo | timeout 10 openssl s_client -connect "$(url_host "$host"):$port" 2> /dev/null \
+		| openssl x509 -pubkey -noout 2> /dev/null \
+		| openssl pkey -pubin -outform der 2> /dev/null \
+		| openssl dgst -sha256 -binary 2> /dev/null | base64 | tr -d '\n')
+	[ ${#pin} -ge 40 ] || return 1
+	printf '%s' "$pin"
+}
+
+# Only ADDS to admin access: narrowing it to peers-only would lock the admin out. $1 may name several addresses,
+# as a dual-stack peer calls back over v6 and one family alone would not match.
+mesh_fw_open() {
+	local addr peer="$2" comment opened=0
+	for addr in $1; do
+		case "$addr" in
+			*:*) comment="$(mesh_fw_comment "$peer") v6" ;;
+			*) comment="$(mesh_fw_comment "$peer")" ;;
+		esac
+		# By address and comment: a peer with two A records needs a rule for each.
+		if grep -qF "IP='$addr' COMMENT='$comment'" "$CONF_DIR/firewall/rules.conf" 2> /dev/null; then
+			opened=1
+			continue
+		fi
+		$BIN/h-add-firewall-rule 'ACCEPT' "$addr" "${BACKEND_PORT:-8083}" 'TCP' "$comment" > /dev/null 2>&1 \
+			&& opened=1
+	done
+	[ "$opened" = 1 ]
+}
+
+# FIXED strings: a peer id may carry dots and dashes, which an expression would read as meta.
+mesh_fw_rule_ids() {
+	local c
+	[ -f "$CONF_DIR/firewall/rules.conf" ] || return 0
+	c=$(mesh_fw_comment "$1")
+	grep -F -e "COMMENT='$c'" -e "COMMENT='$c v6'" "$CONF_DIR/firewall/rules.conf" 2> /dev/null \
+		| sed -n "s/^RULE='\([0-9]*\)'.*/\1/p"
+}
+
+mesh_fw_close() {
+	local id
+	for id in $(mesh_fw_rule_ids "$1"); do
+		$BIN/h-delete-firewall-rule "$id" > /dev/null 2>&1
+	done
+	return 0
+}
+
+# A handoff path is a plain file in the staging dir and nothing else: the commands read and remove it as root.
+mesh_handoff_valid() {
+	[ "$(dirname -- "$1")" = "$MESH_RUN_DIR/in" ] && [[ "${1##*/}" =~ ^[A-Za-z0-9]{8,64}$ ]] \
+		&& [ -f "$1" ] && [ ! -L "$1" ]
+}
+
+# The panel runs as `hestia` and reads neither /etc/hestia nor /var/lib/crowdsec, so it gets the payload and the
+# serve-token HASHES under /run: no secret in argv, and a leak of this file yields no working token.
+mesh_stage_serve() {
+	mkdir -p "$MESH_RUN_DIR/in"
+	chown root:hestia "$MESH_RUN_DIR" "$MESH_RUN_DIR/in" 2> /dev/null
+	chmod 750 "$MESH_RUN_DIR"
+	chmod 730 "$MESH_RUN_DIR/in"
+
+	if [ -f "$MESH_PUBLISH" ]; then
+		install -m 640 -o root -g hestia "$MESH_PUBLISH" "$MESH_RUN_DIR/published.json" 2> /dev/null
+	fi
+
+	local tmp str
+	tmp=$(mktemp)
+	if [ -f "$MESH_PEERS_CONF" ]; then
+		while read -r str; do
+			[ -z "$str" ] && continue
+			unset PEER SERVE_TOKEN SUSPENDED
+			parse_object_kv_list "$str"
+			[ -n "$SERVE_TOKEN" ] || continue
+			[ "$SUSPENDED" = 'yes' ] && continue
+			echo "$(mesh_hash "$SERVE_TOKEN") $PEER"
+		done < "$MESH_PEERS_CONF" >> "$tmp"
+	fi
+	install -m 640 -o root -g hestia "$tmp" "$MESH_RUN_DIR/tokens" 2> /dev/null
+	rm -f "$tmp"
+}
+
+# Only a valid response replaces the last good copy, so an unreachable peer keeps its list rather than silently
+# unbanning the fleet; one that stays gone ages out via MESH_STALE_MIN.
+mesh_pull_peers() {
+	[ -f "$MESH_PEERS_CONF" ] || return 0
+	local str cfg out
+	while read -r str; do
+		[ -z "$str" ] && continue
+		unset PEER HOST PORT PIN PULL_TOKEN SUSPENDED
+		parse_object_kv_list "$str"
+		# No pin, no pull: with -k the pin is the only thing that authenticates the peer, and every pairing records one.
+		if [ -z "$PEER" ] || [ -z "$HOST" ] || [ -z "$PULL_TOKEN" ] || [ -z "$PIN" ]; then continue; fi
+		[ "$SUSPENDED" = 'yes' ] && continue
+
+		cfg=$(mktemp)
+		chmod 600 "$cfg"
+		{
+			echo "url = \"https://$(url_host "$HOST"):${PORT:-8083}/mesh-decisions.php\""
+			echo "header = \"Authorization: Bearer $PULL_TOKEN\""
+			echo "pinnedpubkey = \"sha256//$PIN\""
+		} > "$cfg"
+		out=$(mktemp)
+		if curl -fsS -k --config "$cfg" --max-time 20 --max-filesize 8000000 -o "$out" 2> /dev/null \
+			&& jq -e 'type == "array"' "$out" > /dev/null 2>&1; then
+			install -m 600 -o root -g root "$out" "$MESH_PEERS_DIR/$PEER.json" 2> /dev/null
+		fi
+		rm -f "$cfg" "$out"
+	done < "$MESH_PEERS_CONF"
+
+	find "$MESH_PEERS_DIR" -maxdepth 1 -name '*.json' -mmin "+$MESH_STALE_MIN" -delete 2> /dev/null
+	return 0
 }

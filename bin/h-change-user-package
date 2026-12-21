@@ -99,7 +99,8 @@ source_conf "$HESTIA/conf/hestia.conf"
 $BIN/h-update-user-quota "$user"
 
 # The docker cap is per docker customer: the companion slice is the only place it can land.
-source $HESTIA/include/docker.sh
+# shellcheck source=/usr/local/hestia/include/domain.sh
+source $HESTIA/include/domain.sh
 docker_slice_apply "$user" "$(get_user_value '$DOCKER_LIMIT')"
 
 $BIN/h-log-action "$user" "Info" "System" "You have been assigned a new package ($package)."

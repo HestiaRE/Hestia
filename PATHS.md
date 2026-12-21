@@ -109,7 +109,7 @@ names this version's `phpX.Y` package as roundcube's `php`, so Sury's `php` meta
 | Domain pool | `/etc/php/<ver>/fpm/users/<user>/<domain>.conf`, socket `/run/php/php<ver>-fpm-<domain>.sock` |
 | File manager pool | `/etc/php/<default>/fpm/users/<user>/fm-<user>.conf`, socket `/run/hestia/fm/<user>.sock` |
 | Version master | `php<ver>-fpm.service`, `/etc/php/<ver>/fpm/pool.d/dummy.conf` only; anchor for restart, reload and boot |
-| Code | `include/fpm.sh` (`customer_fpm_sync` and friends) |
+| Code | `include/php.sh` (`customer_fpm_sync` and friends) |
 | OPcache isolation | `/etc/php/<ver>/fpm/conf.d/99-hestia-opcache-isolation.ini` (source `share/php-fpm/`) |
 | Admin's ini of a customer | `/etc/hestia/users/<user>/php/*.ini` (all versions), then `php/<ver>/*.ini`, by hand; read via `PHP_INI_SCAN_DIR` in the unit, by the customer's FPM masters only (not CLI or cron). Read after conf.d, so it can also lower the OPcache validation for the customer's own domains. A tar restore parks it in `php-restored/` (#1548) |
 | Temp dir | `/home/<user>/tmp` (`sys_temp_dir`, `upload_tmp_dir`, sessions); `/tmp` is not in open_basedir |

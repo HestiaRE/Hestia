@@ -10,8 +10,8 @@
 source /etc/hestia/hestia.env
 # shellcheck source=/usr/local/hestia/include/main.sh
 source $HESTIA/include/main.sh
-# shellcheck source=/usr/local/hestia/include/ioncube.sh
-source $HESTIA/include/ioncube.sh
+# shellcheck source=/usr/local/hestia/include/php.sh
+source $HESTIA/include/php.sh
 source_conf "$HESTIA/conf/hestia.conf"
 
 check_args '0' "$#" 'NONE'

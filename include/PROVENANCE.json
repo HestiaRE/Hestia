@@ -47,24 +47,6 @@
       "note": "Backup format is bidirectionally compatible with HestiaCP forever, so this stays close to upstream on purpose."
     },
     {
-      "path": "botpolicy.sh",
-      "source_type": "eigenbau",
-      "upstream_path": null,
-      "upstream_ref": null,
-      "last_reconciled": "2026-08-14",
-      "divergence": null,
-      "note": "Bot rate limiting (#483/#487)."
-    },
-    {
-      "path": "crowdsec-mesh.sh",
-      "source_type": "eigenbau",
-      "upstream_path": null,
-      "upstream_ref": null,
-      "last_reconciled": "2026-08-14",
-      "divergence": null,
-      "note": "Multi-box CrowdSec mesh (#186)."
-    },
-    {
       "path": "crowdsec.sh",
       "source_type": "eigenbau",
       "upstream_path": null,
@@ -108,42 +90,6 @@
       "note": "DNS provider accounts, their cache, throttle and the zone check (#1332)."
     },
     {
-      "path": "dns-providers/autodns.sh",
-      "source_type": "eigenbau",
-      "upstream_path": null,
-      "upstream_ref": null,
-      "last_reconciled": "2026-11-14",
-      "divergence": null,
-      "note": "Driver for InterNetX AutoDNS, JSON API, key on stdin only (#1332)."
-    },
-    {
-      "path": "dns-providers/namesilo.sh",
-      "source_type": "eigenbau",
-      "upstream_path": null,
-      "upstream_ref": null,
-      "last_reconciled": "2026-12-08",
-      "divergence": null,
-      "note": "Driver for NameSilo, API v1 JSON; GET only, so the URL with the key goes to curl on stdin (#1448)."
-    },
-    {
-      "path": "dns-providers/ovh.sh",
-      "source_type": "eigenbau",
-      "upstream_path": null,
-      "upstream_ref": null,
-      "last_reconciled": "2026-12-15",
-      "divergence": null,
-      "note": "Driver for OVHcloud, API 1.0; signed requests, keys on stdin only, every change ends with the zone refresh (#1446)."
-    },
-    {
-      "path": "dns-providers/porkbun.sh",
-      "source_type": "eigenbau",
-      "upstream_path": null,
-      "upstream_ref": null,
-      "last_reconciled": "2026-12-05",
-      "divergence": null,
-      "note": "Driver for Porkbun, JSON API, keys on stdin only (#1447)."
-    },
-    {
       "path": "dns.sh",
       "source_type": "eigenbau",
       "upstream_path": null,
@@ -151,15 +97,6 @@
       "last_reconciled": "2026-11-09",
       "divergence": null,
       "note": "Zone derivation for the DNS tab and listers (#1307)."
-    },
-    {
-      "path": "docker.sh",
-      "source_type": "eigenbau",
-      "upstream_path": null,
-      "upstream_ref": null,
-      "last_reconciled": "2026-08-14",
-      "divergence": null,
-      "note": "Per-user Docker (#389); upstream has no counterpart."
     },
     {
       "path": "domain.sh",
@@ -176,24 +113,6 @@
         "measured_at": "2026-12-15"
       },
       "note": "No DNS half (bind9 excluded); web/mail template handling reworked for the Caddy/nginx/apache model."
-    },
-    {
-      "path": "fail2ban.sh",
-      "source_type": "eigenbau",
-      "upstream_path": null,
-      "upstream_ref": null,
-      "last_reconciled": "2026-08-14",
-      "divergence": null,
-      "note": "Jail rendering as a modular addon (#525)."
-    },
-    {
-      "path": "filemanager.sh",
-      "source_type": "eigenbau",
-      "upstream_path": null,
-      "upstream_ref": null,
-      "last_reconciled": "2026-10-07",
-      "divergence": null,
-      "note": "File manager front, catch-all and refresh (#419, #1176); upstream ships FileGator instead."
     },
     {
       "path": "firewall.sh",
@@ -221,33 +140,6 @@
       "note": "HestiaRE-native (#1337): the panel's forward as one rule in the mailbox's Sieve script, in its webmail's format."
     },
     {
-      "path": "forward.sh",
-      "source_type": "eigenbau",
-      "upstream_path": null,
-      "upstream_ref": null,
-      "last_reconciled": "2026-11-17",
-      "divergence": null,
-      "note": "HestiaRE-native (#1337): forwards as Sieve redirects, the move between exim and Sieve, and the live view."
-    },
-    {
-      "path": "fpm.sh",
-      "source_type": "eigenbau",
-      "upstream_path": null,
-      "upstream_ref": null,
-      "last_reconciled": "2026-11-28",
-      "divergence": null,
-      "note": "Customer PHP-FPM masters (#1503): one hestia-php<ver>-fpm@<user> per customer and version."
-    },
-    {
-      "path": "help.sh",
-      "source_type": "eigenbau",
-      "upstream_path": null,
-      "upstream_ref": null,
-      "last_reconciled": "2026-09-26",
-      "divergence": null,
-      "note": "HestiaRE-native (#657): --help and check_args read the command's header."
-    },
-    {
       "path": "helper.sh",
       "source_type": "eigenbau",
       "upstream_path": null,
@@ -255,24 +147,6 @@
       "last_reconciled": "2026-08-14",
       "divergence": null,
       "note": "Installer helpers (hestia_apt, load_os_profile, seed_hestia_etc); the whole installer was rebuilt from scratch, no upstream path."
-    },
-    {
-      "path": "identity.sh",
-      "source_type": "eigenbau",
-      "upstream_path": null,
-      "upstream_ref": null,
-      "last_reconciled": "2026-08-14",
-      "divergence": null,
-      "note": ""
-    },
-    {
-      "path": "ioncube.sh",
-      "source_type": "eigenbau",
-      "upstream_path": null,
-      "upstream_ref": null,
-      "last_reconciled": "2026-09-26",
-      "divergence": null,
-      "note": "HestiaRE-native (#1069): loader pin, fetch and per-version wiring for the ionCube addon."
     },
     {
       "path": "ip.sh",
@@ -291,13 +165,13 @@
       "note": ""
     },
     {
-      "path": "limits.sh",
+      "path": "mail.sh",
       "source_type": "eigenbau",
       "upstream_path": null,
       "upstream_ref": null,
-      "last_reconciled": "2026-08-30",
+      "last_reconciled": "2026-08-27",
       "divergence": null,
-      "note": "Customer PHP CPU cap: slice, drop-ins and the one percent parser (#212)."
+      "note": ""
     },
     {
       "path": "main.sh",
@@ -325,13 +199,13 @@
       "note": "The record parser of parse_object_kv_list, moved out of a heredoc in main.sh so one PHP start can validate a whole file (#1317)."
     },
     {
-      "path": "ports.sh",
+      "path": "php.sh",
       "source_type": "eigenbau",
       "upstream_path": null,
       "upstream_ref": null,
-      "last_reconciled": "2026-08-30",
+      "last_reconciled": "2026-11-28",
       "divergence": null,
-      "note": "Reserved-port set for the panel port, derived from the shipped listener declarations (#730)."
+      "note": "Customer PHP-FPM masters (#1503): one hestia-php<ver>-fpm@<user> per customer and version."
     },
     {
       "path": "quota.sh",
@@ -356,15 +230,6 @@
         "pct": 51,
         "measured_at": "2026-12-15"
       },
-      "note": ""
-    },
-    {
-      "path": "release.sh",
-      "source_type": "eigenbau",
-      "upstream_path": null,
-      "upstream_ref": null,
-      "last_reconciled": "2026-09-13",
-      "divergence": null,
       "note": ""
     },
     {
@@ -393,15 +258,6 @@
       "note": "HestiaRE-native (#1337): Sieve tokenizer and the two webmail formats, shared by vacation.php and forward.php."
     },
     {
-      "path": "sieve.sh",
-      "source_type": "eigenbau",
-      "upstream_path": null,
-      "upstream_ref": null,
-      "last_reconciled": "2026-08-27",
-      "divergence": null,
-      "note": ""
-    },
-    {
       "path": "syshealth.sh",
       "source_type": "derived",
       "upstream_path": "func/syshealth.sh",
@@ -418,15 +274,6 @@
       "note": "Key registry + repair model reworked (#654: an empty value no longer counts as present)."
     },
     {
-      "path": "sysreg.sh",
-      "source_type": "eigenbau",
-      "upstream_path": null,
-      "upstream_ref": null,
-      "last_reconciled": "2026-09-13",
-      "divergence": null,
-      "note": ""
-    },
-    {
       "path": "update.sh",
       "source_type": "eigenbau",
       "upstream_path": null,
@@ -436,25 +283,7 @@
       "note": ""
     },
     {
-      "path": "username.sh",
-      "source_type": "eigenbau",
-      "upstream_path": null,
-      "upstream_ref": null,
-      "last_reconciled": "2026-11-25",
-      "divergence": null,
-      "note": "The rules for a new account name, shared by main.sh and the install wizard (#1482)."
-    },
-    {
       "path": "vacation.php",
-      "source_type": "eigenbau",
-      "upstream_path": null,
-      "upstream_ref": null,
-      "last_reconciled": "2026-09-23",
-      "divergence": null,
-      "note": ""
-    },
-    {
-      "path": "vacation.sh",
       "source_type": "eigenbau",
       "upstream_path": null,
       "upstream_ref": null,

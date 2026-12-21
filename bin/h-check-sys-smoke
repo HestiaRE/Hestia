@@ -14,18 +14,16 @@ source /etc/hestia/hestia.env
 source $HESTIA/include/main.sh
 # shellcheck source=/usr/local/hestia/include/firewall.sh
 source $HESTIA/include/firewall.sh
-# shellcheck source=/usr/local/hestia/include/fail2ban.sh
-source $HESTIA/include/fail2ban.sh
 # shellcheck source=/usr/local/hestia/include/domain.sh
 source $HESTIA/include/domain.sh
 # shellcheck source=/usr/local/hestia/include/syshealth.sh
 source $HESTIA/include/syshealth.sh
 # shellcheck source=/usr/local/hestia/include/quota.sh
 source $HESTIA/include/quota.sh
-# shellcheck source=/usr/local/hestia/include/limits.sh
-source $HESTIA/include/limits.sh
-# shellcheck source=/usr/local/hestia/include/ports.sh
-source $HESTIA/include/ports.sh
+# shellcheck source=/usr/local/hestia/include/php.sh
+source $HESTIA/include/php.sh
+# shellcheck source=/usr/local/hestia/include/helper.sh
+source $HESTIA/include/helper.sh
 # For record_line_valid, so the grammar keeps one definition.
 # shellcheck source=/usr/local/hestia/include/backup.sh
 source $HESTIA/include/backup.sh
@@ -1170,8 +1168,8 @@ check_ioncube_versions() {
 		skip "ionCube loader (addon not installed)"
 		return
 	}
-	# shellcheck source=/usr/local/hestia/include/ioncube.sh
-	source "$HESTIA/include/ioncube.sh"
+	# shellcheck source=/usr/local/hestia/include/php.sh
+	declare -F ioncube_fetch > /dev/null 2>&1 || source "$HESTIA/include/php.sh"
 	list=$("$BIN/h-list-sys-php" plain 2> /dev/null)
 	if [ -z "$list" ]; then
 		no "ionCube: h-list-sys-php named no PHP version" "nothing was checked"
@@ -1377,7 +1375,7 @@ check_pool_tmp() {
 	fi
 }
 
-# Every customer's pools run in their own master per version (include/fpm.sh), so no two customers share an OPcache or
+# Every customer's pools run in their own master per version (include/php.sh), so no two customers share an OPcache or
 # APCu. Read from the box: the pool dirs under /etc/php/*/fpm/users, each socket's listener against the cgroup of the
 # customer's unit, and pool.d of every version master, which keeps only its dummy. Not covered: a customer's two
 # domains share their master on purpose, and the version master's dummy pool serves nobody.

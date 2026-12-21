@@ -62,10 +62,10 @@ source "$HESTIA/include/main.sh" # source_conf hestia.conf, BIN, dirs, error cod
 source "$HESTIA/include/helper.sh" # hestia_apt, load_os_profile, seed_hestia_etc
 # shellcheck source=/usr/local/hestia/include/quota.sh
 source "$HESTIA/include/quota.sh" # quota_arm (#211)
-# shellcheck source=/usr/local/hestia/include/limits.sh
-source "$HESTIA/include/limits.sh" # customer_php_limit_apply (#212)
-# shellcheck source=/usr/local/hestia/include/fail2ban.sh
-source "$HESTIA/include/fail2ban.sh" # fail2ban_apply
+# shellcheck source=/usr/local/hestia/include/php.sh
+source "$HESTIA/include/php.sh" # customer_php_limit_apply (#212)
+# shellcheck source=/usr/local/hestia/include/firewall.sh
+source "$HESTIA/include/firewall.sh" # fail2ban_apply
 # shellcheck source=/usr/local/hestia/include/web-model.sh
 source "$HESTIA/include/web-model.sh" # configure_nginx, configure_apache2, web_model_keyset, apache_remoteip_*
 # The recipe is never rewritten by an update, so an absent key states nothing; what the box has is hestia.conf.
@@ -382,7 +382,7 @@ install_web() {
 	# apache backend needs its packages+mods in place before the keyset lands
 	case "$web_model" in apache | both) configure_apache2 ;; esac
 	# Bot rate limiting (Layer B), independent of CrowdSec: nginx in nginx-only and both, mod_qos on apache-only.
-	source "$HESTIA/include/botpolicy.sh"
+	declare -F botpolicy_family_enabled > /dev/null 2>&1 || source "$HESTIA/include/domain.sh"
 	botpolicy_seed_families
 	if [ "$web_model" = "apache" ]; then
 		apt_install_optional "apache mod_qos (bot rate limiting)" libapache2-mod-qos || true

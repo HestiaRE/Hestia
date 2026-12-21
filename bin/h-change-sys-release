@@ -12,8 +12,8 @@ target=$1
 
 # shellcheck source=/etc/hestia/hestia.env
 source /etc/hestia/hestia.env
-# shellcheck source=/usr/local/hestia/include/release.sh
-source $HESTIA/include/release.sh
+# shellcheck source=/usr/local/hestia/include/main.sh
+source $HESTIA/include/main.sh
 
 if [ -z "$target" ]; then
 	echo "Usage: h-change-sys-release TARGET"

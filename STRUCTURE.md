@@ -266,7 +266,7 @@ panel process, not the kernel UID. System-wide, no per-customer isolation.
 **HestiaRE.** A vendored, forked single-file TinyFileManager with app-auth disabled,
 in a three-layer model (#218/#419):
 1. **Shared code**, one root-owned copy: `/usr/share/filemanager/fm`
-   (`fm_code_install` in `include/filemanager.sh`).
+   (`fm_code_install` in `include/php.sh`).
 2. **Per-customer FPM pool run AS the customer**: `fm-<user>` on the customer PHP,
    `user=%user%`, `listen=/run/hestia/fm/<user>.sock`,
    `open_basedir=/usr/share/filemanager/fm:/home/%user%`, `env[FM_ROOT]=/home/%user%`
@@ -410,7 +410,7 @@ hosting packages are instance state (panel-created, restore-writable), so they l
 is an include path for running code - except `share/hestia/sys-keys.json`. It is the one registry of
 every `hestia.conf` key with its class (`system` | `betreiber`) and default, and the repair
 (`include/syshealth.sh`), the panel's config emitter (`bin/h-list-sys-config`, feeding `$_SESSION` at
-every login) and the smoke read it in place through `include/sysreg.sh`. Deliberately no copy on the
+every login) and the smoke read it in place through the `sysreg_*` readers in `include/main.sh`. Deliberately no copy on the
 box: the copy is what drifted (`conf/defaults/system.conf` described a configuration the product had
 stopped having, 43 keys behind). The condition under which a file with login-wide effect may live in
 the tree is the gate: `sysreg_check` runs through `.gitea/tools/check-tree.sh` in CI on every PR, and
@@ -554,6 +554,14 @@ referenced the directory at all. No runtime migration exists or is needed - an u
 unpacks the tree over the old one without removing, so an updated box would keep a stale `func/`
 that nothing sources; per the no-migration-before-v1 rule the answer is a reinstall, not a shim.
 Deleting is always an explicit manifest entry, never derived from a comparison with the tarball.
+
+**By topic, not one file per helper (#1590).** 18 shell files instead of 36: the small ones went into the large ones
+by topic (`mail.sh` = sieve, autoreply and forward; `php.sh` = customer FPM, the CPU cap, ionCube and the file
+manager; the DNS drivers into `dns-provider.sh`). Three places load a part without `main.sh` and decide where it
+sits: the command help opens `main.sh` and answers `--help` before anything root-only runs, the login-name and
+port rules sit in `helper.sh` because the install wizard reads them before `main.sh` can run, and `php.sh` stays
+loadable on its own for the CPU-cap unit. The old files leave a box through the `0.46` `path_delete` entries;
+until those run, `upd_act_function_call` takes the newest file that defines a function, never a dropped one.
 
 ## 12. Backup storage: flat `/backup` (0755) -> per-customer folders (0711/0750)
 
@@ -726,7 +734,7 @@ the mailbox's Sieve script does. With a webmail vacation rule on top, a sender g
 the panel never shows what the customer set in the webmail.
 
 **HestiaRE.** With sieve, the panel writes the vacation rule into the mailbox's active script
-(`include/vacation.sh`, the parser and writer in `include/vacation.php`), in the format of the webmail
+(`include/mail.sh`, the parser and writer in `include/vacation.php`), in the format of the webmail
 that owns the script (Roundcube or Tachyon). A hand-written script or one with more than one vacation rule
 is read and never written. exim no longer answers at all since #1337 stage 2: its router and transport
 are gone, and the panel refuses an autoreply on a box without sieve.
@@ -854,7 +862,7 @@ session. A target that refuses bounces to the envelope sender, spam is forwarded
 the customer sets in the webmail never sees the forward. A catch-all may point anywhere, outside the domain included.
 
 **HestiaRE.** The panel writes the forward as one rule in the mailbox's active Sieve script, in the format of the
-webmail that owns it (`include/forward.sh`, the reader and writer in `include/forward.php`, the parser it shares with
+webmail that owns it (`include/mail.sh`, the reader and writer in `include/forward.php`, the parser it shares with
 the vacation in `include/sieve-rules.php`). The redirect leaves from the mailbox, so a refusal comes back there;
 spam stays in `.Spam`, or is dropped for forward-only. exim keeps a forward only where Sieve cannot hold it:
 `:blackhole:`, a script the webmail does not manage, a template from before v0.35. Never both, the target would

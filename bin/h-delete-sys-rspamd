@@ -11,8 +11,8 @@
 source /etc/hestia/hestia.env
 # shellcheck source=/usr/local/hestia/include/main.sh
 source $HESTIA/include/main.sh
-# shellcheck source=/usr/local/hestia/include/sieve.sh
-source $HESTIA/include/sieve.sh
+# shellcheck source=/usr/local/hestia/include/mail.sh
+source $HESTIA/include/mail.sh
 source_conf "$HESTIA/conf/hestia.conf"
 
 if [ "x$(id -u)" != 'x0' ]; then

@@ -6,9 +6,6 @@
 #                                                                           #
 #===========================================================================#
 
-# shellcheck source=/usr/local/hestia/include/identity.sh
-[ -f "$HESTIA/include/identity.sh" ] && source "$HESTIA/include/identity.sh"
-
 # The secondary user from its record, after the account so that the account stays first on the uid.
 rebuild_user_alias() {
 	local name md5 sshd=yes
@@ -369,8 +366,8 @@ rebuild_web_domain_conf() {
 
 	# A restore or rebuild recreates the log, and fail2ban only globs at jail start. Idempotent.
 	if [ -n "$FIREWALL_EXTENSION" ]; then
-		# shellcheck source=/usr/local/hestia/include/fail2ban.sh
-		source $HESTIA/include/fail2ban.sh
+		# shellcheck source=/usr/local/hestia/include/firewall.sh
+		declare -F fail2ban_apply > /dev/null 2>&1 || source "$HESTIA/include/firewall.sh"
 		fail2ban_watch_domain add "$domain"
 	fi
 
@@ -459,7 +456,7 @@ rebuild_web_domain_conf() {
 	# (nginx.botlimit.conf / botlimit.apache2.conf). Both self-guard and write nothing when unset.
 	type crowdsec_render_domain_fragment > /dev/null 2>&1 || source $HESTIA/include/crowdsec.sh
 	crowdsec_render_domain_fragment "$user" "$domain"
-	type botpolicy_render_domain_fragment > /dev/null 2>&1 || source $HESTIA/include/botpolicy.sh
+	type botpolicy_render_domain_fragment > /dev/null 2>&1 || source "$HESTIA/include/domain.sh"
 	botpolicy_render_domain_fragment "$user" "$domain"
 
 	# Adding proxy configuration (merged template renders both blocks into one .conf, #593)

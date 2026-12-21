@@ -961,29 +961,37 @@ parse_object_kv_list_non_eval() {
 
 # A record as our writers leave it, loaded without the PHP start a rebuild pays hundreds of times: ASCII, fields as
 # RECORD_FIELD_RE reads them, no key twice, none protected. Anything else returns 1 for object-parser.php, which has
-# the error messages. No regex: a caller's BASH_REMATCH survives the parse, and bash 5.2 cannot make it local.
+# the error messages. Split once at the quotes, so the time is linear in the record; and no regex: a caller's
+# BASH_REMATCH survives the parse, and bash 5.2 cannot make it local.
 _parse_object_kv_plain() {
-	local _r=$1 _k _v _p _i _seen=' ' _keys=() _vals=()
-	[[ $_r != *[![:ascii:]]* ]] || return 1
+	local _p _i _k _n _f=() _seen=' ' _keys=() _vals=()
+	[[ $1 != *[![:ascii:]]* && $1 != *$'\n'* ]] || return 1
+	[ -n "$1" ] || return 0
 	_p=" ${SOURCE_CONF_PROTECTED//$'\n'/ } $RECORD_ONLY_PROTECTED "
-	[ -n "$_r" ] && [ -z "${_p//[[:space:]]/}" ] && return 1
-	while [ -n "$_r" ]; do
-		_k=${_r%%=*}
+	[ -n "${_p//[[:space:]]/}" ] || return 1
+	# Parts alternate KEY= and value; a single trailing blank is a last part of its own.
+	IFS=\' read -r -a _f <<< "$1"
+	_n=${#_f[@]}
+	if [[ $1 == *\' ]]; then
+		((_n % 2 == 0)) || return 1
+	elif ((_n % 2 == 1)) && [ "${_f[_n - 1]}" = ' ' ]; then
+		((_n--))
+	else
+		return 1
+	fi
+	for ((_i = 0; _i < _n; _i += 2)); do
+		_k=${_f[_i]}
+		if ((_i > 0)); then
+			[[ $_k == ' '* ]] || return 1
+			_k=${_k# }
+		fi
+		[[ $_k == *= ]] || return 1
+		_k=${_k%=}
 		[[ $_k == [[:upper:]]* && $_k != *[![:upper:][:digit:]_]* ]] || return 1
 		case "$_p$_seen" in *" $_k "*) return 1 ;; esac
-		_r=${_r#"$_k="}
-		[[ $_r == \'*\'* ]] || return 1
-		_r=${_r#\'}
-		_v=${_r%%\'*}
-		_r=${_r#"$_v'"}
-		case "$_r" in
-			'') ;;
-			' '*) _r=${_r# } ;;
-			*) return 1 ;;
-		esac
 		_seen+="$_k "
 		_keys+=("$_k")
-		_vals+=("$_v")
+		_vals+=("${_f[_i + 1]}")
 	done
 	for _i in "${!_keys[@]}"; do
 		printf -v "${_keys[_i]}" '%s' "${_vals[_i]}" 2> /dev/null || return 1

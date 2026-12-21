@@ -394,7 +394,6 @@ fi
 # writes it, so a copy would be a second home that answers silently. HOMEDIR is the opposite case
 # (no registry entry, no writer, refused by source_conf) and sits with the constants.
 BACKUP_DISK_LIMIT=95
-BACKUP_LA_LIMIT=$(grep -c '^processor' /proc/cpuinfo)
 RRD_STEP=300
 HOMEDIR='/home'
 BIN=$HESTIA/bin
@@ -415,7 +414,6 @@ HESTIA_SSL="/etc/ssl/hestia"
 # Exim interpolates the SNI name into a path, so the filenames ARE the SNI names. Flat and exact,
 # never stripping a "mail." prefix: mail.kunde.de would strip to another customer's domain.
 MAIL_SNI_DIR="/etc/exim4/ssl"
-HESTIA_BACKUP="/root/hst_backups/$(date +%d%m%Y%H%M)"
 # CLI helpers run through the hestia-php wrapper (panel PHP version indirection)
 HESTIA_PHP="$SBIN/hestia-php"
 USER_DATA=$CONF_DIR/users/$user
@@ -432,7 +430,7 @@ SENDMAIL="$HESTIA/web/inc/mail-wrapper.php"
 HESTIA_GIT_REPO="https://raw.githubusercontent.com/hestiacp/hestiacp"
 HESTIA_THEMES="$HESTIA/web/css/src/themes"
 HESTIA_THEMES_CUSTOM="$HESTIA/web/css/src/themes/custom"
-SCRIPT="$(basename $0)"
+SCRIPT="${0##*/}"
 CHECK_RESULT_CALLBACK=""
 
 # Return codes
@@ -2741,9 +2739,11 @@ is_restart_format_valid() {
 
 check_backup_conditions() {
 	# Checking load average
+	local cores
+	cores=$(grep -c '^processor' /proc/cpuinfo)
 	la=$(awk -F'[. ]' '{print $1}' /proc/loadavg)
 	# i=0
-	while [ "$la" -ge "$BACKUP_LA_LIMIT" ]; do
+	while [ "$la" -ge "$cores" ]; do
 		echo -e "$(date "+%F %T") Load Average $la"
 		sleep 60
 		la=$(awk -F'[. ]' '{print $1}' /proc/loadavg)

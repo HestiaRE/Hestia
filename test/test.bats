@@ -39,7 +39,31 @@ function setup() {
     source $HESTIA/func/ip.sh
 }
 
+# Create the same relative path $fs_sub in /tmp and in the home folder of $user,
+# to detect v-*-fs-* commands that resolve a relative path against the wrong
+# folder (#6058). teardown removes both.
+function fs_relative_setup() {
+    fs_tmp=$(mktemp -d /tmp/hestia-fs-XXXXXX)
+    fs_sub=$(basename "$fs_tmp")
+    fs_home="$HOMEDIR/$user/$fs_sub"
+
+    mkdir "$fs_tmp/dir" "$fs_home" "$fs_home/dir"
+    echo 'from tmp' | tee "$fs_tmp/x" > "$fs_tmp/dir/f"
+    echo 'from home' | tee "$fs_home/x" > "$fs_home/dir/f"
+    chmod 644 "$fs_tmp/x" "$fs_home/x"
+    chown -R "$user:$user" "$fs_tmp" "$fs_home"
+
+    cd /tmp
+}
+
+function fs_relative_cleanup() {
+    [ -n "$fs_sub" ] || return 0
+    cd /
+    rm -rf "/tmp/$fs_sub" "$HOMEDIR/$user/$fs_sub" "$HOMEDIR/$user/$fs_sub.txt"
+}
+
 function teardown() {
+    fs_relative_cleanup
     rm -rf "${HESTIA:-/usr/local/hestia}/data/keys/apitestkey"*
     stats_symlink_cleanup
 }
@@ -602,6 +626,189 @@ function check_ip_not_banned(){
 		assert_file_not_exist /etc/systemd/system/$mount_file
 }
 
+# v-*-fs-* commands must resolve relative paths against the caller's working
+# directory, not against the directory user_exec runs from (#6058)
+@test "FS: Relative path v-add-fs-file" {
+    fs_relative_setup
+    run v-add-fs-file $user "$fs_sub/new"
+    assert_success
+    refute_output
+    assert_file_exist "$fs_tmp/new"
+    assert_file_not_exist "$fs_home/new"
+}
+
+@test "FS: Relative path v-add-fs-directory" {
+    fs_relative_setup
+    run v-add-fs-directory $user "$fs_sub/new"
+    assert_success
+    refute_output
+    assert_dir_exist "$fs_tmp/new"
+    assert_dir_not_exist "$fs_home/new"
+}
+
+@test "FS: Relative path v-delete-fs-file" {
+    fs_relative_setup
+    run v-delete-fs-file $user "$fs_sub/x"
+    assert_success
+    refute_output
+    assert_file_not_exist "$fs_tmp/x"
+    assert_file_exist "$fs_home/x"
+}
+
+@test "FS: Relative path v-delete-fs-directory" {
+    fs_relative_setup
+    run v-delete-fs-directory $user "$fs_sub/dir"
+    assert_success
+    refute_output
+    assert_dir_not_exist "$fs_tmp/dir"
+    assert_dir_exist "$fs_home/dir"
+}
+
+@test "FS: Relative path v-copy-fs-file" {
+    fs_relative_setup
+    run v-copy-fs-file $user "$fs_sub/x" "$fs_sub/new"
+    assert_success
+    refute_output
+    assert_file_exist "$fs_tmp/x"
+    assert_file_not_exist "$fs_home/new"
+    run cat "$fs_tmp/new"
+    assert_output 'from tmp'
+}
+
+@test "FS: Relative path v-copy-fs-directory" {
+    fs_relative_setup
+    run v-copy-fs-directory $user "$fs_sub/dir" "$fs_sub/new"
+    assert_success
+    refute_output
+    assert_dir_exist "$fs_tmp/dir"
+    assert_dir_not_exist "$fs_home/new"
+    run cat "$fs_tmp/new/f"
+    assert_output 'from tmp'
+}
+
+@test "FS: Relative path v-move-fs-file" {
+    fs_relative_setup
+    run v-move-fs-file $user "$fs_sub/x" "$fs_sub/new"
+    assert_success
+    refute_output
+    assert_file_not_exist "$fs_tmp/x"
+    assert_file_exist "$fs_home/x"
+    run cat "$fs_tmp/new"
+    assert_output 'from tmp'
+}
+
+@test "FS: Relative path v-move-fs-directory" {
+    fs_relative_setup
+    run v-move-fs-directory $user "$fs_sub/dir" "$fs_sub/new"
+    assert_success
+    refute_output
+    assert_dir_not_exist "$fs_tmp/dir"
+    assert_dir_exist "$fs_home/dir"
+    run cat "$fs_tmp/new/f"
+    assert_output 'from tmp'
+}
+
+@test "FS: Relative path v-change-fs-file-permission" {
+    fs_relative_setup
+    run v-change-fs-file-permission $user "$fs_sub/x" 0600
+    assert_success
+    run stat -c '%a' "$fs_tmp/x"
+    assert_output '600'
+    run stat -c '%a' "$fs_home/x"
+    assert_output '644'
+}
+
+@test "FS: Relative path v-check-fs-permission" {
+    fs_relative_setup
+    # Only readable when the path is resolved against /tmp
+    rm "$fs_home/x"
+    run v-check-fs-permission $user "$fs_sub/x"
+    assert_success
+    refute_output
+}
+
+@test "FS: Relative path v-open-fs-file" {
+    fs_relative_setup
+    run v-open-fs-file $user "$fs_sub/x"
+    assert_success
+    assert_output 'from tmp'
+}
+
+# These commands only accept paths in the home folder, so run them from a
+# subfolder of it
+@test "FS: Relative path v-get-fs-file-type" {
+    command -v file > /dev/null || skip 'file is not installed'
+    fs_relative_setup
+    cd "$fs_home"
+    run v-get-fs-file-type $user "dir/f"
+    assert_success
+    assert_output --partial 'text/plain'
+}
+
+@test "FS: Relative path v-list-fs-directory" {
+    fs_relative_setup
+    cd "$fs_home"
+    run v-list-fs-directory $user "dir"
+    assert_success
+    assert_line --regexp '^f\|.*\|f$'
+}
+
+@test "FS: Relative path v-search-fs-object" {
+    fs_relative_setup
+    cd "$fs_home"
+    run v-search-fs-object $user "f" "dir"
+    assert_success
+    assert_line --regexp '^f\|.*\|f$'
+}
+
+@test "FS: Relative path v-add-fs-archive" {
+    fs_relative_setup
+    run v-add-fs-archive $user "$fs_sub/new.tar.gz" "$fs_sub/x"
+    assert_success
+    refute_output
+    assert_file_not_exist "$fs_home/new.tar.gz"
+    run tar -xzOf "$fs_tmp/new.tar.gz"
+    assert_success
+    assert_output 'from tmp'
+}
+
+@test "FS: Relative path v-extract-fs-archive tar.gz" {
+    fs_relative_setup
+    tar -czf "$fs_tmp/new.tar.gz" -C "$fs_tmp" x
+    run v-extract-fs-archive $user "$fs_sub/new.tar.gz" "$fs_sub/out"
+    assert_success
+    refute_output
+    assert_dir_not_exist "$fs_home/out"
+    run cat "$fs_tmp/out/x"
+    assert_output 'from tmp'
+}
+
+@test "FS: v-extract-fs-archive 7z extracts into the destination folder" {
+    if ! command -v p7zip > /dev/null || ! command -v 7zr > /dev/null; then
+        skip 'p7zip is not installed'
+    fi
+    fs_relative_setup
+
+    # p7zip extracts into its working directory, also with absolute paths
+    echo 'from 7z' > "$fs_tmp/$fs_sub.txt"
+    (cd "$fs_tmp" && 7zr a abs.7z "$fs_sub.txt" && cp abs.7z rel.7z) > /dev/null
+    chown "$user:$user" "$fs_tmp/abs.7z" "$fs_tmp/rel.7z"
+
+    run v-extract-fs-archive $user "$fs_tmp/abs.7z" "$fs_tmp/abs"
+    assert_success
+    refute_output
+    assert_file_not_exist "$HOMEDIR/$user/$fs_sub.txt"
+    run cat "$fs_tmp/abs/$fs_sub.txt"
+    assert_output 'from 7z'
+
+    run v-extract-fs-archive $user "$fs_sub/rel.7z" "$fs_sub/rel"
+    assert_success
+    refute_output
+    assert_file_not_exist "$HOMEDIR/$user/$fs_sub.txt"
+    run cat "$fs_tmp/rel/$fs_sub.txt"
+    assert_output 'from 7z'
+}
+
 @test "User: Change user default ns" {
     run v-change-user-ns $user ns0.com ns1.com ns2.com ns3.com
     assert_success
@@ -854,6 +1061,24 @@ function check_ip_not_banned(){
   assert_output --partial "Error:"
   refute grep -q "$marker" "$HESTIA/log/auth.log"
   assert_file_contains "$HESTIA/log/auth.log" " api $ip failed to login"
+}
+
+@test "Access key: Comment with a line break is refused" {
+  run v-add-access-key $user '' $'first\nUSER admin\nPERMISSIONS admin\nlast'
+  assert_failure $E_INVALID
+}
+
+@test "Access key: Comment in a key file can't change the owner of the key" {
+  # A key file as it was written before the comment check refused line breaks
+  key="BATS$(random 16)"
+  install -d -m 750 "$HESTIA/data/access-keys"
+  printf "SECRET_ACCESS_KEY='%s'\nUSER='%s'\nPERMISSIONS=''\nCOMMENT='first\nUSER admin\nPERMISSIONS admin\nlast'\nTIME='00:00:00'\nDATE='2026-01-01'\n" \
+    "$(random 40)" "$user" > "$HESTIA/data/access-keys/$key"
+  run v-list-access-key "$key" json
+  rm -f "$HESTIA/data/access-keys/$key"
+  assert_success
+  assert_output --partial "\"USER\": \"$user\""
+  assert_output --partial '"PERMISSIONS": []'
 }
 
 #----------------------------------------------------------#
@@ -1146,6 +1371,41 @@ function check_ip_not_banned(){
     rm $HOMEDIR/$user/web/$domain/public_html/php-test.php
 }
 
+@test "WEB: Apache does not serve dotenv files" {
+    if [ "$WEB_SYSTEM" != "apache2" ]; then
+        skip "Apache is not installed"
+    fi
+
+    USER_DATA=$HESTIA/data/users/$user
+    local domain_ip=$(get_real_ip "$(get_object_value 'web' 'DOMAIN' "$domain" '$IP')")
+    local domain_idn=$(idn2 $domain)
+    local pub="$HOMEDIR/$user/web/$domain/public_html"
+
+    printf 'APP_SECRET=test\n' > "$pub/.env"
+    printf 'APP_SECRET=test\n' > "$pub/.env.production"
+    printf 'ok\n' > "$pub/dotenv-probe.txt"
+
+    run curl --silent --output /dev/null --write-out '%{http_code}' \
+        --resolve "${domain_idn}:${WEB_PORT}:${domain_ip}" \
+        "http://${domain_idn}:${WEB_PORT}/dotenv-probe.txt"
+    assert_success
+    assert_output "200"
+
+    run curl --silent --output /dev/null --write-out '%{http_code}' \
+        --resolve "${domain_idn}:${WEB_PORT}:${domain_ip}" \
+        "http://${domain_idn}:${WEB_PORT}/.env"
+    assert_success
+    assert_output "403"
+
+    run curl --silent --output /dev/null --write-out '%{http_code}' \
+        --resolve "${domain_idn}:${WEB_PORT}:${domain_ip}" \
+        "http://${domain_idn}:${WEB_PORT}/.env.production"
+    assert_success
+    assert_output "403"
+
+    rm "$pub/.env" "$pub/.env.production" "$pub/dotenv-probe.txt"
+}
+
 @test "WEB: phpMyAdmin with Firefox User-Agent" {
     # Regression test for https://github.com/hestiacp/hestiacp/issues/5617
     # The Firefox UA matches the $ar_support_425 regex map. Before the
@@ -1345,6 +1605,32 @@ function stats_ordinary_login() {
     run v-delete-web-domain-redirect $user $domain
     assert_success
     refute_output
+}
+
+@test "WEB: Add redirect with nginx special characters (invalid)" {
+    local char
+    for char in ';' '{' '}' '$' '"' "'" '\'; do
+        run v-add-web-domain-redirect $user $domain "https://www.$domain/a${char}b" 301
+        assert_failure $E_INVALID
+        assert_output --partial "Invalid redirect"
+
+        run v-add-web-domain-redirect $user $domain "www.$domain/a${char}b" 301
+        assert_failure $E_INVALID
+        assert_output --partial "Invalid redirect"
+    done
+
+    assert_file_not_exist "$HOMEDIR/$user/conf/web/$domain/nginx.conf_redirect"
+}
+
+@test "WEB: Add redirect with unsupported status code (invalid)" {
+    local code
+    for code in 200 404 1000 3011 abc; do
+        run v-add-web-domain-redirect $user $domain www.$domain "$code"
+        assert_failure $E_INVALID
+        assert_output --partial "Invalid redirect code"
+    done
+
+    assert_file_not_exist "$HOMEDIR/$user/conf/web/$domain/nginx.conf_redirect"
 }
 
 @test "WEB: Enable Fast CGI Cache" {
@@ -2726,6 +3012,50 @@ function delete_http3_firewall_rules() {
     fi
 }
 
+@test "WEB: Delete Let's Encrypt resets the flag when SSL is already disabled" {
+    run v-add-web-domain $user "le-$rootdomain"
+    assert_success
+    refute_output
+
+    sed -i "/^DOMAIN='le-$rootdomain'/ s/LETSENCRYPT='no'/LETSENCRYPT='yes'/" $HESTIA/data/users/$user/web.conf
+    run grep "^DOMAIN='le-$rootdomain'" $HESTIA/data/users/$user/web.conf
+    assert_output --partial " SSL='no'"
+    assert_output --partial " LETSENCRYPT='yes'"
+
+    run v-delete-letsencrypt-domain $user "le-$rootdomain" no
+    assert_success
+    refute_output
+
+    run grep "^DOMAIN='le-$rootdomain'" $HESTIA/data/users/$user/web.conf
+    assert_output --partial " LETSENCRYPT='no'"
+
+    run v-delete-web-domain $user "le-$rootdomain"
+    assert_success
+    refute_output
+}
+
+@test "MAIL: Delete Let's Encrypt resets the flag when SSL is already disabled" {
+    run v-add-mail-domain $user "le-$rootdomain"
+    assert_success
+    refute_output
+
+    sed -i "/^DOMAIN='le-$rootdomain'/ s/LETSENCRYPT='no'/LETSENCRYPT='yes'/" $HESTIA/data/users/$user/mail.conf
+    run grep "^DOMAIN='le-$rootdomain'" $HESTIA/data/users/$user/mail.conf
+    assert_output --partial " SSL='no'"
+    assert_output --partial " LETSENCRYPT='yes'"
+
+    run v-delete-letsencrypt-domain $user "le-$rootdomain" no yes
+    assert_success
+    refute_output
+
+    run grep "^DOMAIN='le-$rootdomain'" $HESTIA/data/users/$user/mail.conf
+    assert_output --partial " LETSENCRYPT='no'"
+
+    run v-delete-mail-domain $user "le-$rootdomain"
+    assert_success
+    refute_output
+}
+
 @test "Mail: Recount U_MAIL_SSL" {
     # A wrong counter must be set back to the number of mail domains with SSL
     sed -i "s/^U_MAIL_SSL=.*/U_MAIL_SSL='99'/" $HESTIA/data/users/$user/user.conf
@@ -2876,6 +3206,41 @@ function delete_http3_firewall_rules() {
 @test "MAIL: Change rate limit" {
     run v-change-mail-account-rate-limit $user $domain test 10
     assert_file_contains /etc/exim4/domains/$domain/limits "test@$domain:10"
+}
+
+@test "MAIL: Only root can write to the mail domain configuration directory" {
+    # The web server includes files from this directory as root, and dovecot
+    # runs the mail processes of every user with group mail
+    run stat -c '%U:%G %a' $HOMEDIR/$user/conf/mail/$domain
+    assert_success
+    assert_output 'root:mail 751'
+
+    run find $HOMEDIR/$user/conf/mail/$domain -maxdepth 1 -type f -perm /022
+    assert_success
+    refute_output
+
+    # exim and dovecot still have to read it
+    run stat -c '%G %a' $HOMEDIR/$user/conf/mail/$domain/passwd
+    assert_success
+    assert_output 'mail 640'
+
+    # A rebuild must not open it again
+    run v-rebuild-mail-domain $user $domain
+    assert_success
+    refute_output
+
+    run stat -c '%U:%G %a' $HOMEDIR/$user/conf/mail/$domain
+    assert_success
+    assert_output 'root:mail 751'
+
+    run find $HOMEDIR/$user/conf/mail/$domain -maxdepth 1 -type f -perm /022
+    assert_success
+    refute_output
+
+    # The web server configuration in it belongs to root
+    run find $HOMEDIR/$user/conf/mail/$domain -maxdepth 1 -type f -name '*.conf*' ! -user root
+    assert_success
+    refute_output
 }
 
 @test "MAIL: Delete account" {
@@ -3776,6 +4141,44 @@ echo   "1.2.3.4" >> $HESTIA/data/firewall/excludes.conf
 #                         PACKAGE                          #
 #----------------------------------------------------------#
 
+@test "Package: Add web domain aliases one by one when the alias limit is 1" {
+    sed "s/^WEB_ALIASES=.*/WEB_ALIASES='1'/" $HESTIA/data/packages/default.pkg > /tmp/package-onealias
+    run v-add-user-package /tmp/package-onealias onealias
+    rm /tmp/package-onealias
+    assert_success
+    refute_output
+
+    run v-change-user-package $user onealias
+    assert_success
+    refute_output
+
+    run v-add-web-domain $user "onealias-$rootdomain" '' yes none
+    assert_success
+    refute_output
+
+    run v-add-web-domain-alias $user "onealias-$rootdomain" "a1.onealias-$rootdomain"
+    assert_success
+    refute_output
+
+    # Existing aliases count towards the limit, not only the new one
+    run v-add-web-domain-alias $user "onealias-$rootdomain" "a2.onealias-$rootdomain"
+    assert_failure $E_LIMIT
+    assert_output --partial "WEB_ALIASES limit is reached"
+
+    run grep "^DOMAIN='onealias-$rootdomain'" $HESTIA/data/users/$user/web.conf
+    assert_success
+    assert_output --partial " ALIAS='a1.onealias-$rootdomain' "
+
+    run v-delete-web-domain $user "onealias-$rootdomain"
+    assert_success
+    refute_output
+
+    # The user is moved back to the default package
+    run v-delete-user-package onealias
+    assert_success
+    refute_output
+}
+
 @test "Package: Create new Package" {
     cp $HESTIA/data/packages/default.pkg /tmp/package
     run v-add-user-package /tmp/package hestiatest
@@ -3841,6 +4244,68 @@ echo   "1.2.3.4" >> $HESTIA/data/firewall/excludes.conf
     run grep "BANDWIDTH='unlimited'" $HESTIA/data/users/$user/user.conf
     assert_success
     assert_output --partial "unlimited"
+}
+
+@test "Package: Assign user to package with 0 web aliases" {
+    sed "s/^WEB_ALIASES=.*/WEB_ALIASES='0'/" $HESTIA/data/packages/default.pkg > /tmp/package-noalias
+    run v-add-user-package /tmp/package-noalias noalias
+    rm /tmp/package-noalias
+    assert_success
+    refute_output
+
+    run v-change-user-package $user noalias
+    assert_success
+    refute_output
+
+    run grep "^WEB_ALIASES=" $HESTIA/data/users/$user/user.conf
+    assert_success
+    assert_output "WEB_ALIASES='0'"
+}
+
+@test "Package: Add web domain without aliases when the alias limit is 0" {
+    run v-add-web-domain $user "noalias.$domain"
+    assert_success
+    refute_output
+
+    run v-delete-web-domain $user "noalias.$domain"
+    assert_success
+    refute_output
+}
+
+@test "Package: Add apex web domain without default alias when the alias limit is 0" {
+    run v-add-web-domain $user "noalias-$rootdomain"
+    assert_success
+    refute_output
+
+    # www.$domain must not be added as it would exceed the limit
+    run grep "^DOMAIN='noalias-$rootdomain'" $HESTIA/data/users/$user/web.conf
+    assert_success
+    assert_output --partial " ALIAS='' "
+
+    run v-delete-web-domain $user "noalias-$rootdomain"
+    assert_success
+    refute_output
+}
+
+@test "Package: Add web domain with an alias when the alias limit is 0" {
+    run v-add-web-domain $user "noalias.$domain" '' yes "www.noalias.$domain"
+    assert_failure $E_LIMIT
+    assert_output --partial "WEB_ALIASES limit is reached"
+
+    # The domain must not be created when the limit check fails
+    run v-list-web-domain $user "noalias.$domain"
+    assert_failure $E_NOTEXIST
+}
+
+@test "Package: Delete package with 0 web aliases" {
+    run v-delete-user-package noalias
+    assert_success
+    refute_output
+
+    # The user is moved back to the default package
+    run grep "^PACKAGE=" $HESTIA/data/users/$user/user.conf
+    assert_success
+    assert_output "PACKAGE='default'"
 }
 
 #----------------------------------------------------------#
@@ -4091,9 +4556,53 @@ EVIL='x'" > /tmp/backup_exclusions_unknownkey
     validate_database mysql $database $dbuser 1234
 }
 
+@test "Inventory: List users with domains and databases" {
+    run v-list-sys-inventory json
+    assert_success
+    echo "$output" | jq -e --arg u "$user" --arg d "$domain" --arg db "$database" '
+        .[$u].SUSPENDED == "no"
+        and .[$u].PACKAGE != ""
+        and (.[$u].U_DISK | test("^[0-9]+$"))
+        and .[$u].WEB[$d].SUSPENDED == "no"
+        and (.[$u].MAIL[$d].ACCOUNTS | test("^[0-9]+$"))
+        and .[$u].DNS[$d].SUSPENDED == "no"
+        and .[$u].DB[$db].TYPE == "mysql"'
+
+    # The certificate expiry is set for domains with SSL
+    ssl=$(echo "$output" | jq -r --arg u "$user" --arg d "$domain" '.[$u].WEB[$d].SSL')
+    if [ "$ssl" = "yes" ]; then
+        echo "$output" | jq -e --arg u "$user" --arg d "$domain" \
+            '.[$u].WEB[$d].SSL_NOT_AFTER | test("^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]{8}Z$")'
+    fi
+
+    # No contact data
+    refute_output --partial "CONTACT"
+    refute_output --partial "@"
+}
+
+@test "Inventory: List users in plain format" {
+    run v-list-sys-inventory plain
+    assert_success
+    tab=$'\t'
+    assert_line --regexp "^$user${tab}user${tab}$user${tab}no${tab}"
+    assert_line "$user${tab}db${tab}$database${tab}no${tab}mysql"
+}
+
+@test "Inventory: Invalid format" {
+    run v-list-sys-inventory csv
+    assert_failure $E_INVALID
+}
+
 @test "Suspend: Suspend user" {
     run v-suspend-user $user
     assert_success
+}
+
+@test "Inventory: Suspended user" {
+    run v-list-sys-inventory json
+    assert_success
+    echo "$output" | jq -e --arg u "$user" --arg d "$domain" \
+        '.[$u].SUSPENDED == "yes" and .[$u].WEB[$d].SUSPENDED == "yes"'
 }
 
 @test "Suspend: Check if login is disabled" {

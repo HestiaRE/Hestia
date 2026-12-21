@@ -156,7 +156,7 @@ r' "key"
 
 @test "is_domain_format_valid hestiacp.com." {
      run is_domain_format_valid 'mx.hestiacp.com.' "key"
-    assert_success
+    assert_failure $E_INVALID
 }
 
 @test "is_domain_format_valid LF." {
@@ -368,8 +368,8 @@ r'
     assert_success
 }
 
-@test "is_extention_format_valid test" {
-     run is_extention_format_valid 'c
+@test "is_extension_format_valid test" {
+     run is_extension_format_valid 'c
 1eshutdown
 r' "key"
     assert_failure $E_INVALID
@@ -547,4 +547,31 @@ r' "key"
 1eshutdown
 r' "key"
     assert_failure $E_INVALID
+}
+
+@test "is_comment_format_valid valid" {
+    run is_comment_format_valid 'My key 1_test-a.b' "comment"
+    assert_success
+}
+
+@test "is_comment_format_valid LF (Fail)" {
+    run is_comment_format_valid 'first
+USER admin
+last' "comment"
+    assert_failure $E_INVALID
+}
+
+@test "is_comment_format_valid tab (Fail)" {
+    run is_comment_format_valid $'first\tlast' "comment"
+    assert_failure $E_INVALID
+}
+
+@test "source_conf reads only KEY=value lines" {
+    conf="$BATS_TEST_TMPDIR/source_conf.conf"
+    printf "CONF_A='first'\nCONF_B='one\nCONF_A second\nCONF_C third\ntwo'\n  CONF_D = 'with spaces'\n" > "$conf"
+    unset CONF_A CONF_B CONF_C CONF_D
+    source_conf "$conf"
+    assert_equal "$CONF_A" 'first'
+    assert_equal "${CONF_C-unset}" 'unset'
+    assert_equal "$CONF_D" 'with spaces'
 }

@@ -76,3 +76,5 @@ e4fc2a604561667366c09a1f787e998cb98165b7
 00b9b53f46d91936e5b4c61300bba10aab4086be
 # [#1604] h-add-mail-domain: adding a relay no longer removes the pins
 128d04350e4754c5ce23c5c2da14726aa9be493b
+# [#1590] comments name the files the functions moved to
+44d0d5731ad205270dec82112f6a016c1599e0de

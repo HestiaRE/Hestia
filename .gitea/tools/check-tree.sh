@@ -107,6 +107,102 @@ check_protected_names_effective() {
 	fi
 }
 
+# source_conf skips a command's own top-level read of hestia.conf when main.sh just read it, so nothing may rebind a
+# registry key in between: main.sh after its read and every include those commands load (by loading them, sentinel
+# values), and the commands' own lines before their read (by name). Not covered: a key rebound under another name
+# (indirection, eval), and a key that is not in the registry.
+check_conf_read_once() {
+	local f T key keys n_cmd=0 incs='' line out cmdhits='' l m r
+	keys=$(sysreg_keys) || keys=''
+	if [ -z "$keys" ]; then
+		no "invariant: hestia.conf read once" "the registry gave no keys, so nothing was checked"
+		return
+	fi
+	for f in "$HESTIA"/bin/h-* "$HESTIA"/sbin/h-*; do
+		[ -e "$f" ] || continue
+		m=$(grep -nE '^[[:space:]]*source "?\$HESTIA/include/main\.sh' "$f" | head -1 | cut -d: -f1)
+		[ -n "$m" ] || continue
+		head -n "$((m - 1))" "$f" | grep -qE '^[[:space:]]*user=' && continue
+		r=$(tail -n "+$((m + 1))" "$f" | grep -nE 'source_conf "?\$HESTIA/conf/hestia\.conf' | head -1 | cut -d: -f1)
+		[ -n "$r" ] || continue
+		n_cmd=$((n_cmd + 1))
+		while IFS= read -r line; do
+			l=$(sed -nE 's|^[[:space:]]*source "?\$HESTIA/include/([A-Za-z0-9_.-]+\.sh)"?[[:space:]]*$|\1|p' <<< "$line")
+			if [ -n "$l" ]; then
+				case " $incs " in *" $l "*) ;; *) incs="$incs $l" ;; esac
+				continue
+			fi
+			for key in $keys; do
+				if [[ $line =~ (^|[^A-Za-z0-9_])$key(\[[^]]*\])?\+?= || $line =~ (read|-v)[[:space:]][^\;\|]*(^|[^A-Za-z0-9_])$key([^A-Za-z0-9_]|$) ]]; then
+					cmdhits="$cmdhits ${f#"$HESTIA"/}:$key"
+				fi
+			done
+		done < <(sed -n "$((m + 1)),$((m + r - 1))p" "$f")
+	done
+	if [ "$n_cmd" -eq 0 ] || [ -z "$incs" ]; then
+		no "invariant: hestia.conf read once" "found $n_cmd command(s) and no include between the reads, so nothing was checked"
+		return
+	fi
+	T=$(mktemp -d) || return
+	mkdir "$T/conf"
+	ln -s "$HESTIA/include" "$T/include"
+	ln -s "$HESTIA/share" "$T/share"
+	for key in $keys; do printf "%s='tree-sentinel-%s'\n" "$key" "$key"; done > "$T/conf/hestia.conf"
+	# ROOT_USER must be empty for main.sh to take its read: the sentinel there would stand for a set one.
+	sed -i "s/^ROOT_USER=.*/ROOT_USER=''/" "$T/conf/hestia.conf"
+	printf "WEB_SYSTEM=control\n" > "$T/control.sh"
+	out=$(
+		# Each key is named once, at the file that first rebinds it.
+		seen=' '
+		drift() {
+			local k v
+			d=''
+			for k in $keys; do
+				[ "$k" = ROOT_USER ] && continue
+				v=${!k-}
+				[ "$v" = "tree-sentinel-$k" ] && continue
+				case "$seen" in *" $k "*) continue ;; esac
+				seen+="$k "
+				d+=" $k"
+			done
+		}
+		unset user ROOT_USER
+		HESTIA=$T
+		# shellcheck source=include/main.sh
+		source "$T/include/main.sh" > /dev/null 2>&1
+		[ "${WEB_SYSTEM-}" = tree-sentinel-WEB_SYSTEM ] || {
+			echo "noread"
+			exit
+		}
+		drift
+		[ -z "$d" ] || echo "main.sh:$d"
+		for l in $incs; do
+			# shellcheck disable=SC1090  # the includes the commands load, derived above
+			source "$T/include/$l" > /dev/null 2>&1
+			drift
+			[ -z "$d" ] || echo "$l:$d"
+		done
+		WEB_SYSTEM=tree-sentinel-WEB_SYSTEM
+		seen=${seen/ WEB_SYSTEM / }
+		# shellcheck disable=SC1091
+		source "$T/control.sh"
+		drift
+		[ "$d" = ' WEB_SYSTEM' ] && echo "control-ok"
+	)
+	rm -rf "$T"
+	if [ "$out" = noread ]; then
+		no "invariant: hestia.conf read once" "main.sh did not read the sentinel conf, so nothing was checked"
+	elif [ "${out##*$'\n'}" != control-ok ]; then
+		no "invariant: hestia.conf read once" "the planted rebind was not seen, so the check proves nothing${out:+ ($out)}"
+	elif [ "$out" != control-ok ] || [ -n "$cmdhits" ]; then
+		out=${out%control-ok}
+		out=${out%$'\n'}
+		no "invariant: hestia.conf read once" "rebinds a hestia.conf key before a command's own read: ${out//$'\n'/ }$cmdhits"
+	else
+		ok "invariant: hestia.conf read once ($n_cmd commands, $(wc -w <<< "$incs") includes, $(wc -w <<< "$keys") keys)"
+	fi
+}
+
 check_secret_mode_seeds() {
 	local seed_dir seed_file smoke_dir smoke_file smoke="$HESTIA/bin/h-check-sys-smoke"
 	seed_dir=$(sed -n 's/^[[:space:]]*chmod \([0-7]\{3,4\}\) "\$(dirname "\$INSTALL_CONF")".*/\1/p' \
@@ -798,6 +894,7 @@ check_update_dispatcher
 check_update_callables_soft
 check_source_conf_guard
 check_protected_names_effective
+check_conf_read_once
 check_panel_catalogs
 check_secret_mode_seeds
 # GHSA-cr7q and the GHSA-xffx class were once guarded file by file; this covers both and every other file.

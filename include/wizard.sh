@@ -35,8 +35,6 @@ LOG_DIR="/var/log/hestia"
 # shellcheck source=include/helper.sh
 [ -f "${INSTALL_DIR}/include/helper.sh" ] && . "${INSTALL_DIR}/include/helper.sh"
 
-# Reserved-port set for the panel-port question, derived from the shipped configs (#730).
-
 # ── State ──────────────────────────────────────────────────
 HAS_WHIPTAIL=false
 OS=""

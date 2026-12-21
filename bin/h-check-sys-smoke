@@ -1375,7 +1375,7 @@ check_pool_tmp() {
 	fi
 }
 
-# Every customer's pools run in their own master per version (include/fpm.sh), so no two customers share an OPcache or
+# Every customer's pools run in their own master per version (include/php.sh), so no two customers share an OPcache or
 # APCu. Read from the box: the pool dirs under /etc/php/*/fpm/users, each socket's listener against the cgroup of the
 # customer's unit, and pool.d of every version master, which keeps only its dummy. Not covered: a customer's two
 # domains share their master on purpose, and the version master's dummy pool serves nobody.

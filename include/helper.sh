@@ -661,7 +661,7 @@ proc_visible_add() {
 }
 
 # ── login.defs guard rail for the panel UID band (#388) ─────────────────────
-# Keeps a bare useradd/adduser out of the band include/identity.sh allocates from; a
+# Keeps a bare useradd/adduser out of the band identity_allocate (include/main.sh) allocates from; a
 # foreign account inside it would collide with an allocation. SUB_UID_MAX has to be
 # raised too - the shipped 600100000 is below our highest range end (1048675999). No range of its own either: useradd
 # sorts /etc/subuid and /etc/subgid when it hands one out, and a docker companion's mapping lives in their order.

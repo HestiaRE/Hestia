@@ -180,7 +180,7 @@ crowdsec_apply() {
 		# A box that had the bouncer keeps no fragment that requires the missing module.
 		crowdsec_remove_nginx
 	fi
-	# Layer B (bot rate limiting) is include/botpolicy.sh; CrowdSec owns Layer A only.
+	# Layer B (bot rate limiting) is botpolicy in include/domain.sh; CrowdSec owns Layer A only.
 
 	# Only 'capi' keeps the central blocklist. mesh is local plus peer exchange, so it must not enrol either.
 	[ "$mode" = "capi" ] || crowdsec_disable_capi

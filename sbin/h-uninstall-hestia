@@ -48,7 +48,7 @@ for s in hestia-php caddy; do
 	systemctl disable "$s" 2> /dev/null || true
 done
 
-# Inline, not via include/limits.sh: --purge deletes the tree before this could source it.
+# Inline, not via include/php.sh: --purge deletes the tree before this could source it.
 # Left behind, the slice keeps its static default on customer PHP with nothing to recompute it.
 echo "[ * ] Removing the customer PHP cap..."
 systemctl disable --now hestia-customer-php-limit.service 2> /dev/null || true

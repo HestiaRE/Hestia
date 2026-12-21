@@ -159,7 +159,7 @@ customer_fpm_sync_user() {
 #
 # Defense in depth, not a per-customer limit: all customer php-fpm masters share one
 # slice, so a hammered site or a runaway PHP loop cannot take panel, mail, database
-# and ssh down with it. Each customer's own master (hestia-php<ver>-fpm@<user>, include/fpm.sh)
+# and ssh down with it. Each customer's own master (hestia-php<ver>-fpm@<user>, customer_fpm_sync)
 # names the slice in its unit and is a cgroup of its own inside it; the version masters
 # keep only their dummy pool and get it through the drop-in below.
 #

@@ -222,7 +222,7 @@ prepare_web_backend() {
 		backend_version=$(multiphp_default_version)
 	fi
 	[ -d "/etc/php/$backend_version/fpm/pool.d" ] || check_result "$E_NOTEXIST" "php-fpm $backend_version is not installed"
-	# The customer's own master reads this directory (include/fpm.sh).
+	# The customer's own master reads this directory (customer_fpm_sync in include/php.sh).
 	pool="/etc/php/$backend_version/fpm/users/$user"
 	# Reset per domain: apache refuses its whole configuration over an empty or tcp listener in the catch-all
 	# ProxyPassMatch, so a pool without a usable listen line keeps the deterministic socket and only its PHP fails.

@@ -1,5 +1,5 @@
 #!/bin/bash
-# DNS provider accounts and their drivers (include/dns-providers/<provider>.sh). An account is a root-only file
+# DNS provider accounts and their drivers (the dnsp_<provider>_* functions below). An account is a root-only file
 # under $CONF_DIR/dns, outside every backup: after a restore it is set up again. What the provider answered is
 # cached under /var/cache/hestia/dns-provider, recomputable and never backed up.
 
@@ -428,7 +428,7 @@ dnsp_acme_clear_locked() {
 		| cat - <(sed '/^$/d' <<< "$keep") | dnsp_write "$f"
 }
 
-# DNS provider driver: InterNetX AutoDNS, JSON API. Sourced by include/dns-provider.sh, which sets DNSP_KEY,
+# DNS provider driver: InterNetX AutoDNS, JSON API. dnsp_load sets DNSP_KEY,
 # DNSP_CONTEXT and DNSP_ACCOUNT. Key rights: zone query, 0202002 (stream), zone update bulk (PATCH); never the
 # zone update itself, whose PUT replaces the whole zone without locking.
 
@@ -548,7 +548,7 @@ dnsp_autodns_include() {
 	dnsp_autodns_req PATCH "/zone/$1/$2" "$body"
 }
 
-# DNS provider driver: NameSilo, API version 1 with JSON answers. Sourced by include/dns-provider.sh, which sets
+# DNS provider driver: NameSilo, API version 1 with JSON answers. dnsp_load sets
 # DNSP_KEY (the key from NameSilo's API Manager). The API takes the key only as a URL parameter and every operation
 # only as GET, so the whole URL goes to curl on stdin and never into an argument, a message or a log.
 
@@ -709,7 +709,7 @@ dnsp_namesilo_change() {
 	done <<< "$ops"
 }
 
-# DNS provider driver: OVHcloud, API 1.0. Sourced by include/dns-provider.sh, which sets DNSP_KEY (application key),
+# DNS provider driver: OVHcloud, API 1.0. dnsp_load sets DNSP_KEY (application key),
 # DNSP_SECRET (application secret), DNSP_CONSUMER (consumer key) and DNSP_REGION (eu, ca or us). Every request is
 # signed with the secret; the consumer key needs GET /domain/zone and GET, POST and DELETE /domain/zone/*.
 # A write reaches the name servers only with the zone's refresh, which ends every change.
@@ -924,7 +924,7 @@ dnsp_ovh_change() {
 	return "$rc"
 }
 
-# DNS provider driver: Porkbun, JSON API v3. Sourced by include/dns-provider.sh, which sets DNSP_KEY (API key, pk1_)
+# DNS provider driver: Porkbun, JSON API v3. dnsp_load sets DNSP_KEY (API key, pk1_)
 # and DNSP_SECRET (secret API key, sk1_). Key rights: read and dns. A domain answers only with API access on at
 # Porkbun (per domain, or Opt In All Domains); listAll's apiAccess does not show the latter, so only the records
 # call tells, and its refusal names the switch.

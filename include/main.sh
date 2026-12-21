@@ -3542,12 +3542,6 @@ identity_allocate() {
 # against each other.
 # RELEASE_BRANCH is `release` for the newest tag or a vX.Y pin. There are no channels.
 
-# main.sh reads sysreg.sh through $HESTIA, so the variable has to exist, not just a fallback inside
-# one path expression.
-# Probed by function, not by variable: a variable arrives from the environment too, and an exported
-# HESTIA_RELEASE_MIRROR then skipped this source and left version_ge undefined - which made the
-# updater's lower-bound check refuse with "this box is too old" instead of saying what was missing.
-
 RELEASE_REPO="HestiaRE/Hestia"
 RELEASE_API="https://api.github.com/repos/$RELEASE_REPO"
 RELEASE_DL="https://github.com/$RELEASE_REPO/releases/download"

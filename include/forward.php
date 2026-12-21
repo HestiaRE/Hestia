@@ -21,7 +21,7 @@ require __DIR__ . '/sieve-rules.php';
 const RULE_NAME = 'Forward';
 const FAILED_HEADER = 'X-Failed-Recipients';
 // Half of sieve_max_redirects (share/dovecot/*/sieve/90-sieve.conf), the rest is room for the customer's own.
-// Keep in step with FORWARD_MAX in include/forward.sh.
+// Keep in step with FORWARD_MAX in include/mail.sh.
 const MAX_TARGETS = 4;
 
 function is_word(string $s, array $tok, string $w): bool

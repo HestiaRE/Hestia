@@ -514,7 +514,8 @@ log_history() {
 	if [ "$log_user" = "system" ]; then
 		log=$HESTIA/log/activity.log
 	else
-		if ! $BIN/h-list-user "$log_user" > /dev/null; then
+		# h-list-user's two checks without its process start; the subshell keeps their exit from ending the caller.
+		if ! (user=$log_user && is_format_valid 'user' && is_object_valid 'user' 'USER' "$user") > /dev/null; then
 			return $E_NOTEXIST
 		fi
 		log=$CONF_DIR/users/$log_user/history.log

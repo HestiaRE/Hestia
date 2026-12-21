@@ -944,12 +944,44 @@ parse_object_kv_list_non_eval() {
 	done
 }
 
+# A record as our writers leave it, loaded without the PHP start a rebuild pays hundreds of times: ASCII, fields as
+# RECORD_FIELD_RE reads them, no key twice, none protected. Anything else returns 1 for object-parser.php, which has
+# the error messages. No regex: a caller's BASH_REMATCH survives the parse, and bash 5.2 cannot make it local.
+_parse_object_kv_plain() {
+	local _r=$1 _k _v _p _i _seen=' ' _keys=() _vals=()
+	[[ $_r != *[![:ascii:]]* ]] || return 1
+	_p=" ${SOURCE_CONF_PROTECTED//$'\n'/ } $RECORD_ONLY_PROTECTED "
+	[ -n "$_r" ] && [ -z "${_p//[[:space:]]/}" ] && return 1
+	while [ -n "$_r" ]; do
+		_k=${_r%%=*}
+		[[ $_k == [[:upper:]]* && $_k != *[![:upper:][:digit:]_]* ]] || return 1
+		case "$_p$_seen" in *" $_k "*) return 1 ;; esac
+		_r=${_r#"$_k="}
+		[[ $_r == \'*\'* ]] || return 1
+		_r=${_r#\'}
+		_v=${_r%%\'*}
+		_r=${_r#"$_v'"}
+		case "$_r" in
+			'') ;;
+			' '*) _r=${_r# } ;;
+			*) return 1 ;;
+		esac
+		_seen+="$_k "
+		_keys+=("$_k")
+		_vals+=("$_v")
+	done
+	for _i in "${!_keys[@]}"; do
+		printf -v "${_keys[_i]}" '%s' "${_vals[_i]}" 2> /dev/null || return 1
+	done
+}
+
 # Check if a object string with key values pairs has the correct format and load it afterwards
 _parse_object_kv_list_php() {
 	local str check_status validated_output
 	local IFS=$'\n'
 
 	str=${@//$'\n'/ }
+	_parse_object_kv_plain "$str" && return 0
 	validated_output=$(SOURCE_CONF_PROTECTED="$SOURCE_CONF_PROTECTED $RECORD_ONLY_PROTECTED" \
 		"$HESTIA_PHP" "$HESTIA/include/object-parser.php" row "$str")
 	check_status=$?

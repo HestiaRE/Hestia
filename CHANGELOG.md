@@ -13,6 +13,12 @@ the releases of the command audit, into another.
 
 ## Unreleased
 
+### Changed
+
+- **Reading a record no longer starts PHP** (#1590). A record as HestiaRE writes it is parsed in bash; anything
+  unusual still goes through the PHP parser with its checks and messages. Each read cost about 20 ms, and a rebuild
+  makes a dozen per domain: `h-list-sys-services` takes half the time, a web rebuild about a tenth less.
+
 ### Fixed
 
 - **Roundcube refused every page on Debian 12, Ubuntu 24.04 and Ubuntu 26.04 since v0.45** (#1610). The v0.45 pool fixed

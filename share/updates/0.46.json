@@ -1,0 +1,29 @@
+{
+  "version": "0.46",
+  "entries": [
+    {
+      "id": "roundcube-pool-error-reporting",
+      "description": "Roundcube opens again on Debian 12, Ubuntu 24.04 and Ubuntu 26.04: the 0.45 pool fixed error_reporting as an admin value, and Roundcube up to 1.6.11 refuses every page when it cannot set its own. The pool now presets it. The pool is ours alone (h-add-sys-roundcube copies it), so it is copied, not patched. Takes effect when the update starts the panel again",
+      "conditions": [
+        {
+          "type": "path_exists",
+          "path": "/etc/php/hestia/fpm/pool.d/roundcube.conf"
+        },
+        {
+          "type": "file_differs",
+          "source": "share/panel-php/pool.d/roundcube.conf",
+          "target": "/etc/php/hestia/fpm/pool.d/roundcube.conf"
+        }
+      ],
+      "action": {
+        "type": "file_copy",
+        "source": "share/panel-php/pool.d/roundcube.conf",
+        "target": "/etc/php/hestia/fpm/pool.d/roundcube.conf"
+      },
+      "paths": [
+        "/etc/php/hestia/fpm/pool.d/roundcube.conf"
+      ],
+      "reversible": true
+    }
+  ]
+}

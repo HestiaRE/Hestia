@@ -13,7 +13,12 @@ the releases of the command audit, into another.
 
 ## Unreleased
 
-_Nothing yet._
+### Fixed
+
+- **Roundcube refused every page on Debian 12, Ubuntu 24.04 and Ubuntu 26.04 since v0.45** (#1610). The v0.45 pool fixed
+  `error_reporting` as an admin value, and Roundcube up to 1.6.11 exits when it cannot set its own, showing only
+  "Wrong 'error_reporting' option value". The pool now presets the value instead; there Roundcube logs the OS PEAR's
+  deprecation again, as before v0.45. Debian 13 was not affected.
 
 ## v0.45 (2026-12-21)
 

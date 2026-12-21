@@ -6456,7 +6456,7 @@
         "pct": 63,
         "measured_at": "2026-11-06"
       },
-      "note": "GHSA-2xw3 hardening: is_no_quote_format on selectors before backup.pipe write."
+      "note": "GHSA-2xw3 hardening: is_selector_format_valid on selectors before backup.pipe write."
     },
     {
       "path": "h-schedule-user-restore-restic",

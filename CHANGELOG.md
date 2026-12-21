@@ -18,7 +18,9 @@ the releases of the command audit, into another.
 - **`include/` holds 18 shell files instead of 36** (#1590). The small libraries went into the large ones by topic,
   for instance sieve, autoreply and forward into `mail.sh`, customer FPM, the CPU cap, ionCube and the file manager
   into `php.sh`, and the DNS drivers into `dns-provider.sh`. Nothing changes in what the commands do. The update to
-  this release deletes the old files on the box, since unpacking a release never removes anything.
+  this release deletes the old files on the box, since unpacking a release never removes anything. A script of your
+  own that sources one of them (`include/fpm.sh`, `include/sieve.sh` and so on) finds nothing there afterwards and
+  has to load the new file named above.
 - **Every command loads faster, the firewall renders faster** (#1590). `main.sh` starts no process while it
   loads (about 4 ms off every command), `h-list-sys-config`, which the panel runs on every request, checks the key
   registry once, and the firewall render lowercases and joins its sets without a fork per value: 15 to 33 percent

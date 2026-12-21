@@ -28,7 +28,8 @@ source "$HESTIA/include/username.sh"
 # BACKUP_TEMP are absent on purpose; each is a legitimate key somewhere.
 SOURCE_CONF_PROTECTED="PATH IFS ENV BASH_ENV BASHOPTS SHELLOPTS CDPATH GLOBIGNORE PROMPT_COMMAND
 PS1 PS2 PS3 PS4 LD_PRELOAD LD_LIBRARY_PATH LD_AUDIT HISTFILE BASH_XTRACEFD FUNCNAME
-HESTIA HESTIA_PHP BIN SBIN CONF_DIR HOMEDIR USER_DATA SENDMAIL SOURCE_CONF_PROTECTED OBJECT_ROWS"
+HESTIA HESTIA_PHP BIN SBIN CONF_DIR HOMEDIR USER_DATA SENDMAIL SOURCE_CONF_PROTECTED OBJECT_ROWS
+_HESTIA_CONF_PID _HESTIA_CONF_SEEN"
 
 # The second floor: honest keys in a CONFIG, not fields in a RECORD. BACKUP is absent because it is
 # one (the archive name). user and crontab: sync_cron_jobs chowns $crontab to $user as root.
@@ -305,7 +306,18 @@ source "$HESTIA/include/sysreg.sh"
 
 source_conf() {
 	# A key is followed by "=", never a space alone, or a value holding a line break could bind a key of its own.
-	local line lhs rhs key_value='^ *([A-Za-z_][A-Za-z0-9_]*) *= *(.*)$'
+	local line lhs rhs key_value='^ *([A-Za-z_][A-Za-z0-9_]*) *= *(.*)$' now
+	# main.sh read hestia.conf for ROOT_USER, and the command reads it again at its top: that second parse is skipped,
+	# once, only from the command's top level in the same process and on unchanged content. Nothing a command runs
+	# before its own read may rebind a key of it; a read from inside a function, a re-read after a write, always runs.
+	if [ "${_HESTIA_CONF_PID:-}" = "$BASHPID" ] && [ "$1" = "$HESTIA/conf/hestia.conf" ] && [ "${FUNCNAME[1]:-}" = main ]; then
+		_HESTIA_CONF_PID=''
+		IFS= read -r -d '' now 2> /dev/null < "$1" || true
+		if [ "$now" = "$_HESTIA_CONF_SEEN" ]; then
+			unset _HESTIA_CONF_SEEN
+			return 0
+		fi
+	fi
 	while IFS= read -r line; do
 		if [[ $line =~ $key_value ]]; then
 			lhs=${BASH_REMATCH[1]}
@@ -373,6 +385,11 @@ if [ -z "${user+set}" ]; then
 		if [ -z "$HESTIA" ]; then
 			# shellcheck source=/etc/hestia/hestia.env
 			source /etc/hestia/hestia.env
+		fi
+		# Kept for source_conf, which skips the command's own read of this file right after, once, if unchanged.
+		if [ -f "$HESTIA/conf/hestia.conf" ]; then
+			IFS= read -r -d '' _HESTIA_CONF_SEEN < "$HESTIA/conf/hestia.conf" || true
+			_HESTIA_CONF_PID=$BASHPID
 		fi
 		source_conf "$HESTIA/conf/hestia.conf" # load config file
 	fi

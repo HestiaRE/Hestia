@@ -16,8 +16,6 @@ notify=${2-no}
 source /etc/hestia/hestia.env
 # shellcheck source=/usr/local/hestia/include/main.sh
 source $HESTIA/include/main.sh
-# shellcheck source=/usr/local/hestia/include/backup.sh
-source $HESTIA/include/backup.sh
 source_conf "$HESTIA/conf/hestia.conf"
 
 check_args '1' "$#" 'USER [NOTIFY]'

@@ -10,8 +10,6 @@ user=$1
 source /etc/hestia/hestia.env
 # shellcheck source=/usr/local/hestia/include/main.sh
 source $HESTIA/include/main.sh
-# shellcheck source=/usr/local/hestia/include/db.sh
-source $HESTIA/include/db.sh
 source_conf "$HESTIA/conf/hestia.conf"
 
 check_args '1' "$#" 'USER'

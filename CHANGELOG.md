@@ -20,7 +20,8 @@ the releases of the command audit, into another.
   makes a dozen per domain: `h-list-sys-services` takes half the time, a web rebuild about a tenth less. The default
   PHP version is read off the alternatives link instead of starting PHP to ask, and `h-log-action`, which nearly
   every change ends with, checks the user without starting `h-list-user` (107 -> 59 ms). The panel's log pages read
-  a line without six to nine `cut` starts per line: a full history took over two seconds.
+  a line without six to nine `cut` starts per line: a full history took over two seconds. `h-list-users list`, which
+  33 commands loop over, no longer reads every user's record to print the names (306 -> 43 ms with 30 customers).
 
 ### Fixed
 

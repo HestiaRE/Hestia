@@ -127,7 +127,6 @@ only_user_list() {
 		if [ ! -f "$CONF_DIR/users/$USER/user.conf" ]; then
 			continue
 		fi
-		source_conf "$CONF_DIR/users/$USER/user.conf"
 		echo "$USER"
 	done < <(grep '@' /etc/passwd | cut -f1 -d:)
 }

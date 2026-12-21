@@ -2791,8 +2791,14 @@ multiphp_versions() {
 }
 
 multiphp_default_version() {
-	# Get system wide default php version (set by update-alternatives)
-	local sys_phpversion=$(php -r "echo substr(phpversion(),0,3);")
+	local sys_phpversion bin
+	# The default update-alternatives set, read off the link rather than by starting PHP to ask.
+	bin=$(readlink -f "$(command -v php)")
+	if [[ ${bin##*/} =~ ^php([0-9]+\.[0-9]+)$ ]]; then
+		sys_phpversion=${BASH_REMATCH[1]}
+	else
+		sys_phpversion=$(php -r "echo substr(phpversion(),0,3);")
+	fi
 
 	# Fall back to the newest php that actually has fpm installed.
 	if [ ! -d "/etc/php/$sys_phpversion/fpm/pool.d/" ]; then

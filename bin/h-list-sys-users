@@ -15,10 +15,12 @@ source $HESTIA/include/main.sh
 source_conf "$HESTIA/conf/hestia.conf"
 
 json_list() {
-	objects=$("$BIN/h-list-users" 'list' | wc -w)
+	local users
+	mapfile -t users < <("$BIN/h-list-users" 'list')
+	objects=${#users[@]}
 	i=1
 	echo '['
-	while read -r user; do
+	for user in "${users[@]}"; do
 		json_escape user
 		if [ "$i" -lt "$objects" ]; then
 			printf '\t"%s",\n' "$user"
@@ -26,7 +28,7 @@ json_list() {
 			printf '\t"%s"\n' "$user"
 		fi
 		((++i))
-	done < <("$BIN/h-list-users" 'list')
+	done
 	echo "]"
 }
 

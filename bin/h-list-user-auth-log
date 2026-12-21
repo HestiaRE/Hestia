@@ -19,15 +19,16 @@ json_list() {
 	objects=$(echo "$logs" | wc -l)
 	echo "{"
 	for str in $logs; do
-		DATE=$(echo "$str" | cut -f 2 -d \')
-		TIME=$(echo "$str" | cut -f 4 -d \')
-		IP=$(echo "$str" | cut -f 6 -d \')
-		ACTION=$(echo "$str" | cut -f 8 -d \')
-		STATUS=$(echo "$str" | cut -f 10 -d \')
-		USER_AGENT=$(echo "$str" | cut -f 12 -d \')
-		SESSION=$(echo "$str" | cut -f 14 -d \')
-		ACTIVE=$(echo "$str" | cut -f 16 -d \')
-		ALIAS=$(echo "$str" | cut -f 18 -d \')
+		quote_fields "$str" 18
+		DATE=${QF[2]}
+		TIME=${QF[4]}
+		IP=${QF[6]}
+		ACTION=${QF[8]}
+		STATUS=${QF[10]}
+		USER_AGENT=${QF[12]}
+		SESSION=${QF[14]}
+		ACTIVE=${QF[16]}
+		ALIAS=${QF[18]}
 		json_escape i DATE TIME IP ACTION STATUS USER_AGENT SESSION ACTIVE ALIAS
 		printf '    "%s": {\n' "$i"
 		printf '            "DATE": "%s",\n' "$DATE"
@@ -55,14 +56,15 @@ shell_list() {
 	echo "DATE~TIME~IP~ACTION~STATUS~USER_AGENT~SESSION~ACTIVE"
 	echo "----~----~--~------~------~----------~-------~------"
 	for str in $logs; do
-		DATE=$(echo "$str" | cut -f 2 -d \')
-		TIME=$(echo "$str" | cut -f 4 -d \')
-		IP=$(echo "$str" | cut -f 6 -d \')
-		ACTION=$(echo "$str" | cut -f 8 -d \')
-		STATUS=$(echo "$str" | cut -f 10 -d \')
-		USER_AGENT=$(echo "$str" | cut -f 12 -d \')
-		SESSION=$(echo "$str" | cut -f 14 -d \')
-		ACTIVE=$(echo "$str" | cut -f 16 -d \')
+		quote_fields "$str" 16
+		DATE=${QF[2]}
+		TIME=${QF[4]}
+		IP=${QF[6]}
+		ACTION=${QF[8]}
+		STATUS=${QF[10]}
+		USER_AGENT=${QF[12]}
+		SESSION=${QF[14]}
+		ACTIVE=${QF[16]}
 		echo "$DATE~$TIME~$IP~$ACTION~$STATUS~$USER_AGENT~$SESSION~$ACTIVE"
 	done
 }
@@ -70,14 +72,15 @@ shell_list() {
 plain_list() {
 	IFS=$'\n'
 	for str in $logs; do
-		DATE=$(echo "$str" | cut -f 2 -d \')
-		TIME=$(echo "$str" | cut -f 4 -d \')
-		IP=$(echo "$str" | cut -f 6 -d \')
-		ACTION=$(echo "$str" | cut -f 8 -d \')
-		STATUS=$(echo "$str" | cut -f 10 -d \')
-		USER_AGENT=$(echo "$str" | cut -f 12 -d \')
-		SESSION=$(echo "$str" | cut -f 14 -d \')
-		ACTIVE=$(echo "$str" | cut -f 16 -d \')
+		quote_fields "$str" 16
+		DATE=${QF[2]}
+		TIME=${QF[4]}
+		IP=${QF[6]}
+		ACTION=${QF[8]}
+		STATUS=${QF[10]}
+		USER_AGENT=${QF[12]}
+		SESSION=${QF[14]}
+		ACTIVE=${QF[16]}
 		echo -e "$DATE\t$TIME\t$IP\t$ACTION\t$STATUS\t$USER_AGENT\t$SESSION\t$ACTIVE"
 	done
 }

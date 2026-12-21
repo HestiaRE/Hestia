@@ -179,6 +179,20 @@ cron_record_safe() {
 	return 0
 }
 
+# QF[1..MAX] = cut -d"'" -f 1..MAX of LINE without a fork per field; a line without a quote is every field, as in cut.
+quote_fields() { # LINE MAX
+	local _i _f=()
+	[[ $1 == *\'* ]] && IFS=\' read -r -a _f <<< "$1"
+	QF=()
+	for ((_i = 1; _i <= $2; _i++)); do
+		if [[ $1 == *\'* ]]; then
+			QF[_i]=${_f[_i - 1]-}
+		else
+			QF[_i]=$1
+		fi
+	done
+}
+
 is_protected_key() {
 	case " ${SOURCE_CONF_PROTECTED//$'\n'/ } " in *" $1 "*) return 0 ;; esac
 	return 1
@@ -514,7 +528,8 @@ log_history() {
 	if [ "$log_user" = "system" ]; then
 		log=$HESTIA/log/activity.log
 	else
-		if ! $BIN/h-list-user "$log_user" > /dev/null; then
+		# h-list-user's two checks without its process start; the subshell keeps their exit from ending the caller.
+		if ! (user=$log_user && is_format_valid 'user' && is_object_valid 'user' 'USER' "$user") > /dev/null; then
 			return $E_NOTEXIST
 		fi
 		log=$CONF_DIR/users/$log_user/history.log
@@ -944,12 +959,52 @@ parse_object_kv_list_non_eval() {
 	done
 }
 
+# A record as our writers leave it, loaded without the PHP start a rebuild pays hundreds of times: ASCII, fields as
+# RECORD_FIELD_RE reads them, no key twice, none protected. Anything else returns 1 for object-parser.php, which has
+# the error messages. Split once at the quotes, so the time is linear in the record; and no regex: a caller's
+# BASH_REMATCH survives the parse, and bash 5.2 cannot make it local.
+_parse_object_kv_plain() {
+	local _p _i _k _n _f=() _seen=' ' _keys=() _vals=()
+	[[ $1 != *[![:ascii:]]* && $1 != *$'\n'* ]] || return 1
+	[ -n "$1" ] || return 0
+	_p=" ${SOURCE_CONF_PROTECTED//$'\n'/ } $RECORD_ONLY_PROTECTED "
+	[ -n "${_p//[[:space:]]/}" ] || return 1
+	# Parts alternate KEY= and value; a single trailing blank is a last part of its own.
+	IFS=\' read -r -a _f <<< "$1"
+	_n=${#_f[@]}
+	if [[ $1 == *\' ]]; then
+		((_n % 2 == 0)) || return 1
+	elif ((_n % 2 == 1)) && [ "${_f[_n - 1]}" = ' ' ]; then
+		((_n--))
+	else
+		return 1
+	fi
+	for ((_i = 0; _i < _n; _i += 2)); do
+		_k=${_f[_i]}
+		if ((_i > 0)); then
+			[[ $_k == ' '* ]] || return 1
+			_k=${_k# }
+		fi
+		[[ $_k == *= ]] || return 1
+		_k=${_k%=}
+		[[ $_k == [[:upper:]]* && $_k != *[![:upper:][:digit:]_]* ]] || return 1
+		case "$_p$_seen" in *" $_k "*) return 1 ;; esac
+		_seen+="$_k "
+		_keys+=("$_k")
+		_vals+=("${_f[_i + 1]}")
+	done
+	for _i in "${!_keys[@]}"; do
+		printf -v "${_keys[_i]}" '%s' "${_vals[_i]}" 2> /dev/null || return 1
+	done
+}
+
 # Check if a object string with key values pairs has the correct format and load it afterwards
-_parse_object_kv_list_php() {
+_parse_object_kv_list() {
 	local str check_status validated_output
 	local IFS=$'\n'
 
 	str=${@//$'\n'/ }
+	_parse_object_kv_plain "$str" && return 0
 	validated_output=$(SOURCE_CONF_PROTECTED="$SOURCE_CONF_PROTECTED $RECORD_ONLY_PROTECTED" \
 		"$HESTIA_PHP" "$HESTIA/include/object-parser.php" row "$str")
 	check_status=$?
@@ -989,7 +1044,7 @@ object_row_load() {
 # MIN='...' in the working directory, reachable wherever a customer chooses the directory a h-* runs
 # in. Unquoted also collapses whitespace inside a value.
 parse_object_kv_list() {
-	_parse_object_kv_list_php "$@"
+	_parse_object_kv_list "$@"
 }
 
 # Check if object is suspended
@@ -2759,8 +2814,14 @@ multiphp_versions() {
 }
 
 multiphp_default_version() {
-	# Get system wide default php version (set by update-alternatives)
-	local sys_phpversion=$(php -r "echo substr(phpversion(),0,3);")
+	local sys_phpversion bin
+	# The default update-alternatives set, read off the link rather than by starting PHP to ask.
+	bin=$(readlink -f "$(command -v php)")
+	if [[ ${bin##*/} =~ ^php([0-9]+\.[0-9]+)$ ]]; then
+		sys_phpversion=${BASH_REMATCH[1]}
+	else
+		sys_phpversion=$(php -r "echo substr(phpversion(),0,3);")
+	fi
 
 	# Fall back to the newest php that actually has fpm installed.
 	if [ ! -d "/etc/php/$sys_phpversion/fpm/pool.d/" ]; then

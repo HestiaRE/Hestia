@@ -22,6 +22,15 @@ source /etc/hestia/hestia.env
 source $HESTIA/include/main.sh
 source_conf "$HESTIA/conf/hestia.conf"
 
+# Get next cron job id
+get_next_cronjob() {
+	if [ -z "$job" ]; then
+		curr_str=$(grep "JOB=" $USER_DATA/cron.conf | cut -f 2 -d \' \
+			| sort -n | tail -n1)
+		job="$((curr_str + 1))"
+	fi
+}
+
 # After the includes: the encoder lives in main.sh, and called earlier it yields an empty command.
 cron_command=$(record_value_encode "$cron_command")
 

@@ -210,50 +210,6 @@ PACKAGE_KEYS="WEB_TEMPLATE BACKEND_TEMPLATE PROXY_TEMPLATE WEB_DOMAINS WEB_ALIAS
 DATABASES CRON_JOBS DISK_QUOTA DOCKER_LIMIT BANDWIDTH SHELL BACKUPS BACKUPS_MODE BACKUPS_STAGE"
 PACKAGE_KEYS=${PACKAGE_KEYS//$'\n'/ }
 
-# An archived record is hostile input, so only registry-known keys reach the instance. Catches what
-# the floors above cannot: names legitimate in another file (ROOT_USER in hestia.conf, REPO in
-# restic.conf). A filter that keeps nothing fails rather than install an empty record.
-copy_record_filtered() {
-	local _src="$1" _dst="$2" _type="$3" _allow _lhs _line _kept=0 _tmp
-	command -v syshealth_known_keys > /dev/null 2>&1 || return 1
-	_allow=" $(syshealth_known_keys "$_type") " || return 1
-	[ -n "${_allow// /}" ] || return 1
-	[ -f "$_src" ] || return 1
-	_tmp=$(mktemp "$_dst.XXXXXX") || return 1
-	while IFS= read -r _line || [ -n "$_line" ]; do
-		[ -n "${_line// /}" ] || continue
-		_lhs=${_line%%=*}
-		case "$_allow" in
-			*" $_lhs "*) ;;
-			*)
-				echo "Warning: dropping unknown key '$_lhs' from the archived $_type record" >&2
-				continue
-				;;
-		esac
-		# Readers source these records: one quoted field per line, or a second key or text after the quote comes along.
-		if ! record_line_valid "$_line" || [ "$(record_keys "$_line")" != "$_lhs" ]; then
-			echo "Warning: dropping a malformed '$_lhs' line from the archived $_type record" >&2
-			continue
-		fi
-		# Counters and limits reach bash arithmetic, which evaluates a subscript in a value.
-		case " $USER_NUMERIC_KEYS " in
-			*" $_lhs "*)
-				if [[ "$_type" =~ ^(user|package)$ ]] && ! [[ "$(record_field "$_line" "$_lhs")" =~ ^([0-9]*|unlimited)$ ]]; then
-					echo "Warning: dropping a non-numeric '$_lhs' from the archived $_type record" >&2
-					continue
-				fi
-				;;
-		esac
-		printf '%s\n' "$_line" >> "$_tmp"
-		_kept=$((_kept + 1))
-	done < "$_src"
-	if [ "$_kept" -eq 0 ]; then
-		rm -f "$_tmp"
-		return 1
-	fi
-	chmod 660 "$_tmp" && mv -f "$_tmp" "$_dst"
-}
-
 # user_notes_install SRC DIR [ORIGIN]: the admin's notes from SRC as DIR/notes.txt, CR and trailing blank lines dropped;
 # empty removes them. rc 2 with the reason on stderr for more than 64 KiB, a control byte but tab and newline, or not
 # UTF-8. ORIGIN (a tar archive restored from) is noted in notes-restored.conf until an admin saves them again: a
@@ -474,25 +430,6 @@ E_UPDATE=19
 E_RESTART=20
 E_BACKUP=22
 
-# Detect operating system
-detect_os() {
-	if [ -e "/etc/os-release" ]; then
-		get_os_type=$(grep "^ID=" /etc/os-release | cut -f 2 -d '=')
-		if [ "$get_os_type" = "ubuntu" ]; then
-			if [ -e '/usr/bin/lsb_release' ]; then
-				OS_VERSION="$(lsb_release -s -r)"
-				OS_TYPE='Ubuntu'
-			fi
-		elif [ "$get_os_type" = "debian" ]; then
-			OS_TYPE='Debian'
-			OS_VERSION=$(grep -o "[0-9]\{1,2\}" /etc/debian_version | head -n1)
-		fi
-	else
-		OS_TYPE="Unsupported OS"
-		OS_VERSION="Unknown"
-	fi
-}
-
 # Generate time stamp
 new_timestamp() {
 	time_n_date=$(date +'%T %F')
@@ -522,50 +459,6 @@ log_event() {
 	else
 		echo "$LOG_TIME $2 [Error $1]" >> $HESTIA/log/error.log
 	fi
-}
-
-# Log user history
-log_history() {
-	message=${1//\'/\´} # Avoid single quotes broken the log
-	evt_level=${2:-$event_level}
-	log_user=${3-$user}
-	evt_category=${4:-$event_category}
-
-	# Set default event level and category if not specified
-	if [ -z "$evt_level" ]; then
-		evt_level="Info"
-	fi
-	if [ -z "$evt_category" ]; then
-		evt_category="System"
-	fi
-
-	# Log system events to system log file
-	if [ "$log_user" = "system" ]; then
-		log=$HESTIA/log/activity.log
-	else
-		# h-list-user's two checks without its process start; the subshell keeps their exit from ending the caller.
-		if ! (user=$log_user && is_format_valid 'user' && is_object_valid 'user' 'USER' "$user") > /dev/null; then
-			return $E_NOTEXIST
-		fi
-		log=$CONF_DIR/users/$log_user/history.log
-	fi
-	touch $log
-
-	if [ '300' -lt "$(wc -l $log | cut -f 1 -d ' ')" ]; then
-		tail -n 250 $log > $log.moved
-		mv -f $log.moved $log
-		chmod 660 $log
-	fi
-
-	if [ -z "$date" ]; then
-		time_n_date=$(date +'%T %F')
-		time=$(echo "$time_n_date" | cut -f 1 -d \ )
-		date=$(echo "$time_n_date" | cut -f 2 -d \ )
-	fi
-
-	curr_str=$(tail -n1 $log | grep "ID=" --text | cut -f2 -d \')
-	id="$((curr_str + 1))"
-	echo "ID='$id' DATE='$date' TIME='$time' LEVEL='$evt_level' CATEGORY='$evt_category' MESSAGE='$message'" >> $log
 }
 
 # Result checker
@@ -848,15 +741,6 @@ restic_repo_base() {
 	[ -n "$_repo" ] || return 1
 	case "$_repo" in */ | *:) ;; *) _repo="$_repo/" ;; esac
 	echo "$_repo"
-}
-
-# Only an absolute path is a local repository. rclone:, sftp:, rest: and s3: are not paths, so a glob
-# over one stays literal and an rm -rf removes nothing while the caller believes it deleted; a
-# relative path resolves against whatever directory the command started in. Anything unrecognised
-# counts as remote, the safe direction to be wrong in for a destructive command.
-restic_repo_is_local() {
-	case "$1" in /*) return 0 ;; esac
-	return 1
 }
 
 is_restic_repo_configured() {
@@ -1409,14 +1293,6 @@ user_second_accounts() {
 	user_alias_account
 }
 
-# Whether the user comes first among the names on its uid. getpwuid answers with the first, and ls, the file
-# manager and the vacation check (stat %U) take that name for the owner.
-user_first_on_uid() {
-	local uid
-	uid=$(id -u "$user" 2> /dev/null) || return 1
-	[ "$(getent passwd "$uid" | cut -d : -f 1)" = "$user" ]
-}
-
 get_user_value() {
 	grep "^${1//$/}=" $USER_DATA/user.conf | head -1 | awk -F "'" '{print $2}'
 }
@@ -1612,15 +1488,6 @@ recalc_user_bandwidth_usage() {
 	usage=$(record_sum_field "$USER_DATA/web.conf" U_BANDWIDTH)
 	old=$(grep "U_BANDWIDTH='" $USER_DATA/user.conf | cut -f 2 -d \')
 	sed -i "s/U_BANDWIDTH='$old'/U_BANDWIDTH='$usage'/g" $USER_DATA/user.conf
-}
-
-# Get next cron job id
-get_next_cronjob() {
-	if [ -z "$job" ]; then
-		curr_str=$(grep "JOB=" $USER_DATA/cron.conf | cut -f 2 -d \' \
-			| sort -n | tail -n1)
-		job="$((curr_str + 1))"
-	fi
 }
 
 # Sort cron jobs by id
@@ -1931,68 +1798,11 @@ sys_main_route() {
 	ip -"$1" -j route get "$dst" 2> /dev/null | jq -r --arg f "$2" '.[0][$f] // empty' 2> /dev/null || true
 }
 
-# NAT of every v4 record, probed with that record as source: one probe along the default route only speaks for
-# the address it left from. Answer = own address clears, another public one not on the box sets, no answer keeps.
-# Clears run first, so a stale NAT cannot block the record it belongs to; a NAT another record holds stays there.
-# The main address goes first: of several records behind one public address it takes the NAT, as new domains do.
-# rc 0 with a NAT on the box afterwards, 1 without, 2 when no probe answered at all.
-nat_detect() {
-	local f g addr pub held main order='' answered=1
-	local -A ans=()
-	main=$(sys_main_route 4 prefsrc)
-	for f in "$CONF_DIR"/ips/*; do
-		[ -f "$f" ] || continue
-		addr=${f##*/}
-		case "$addr" in *:*) continue ;; esac
-		pub=$(public_ipv4 "$addr") || continue
-		answered=0
-		ans[$addr]=$pub
-		if [ "$addr" = "$main" ]; then
-			order="$addr $order"
-		else
-			order="$order $addr"
-		fi
-	done
-	for addr in $order; do
-		[ "${ans[$addr]}" = "$addr" ] && nat_set "$addr" ''
-	done
-	for addr in $order; do
-		pub=${ans[$addr]}
-		[ "$pub" = "$addr" ] || [ -e "$CONF_DIR/ips/$pub" ] && continue
-		held=''
-		for g in "$CONF_DIR"/ips/*; do
-			[ -f "$g" ] || continue
-			[ "${g##*/}" != "$addr" ] && grep -qxF "NAT='$pub'" "$g" && held=1 && break
-		done
-		[ -n "$held" ] || nat_set "$addr" "$pub"
-	done
-	[ "$answered" = 0 ] || return 2
-	for f in "$CONF_DIR"/ips/*; do
-		[ -f "$f" ] || continue
-		grep -q "^NAT='[^']" "$f" && return 0
-	done
-	return 1
-}
-
 # NAT of IP record $1 to $2 (empty clears), only when it differs: the change command rewrites the records naming it.
 nat_set() {
 	local cur
 	cur=$(sed -n "s/^NAT='\([^']*\)'.*/\1/p" "$CONF_DIR/ips/$1" | head -n1)
 	[ "$cur" = "$2" ] || "$BIN/h-change-sys-ip-nat" "$1" "$2" > /dev/null 2>&1
-}
-
-# A NAT address goes stale without the boot run. Added once, so a re-run keeps the admin's lines; only a bare
-# exit 0 moves to the end.
-nat_boot_entry_ensure() {
-	touch /etc/rc.local
-	grep -q '^#!' /etc/rc.local || echo '#!/bin/sh' >> /etc/rc.local
-	if ! grep -qxF "$HESTIA/bin/h-update-sys-ip" /etc/rc.local; then
-		sed -i '/^exit 0$/d' /etc/rc.local
-		echo "$HESTIA/bin/h-update-sys-ip" >> /etc/rc.local
-		echo "exit 0" >> /etc/rc.local
-	fi
-	chmod +x /etc/rc.local
-	systemctl enable rc-local > /dev/null 2>&1 || true
 }
 
 is_ip46_format_valid() {
@@ -2150,14 +1960,6 @@ is_common_format_spaces_valid() {
 is_no_new_line_format() {
 	if [[ "$1" == *$'\n'* ]]; then
 		check_result "$E_INVALID" "invalid value :: contains a line break"
-	fi
-}
-
-# Restore-queue selector guard: block only ' and CR/LF (they escape a single-quoted field in
-# the executed backup.pipe, GHSA-2xw3); comma-lists/'*'/'no'/paths must still pass.
-is_no_quote_format() {
-	if [[ "$1" == *\'* ]] || [[ "$1" == *$'\n'* ]] || [[ "$1" == *$'\r'* ]]; then
-		check_result "$E_INVALID" "invalid $2 format :: quotes and line breaks are not allowed"
 	fi
 }
 
@@ -2767,53 +2569,6 @@ check_backup_conditions() {
 	done
 }
 
-# Define download function
-download_file() {
-	local url=$1
-	local destination=$2
-	local force=$3
-
-	# Default destination is the curent working directory
-	local dstopt=""
-
-	if [ -n "$(echo "$url" | grep -E "\.(gz|gzip|bz2|zip|xz)$")" ]; then
-		# When an archive file is downloaded it will be first saved localy
-		dstopt="--directory-prefix=$ARCHIVE_DIR"
-		local is_archive="true"
-		local filename="${url##*/}"
-		if [ -z "$filename" ]; then
-			echo >&2 "[!] No filename was found in url, exiting ($url)"
-			exit 1
-		fi
-		if [ -n "$force" ] && [ -f "$ARCHIVE_DIR/$filename" ]; then
-			rm -f $ARCHIVE_DIR/$filename
-		fi
-	elif [ -n "$destination" ]; then
-		# Plain files will be written to specified location
-		dstopt="-O $destination"
-	fi
-	# check for corrupted archive
-	if [ -f "$ARCHIVE_DIR/$filename" ] && [ "$is_archive" = "true" ]; then
-		tar -tzf "$ARCHIVE_DIR/$filename" > /dev/null 2>&1
-		if [ $? -ne 0 ]; then
-			echo >&2 "[!] Archive $ARCHIVE_DIR/$filename is corrupted, redownloading"
-			rm -f $ARCHIVE_DIR/$filename
-		fi
-	fi
-
-	if [ ! -f "$ARCHIVE_DIR/$filename" ]; then
-		wget $url -q $dstopt --show-progress --progress=bar:force --limit-rate=3m
-	fi
-
-	if [ -n "$destination" ] && [ "$is_archive" = "true" ]; then
-		if [ "$destination" = "-" ]; then
-			cat "$ARCHIVE_DIR/$filename"
-		elif [ -d "$(dirname $destination)" ]; then
-			cp "$ARCHIVE_DIR/$filename" "$destination"
-		fi
-	fi
-}
-
 multiphp_count() {
 	$BIN/h-list-sys-php plain | wc -l
 }
@@ -2944,18 +2699,6 @@ sys_config_keys() {
 	echo apache2 cron exim4 fail2ban hestia ssh nginx proftpd clamd mysql mariadb postgresql postgresql-hba
 	echo dovecot dovecot-1 dovecot-2 dovecot-3 dovecot-4 dovecot-5 dovecot-6 dovecot-7 dovecot-8 php
 	for v in ${SYS_CONFIG_PHP:-$("$BIN/h-list-sys-php" plain 2> /dev/null)}; do echo "php-$v"; done
-}
-
-is_hestia_package() {
-	check=false
-	for pkg in $1; do
-		if [ "$pkg" == "$2" ]; then
-			check="true"
-		fi
-	done
-	if [ "$check" != "true" ]; then
-		check_result $E_INVALID "$2 package is not controlled by hestiacp"
-	fi
 }
 
 # run a command as $user with dropped privileges

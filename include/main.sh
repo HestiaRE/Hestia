@@ -999,7 +999,7 @@ _parse_object_kv_plain() {
 }
 
 # Check if a object string with key values pairs has the correct format and load it afterwards
-_parse_object_kv_list_php() {
+_parse_object_kv_list() {
 	local str check_status validated_output
 	local IFS=$'\n'
 
@@ -1044,7 +1044,7 @@ object_row_load() {
 # MIN='...' in the working directory, reachable wherever a customer chooses the directory a h-* runs
 # in. Unquoted also collapses whitespace inside a value.
 parse_object_kv_list() {
-	_parse_object_kv_list_php "$@"
+	_parse_object_kv_list "$@"
 }
 
 # Check if object is suspended

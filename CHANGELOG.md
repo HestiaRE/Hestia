@@ -19,7 +19,8 @@ the releases of the command audit, into another.
   unusual still goes through the PHP parser with its checks and messages. Each read cost about 20 ms, and a rebuild
   makes a dozen per domain: `h-list-sys-services` takes half the time, a web rebuild about a tenth less. The default
   PHP version is read off the alternatives link instead of starting PHP to ask, and `h-log-action`, which nearly
-  every change ends with, checks the user without starting `h-list-user` (107 -> 59 ms).
+  every change ends with, checks the user without starting `h-list-user` (107 -> 59 ms). The panel's log pages read
+  a line without six to nine `cut` starts per line: a full history took over two seconds.
 
 ### Fixed
 

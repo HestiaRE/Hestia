@@ -21,12 +21,13 @@ json_list() {
 	objects=$(echo "$logs" | wc -l)
 	echo "{"
 	for str in $logs; do
-		ID=$(echo "$str" | cut -f 2 -d \')
-		DATE=$(echo "$str" | cut -f 4 -d \')
-		TIME=$(echo "$str" | cut -f 6 -d \')
-		LEVEL=$(echo "$str" | cut -f 8 -d \')
-		CATEGORY=$(echo "$str" | cut -f 10 -d \')
-		MESSAGE=$(echo "$str" | cut -f 12 -d \')
+		quote_fields "$str" 12
+		ID=${QF[2]}
+		DATE=${QF[4]}
+		TIME=${QF[6]}
+		LEVEL=${QF[8]}
+		CATEGORY=${QF[10]}
+		MESSAGE=${QF[12]}
 		json_escape ID DATE TIME LEVEL CATEGORY MESSAGE
 		printf '    "%s": {\n' "$ID"
 		printf '        "DATE": "%s",\n' "$DATE"
@@ -50,12 +51,13 @@ shell_list() {
 	echo "ID~DATE~TIME~LEVEL~CATEGORY~MESSAGE"
 	echo "----~----~----~-----~--------~-------"
 	for str in $logs; do
-		ID=$(echo "$str" | cut -f 2 -d \')
-		DATE=$(echo "$str" | cut -f 4 -d \')
-		TIME=$(echo "$str" | cut -f 6 -d \')
-		LEVEL=$(echo "$str" | cut -f 8 -d \')
-		CATEGORY=$(echo "$str" | cut -f 10 -d \')
-		MESSAGE=$(echo "$str" | cut -f 12 -d \')
+		quote_fields "$str" 12
+		ID=${QF[2]}
+		DATE=${QF[4]}
+		TIME=${QF[6]}
+		LEVEL=${QF[8]}
+		CATEGORY=${QF[10]}
+		MESSAGE=${QF[12]}
 		echo "$ID~$DATE~$TIME~$LEVEL~$CATEGORY~$MESSAGE"
 	done
 }
@@ -63,12 +65,13 @@ shell_list() {
 plain_list() {
 	IFS=$'\n'
 	for str in $logs; do
-		ID=$(echo "$str" | cut -f 2 -d \')
-		DATE=$(echo "$str" | cut -f 4 -d \')
-		TIME=$(echo "$str" | cut -f 6 -d \')
-		LEVEL=$(echo "$str" | cut -f 8 -d \')
-		CATEGORY=$(echo "$str" | cut -f 10 -d \')
-		MESSAGE=$(echo "$str" | cut -f 12 -d \')
+		quote_fields "$str" 12
+		ID=${QF[2]}
+		DATE=${QF[4]}
+		TIME=${QF[6]}
+		LEVEL=${QF[8]}
+		CATEGORY=${QF[10]}
+		MESSAGE=${QF[12]}
 		echo -e "$ID\t$DATE\t$TIME\t$LEVEL\t$CATEGORY\t$MESSAGE"
 	done
 }

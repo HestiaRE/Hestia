@@ -179,6 +179,20 @@ cron_record_safe() {
 	return 0
 }
 
+# QF[1..MAX] = cut -d"'" -f 1..MAX of LINE without a fork per field; a line without a quote is every field, as in cut.
+quote_fields() { # LINE MAX
+	local _i _f=()
+	[[ $1 == *\'* ]] && IFS=\' read -r -a _f <<< "$1"
+	QF=()
+	for ((_i = 1; _i <= $2; _i++)); do
+		if [[ $1 == *\'* ]]; then
+			QF[_i]=${_f[_i - 1]-}
+		else
+			QF[_i]=$1
+		fi
+	done
+}
+
 is_protected_key() {
 	case " ${SOURCE_CONF_PROTECTED//$'\n'/ } " in *" $1 "*) return 0 ;; esac
 	return 1

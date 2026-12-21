@@ -35,7 +35,8 @@ and the global one wins over the built-in default. The files under `examples/` a
 are only samples to copy from.
 
 `{{placeholder}}` tokens are substituted at send time; each example lists the ones it supports. An
-optional `<subject>…</subject>` line at the top sets the subject; without it the panel builds one.
+optional `<subject>…</subject>` line at the top sets the subject; without it the panel builds one. While a
+mail domain has no webmail, the whole line holding `{{webmail}}` is dropped, so give it a line of its own.
 
 Everything under `/etc/hestia/templates/` is yours. This README and `examples/` come from the shipped
 set under `/usr/local/hestia/share/templates/email/`: an update copies in what is missing here and

@@ -30,7 +30,10 @@ is_object_valid 'mail' 'DOMAIN' "$domain"
 is_object_unsuspended 'mail' 'DOMAIN' "$domain"
 
 rm -f "$HOMEDIR/$user/conf/mail/$domain/smtp_relay.conf"
-mail_outgoing_ip_write "$user" "$domain" || check_result "$E_DISK" "cannot write the outgoing address of $domain"
+# Only a missing pin is written: one the domain has is the rebuild's choice, which may keep an older address.
+if [ ! -e "$HOMEDIR/$user/conf/mail/$domain/ip" ] && [ ! -e "$HOMEDIR/$user/conf/mail/$domain/ipv6" ]; then
+	mail_outgoing_ip_write "$user" "$domain" || check_result "$E_DISK" "cannot write the outgoing address of $domain"
+fi
 
 add_object_key 'mail' 'DOMAIN' "$domain" 'U_SMTP_RELAY' 'ACCOUNTS'
 add_object_key 'mail' 'DOMAIN' "$domain" 'U_SMTP_RELAY_HOST' 'ACCOUNTS'

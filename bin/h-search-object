@@ -108,7 +108,7 @@ for user in $("$BIN/h-list-users" list); do
 
 		if [ "$type" = 'web.conf' ]; then
 			if [ -n "$(echo $DOMAIN | grep -F -e "$object")" ]; then
-				check_alias="$(echo $ALIAS | tr ',' '\n' | grep -F -e "$object")"
+				check_alias="$(echo "$ALIAS" | tr ',' '\n' | grep -F -e "$object")"
 				if [ -n "$check_alias" ]; then
 					dom_alias=$(echo $check_alias | tr ' ' ',')
 				fi
@@ -119,7 +119,7 @@ for user in $("$BIN/h-list-users" list); do
 				object_date=$DATE
 				((i++))
 			else
-				check_alias="$(echo $ALIAS | tr ',' '\n' | grep -F -e "$object")"
+				check_alias="$(echo "$ALIAS" | tr ',' '\n' | grep -F -e "$object")"
 				if [ -n "$check_alias" ]; then
 					key="DOMAIN"
 					result="$DOMAIN"

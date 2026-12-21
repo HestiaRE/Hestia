@@ -60,6 +60,10 @@ is_package_consistent() {
 			;;
 		*) check_result "$E_INVALID" "BACKUPS_MODE must be full, diff or restic" ;;
 	esac
+	case "${BACKUPS_STAGE:-raw}" in
+		raw | gzip) ;;
+		*) check_result "$E_INVALID" "BACKUPS_STAGE must be raw or gzip" ;;
+	esac
 	if [ -n "$WEB_TEMPLATE" ]; then
 		is_web_template_valid "$WEB_TEMPLATE"
 	fi
@@ -121,6 +125,7 @@ BANDWIDTH='$BANDWIDTH'
 SHELL='$SHELL'
 BACKUPS='$BACKUPS'
 BACKUPS_MODE='${BACKUPS_MODE:-full}'
+BACKUPS_STAGE='${BACKUPS_STAGE:-raw}'
 TIME='$time'
 DATE='$date'
 " > "$CONF_DIR/packages/$package.pkg"

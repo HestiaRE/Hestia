@@ -41,10 +41,8 @@ is_username_format_valid "$username" "Username"
 format_no_quotes "$password" "Password"
 
 relay_conf="$HOMEDIR/$user/conf/mail/$domain/smtp_relay.conf"
-smtp_relay_write "$relay_conf" 'Debian-exim:mail' 660 "$host" "$port" "$username" "$password" \
+smtp_relay_write "$relay_conf" 'Debian-exim:mail' 640 "$host" "$port" "$username" "$password" \
 	|| check_result "$E_DISK" "cannot write $relay_conf"
-rm -f $HOMEDIR/$user/conf/mail/$domain/ip
-rm -f $HOMEDIR/$user/conf/mail/$domain/ipv6
 
 if [ -z "$U_SMTP_RELAY" ]; then
 	add_object_key 'mail' 'DOMAIN' "$domain" 'U_SMTP_RELAY' 'ACCOUNTS'

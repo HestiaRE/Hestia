@@ -45,6 +45,7 @@ json_list() {
 		printf '        "SHELL": "%s",\n' "$SHELL"
 		printf '        "BACKUPS": "%s",\n' "$BACKUPS"
 		printf '        "BACKUPS_MODE": "%s",\n' "$BACKUPS_MODE"
+		printf '        "BACKUPS_STAGE": "%s",\n' "${BACKUPS_STAGE:-raw}"
 		printf '        "TIME": "%s",\n' "$TIME"
 		printf '        "DATE": "%s"\n' "$DATE"
 		printf '    }'

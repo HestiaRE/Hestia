@@ -20,6 +20,7 @@ $backend_templates = [];
 $proxy_templates = [];
 // Read by the template on the first render, where no POST has set it yet.
 $v_backups_mode = "full";
+$v_backups_stage = "raw";
 if (!empty($_SESSION["WEB_BACKEND"])) {
 	exec(HESTIA_CMD . "h-list-web-templates-backend json", $output, $return_var);
 	check_error($return_var);
@@ -42,6 +43,7 @@ $offer_web_template = !empty($web_templates);
 $offer_backend_template = !empty($_SESSION["WEB_BACKEND"]) && !empty($backend_templates);
 $offer_proxy_template = !empty($_SESSION["PROXY_SYSTEM"]);
 $offer_docker_limit = !empty($_SESSION["DOCKER_SYSTEM"]);
+$offer_backups_stage = ($_SESSION["BACKUP_INCREMENTAL"] ?? "") === "yes";
 // enforcement capability, not a switch (#211): pending/none boxes hide the control
 $offer_quota = ($_SESSION["PROJECT_QUOTA"] ?? "") == "active";
 
@@ -127,6 +129,7 @@ if (!empty($_POST["ok"])) {
 		$v_cron_jobs = quoteshellarg($_POST["v_cron_jobs"]);
 		$v_backups = quoteshellarg($_POST["v_backups"]);
 		$v_backups_mode = quoteshellarg($_POST["v_backups_mode"]);
+		$v_backups_stage = quoteshellarg(post_or_keep("v_backups_stage", $offer_backups_stage, "raw"));
 		// Only rendered while the box enforces (#211); an unoffered field keeps the default
 		$v_disk_quota = quoteshellarg(post_or_keep("v_disk_quota", $offer_quota, "unlimited"));
 		$v_bandwidth = quoteshellarg($_POST["v_bandwidth"]);
@@ -160,6 +163,7 @@ if (!empty($_POST["ok"])) {
 			$pkg .= "SHELL=" . $v_shell . "\n";
 			$pkg .= "BACKUPS=" . $v_backups . "\n";
 			$pkg .= "BACKUPS_MODE=" . $v_backups_mode . "\n";
+			$pkg .= "BACKUPS_STAGE=" . $v_backups_stage . "\n";
 			$pkg .= "TIME=" . $v_time . "\n";
 			$pkg .= "DATE=" . $v_date . "\n";
 

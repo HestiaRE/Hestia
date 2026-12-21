@@ -25,7 +25,7 @@ send_email_report() {
 	if [ "$WEB_SYSTEM" = "apache2" ]; then
 		apache2ctl configtest >> "$tmpfile" 2>&1
 	else
-		service $WEB_SYSTEM configtest >> "$tmpfile" 2>&1
+		nginx_test >> "$tmpfile" 2>&1
 	fi
 	if [ "$1" == "DO_RESTART" ]; then
 		service "$WEB_SYSTEM" restart >> "$tmpfile" 2>&1
@@ -72,9 +72,9 @@ if [ $WEB_SYSTEM = 'nginx' ]; then
 	fi
 	if [ "$DEBUG_MODE" = "true" ]; then
 		echo "[  $date | $WEB_SYSTEM | WEB ]" >> /var/log/hestia/debug.log 2>&1
-		service $WEB_SYSTEM configtest >> /var/log/hestia/debug.log 2>&1
+		nginx_test >> /var/log/hestia/debug.log 2>&1
 	else
-		service $WEB_SYSTEM configtest > /dev/null 2>&1
+		nginx_test > /dev/null 2>&1
 	fi
 	if [ $? -ne 0 ]; then
 		send_email_report

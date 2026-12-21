@@ -23,6 +23,7 @@ source_conf "$HESTIA/conf/hestia.conf"
 
 check_args '2' "$#" 'IP_CIDR CHAIN'
 is_format_valid 'ip_cidr' 'chain'
+is_chain_format_valid "$chain"
 is_system_enabled "$FIREWALL_SYSTEM" 'FIREWALL_SYSTEM'
 
 if [ "$(fw_addr_family "$ip_cidr")" = 6 ]; then

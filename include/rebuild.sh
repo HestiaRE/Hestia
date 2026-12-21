@@ -69,14 +69,6 @@ rebuild_user_conf() {
 	touch $USER_DATA/stats.log
 	chmod 660 $USER_DATA/stats.log
 
-	# Update FNAME LNAME to NAME
-	if [ -z "$NAME" ]; then
-		NAME="$FNAME $LNAME"
-		if [ -z $FNAME ]; then NAME=""; fi
-
-		sed -i "s/FNAME='$FNAME'/NAME='$NAME'/g" $USER_DATA/user.conf
-		sed -i "/LNAME='$LNAME'/d" $USER_DATA/user.conf
-	fi
 	# One repair, not a hand list in front of a generic sweep: the defaults live with the sweep,
 	# which also covers the package block.
 	syshealth_repair_user_config
@@ -562,8 +554,7 @@ rebuild_web_domain_conf() {
 		for auth_user in "${_auth_user_list[@]}"; do
 			[ -n "$auth_user" ] || continue
 			position=$(tr ':' '\n' <<< "$AUTH_USER" | grep -nxF -- "$auth_user" | head -n1 | cut -d: -f1)
-			auth_hash=$(echo $AUTH_HASH | tr ':' '\n' | grep -n '' \
-				| grep "^$position:" | cut -f 2 -d :)
+			auth_hash=$(tr ':' '\n' <<< "$AUTH_HASH" | grep -n '' | grep "^$position:" | cut -f 2 -d :)
 			# The two lists are joined by position and can arrive out of step. A line with no hash
 			# never matches, and this file is the only source - writing it shuts the domain.
 			if [ -z "$auth_hash" ]; then
@@ -675,11 +666,12 @@ rebuild_mail_domain_conf() {
 		touch $HOMEDIR/$user/conf/mail/$domain/fwd_only
 		touch $HOMEDIR/$user/conf/mail/$domain/limits
 
-		# Setting outgoing ip address
-		if [ -n "$local_ip" ] && [ "$U_SMTP_RELAY" != 'true' ]; then
+		# The domain's address with a relay as well: DNS and the relay exceptions read it, and the template decides what a
+		# relay sends from.
+		if [ -n "$local_ip" ]; then
 			echo "$local_ip" > $HOMEDIR/$user/conf/mail/$domain/ip
 		fi
-		if [ -n "$local_ip6" ] && [ "$U_SMTP_RELAY" != 'true' ]; then
+		if [ -n "$local_ip6" ]; then
 			echo "$local_ip6" > $HOMEDIR/$user/conf/mail/$domain/ipv6
 		fi
 
@@ -731,7 +723,7 @@ rebuild_mail_domain_conf() {
 		# Rebuild SMTP Relay configuration
 		if [ "$U_SMTP_RELAY" = 'true' ]; then
 			# Written here, not through h-add-mail-domain-smtp-relay: its arguments would show the password in ps.
-			smtp_relay_write "$HOMEDIR/$user/conf/mail/$domain/smtp_relay.conf" 'Debian-exim:mail' 660 "$U_SMTP_RELAY_HOST" \
+			smtp_relay_write "$HOMEDIR/$user/conf/mail/$domain/smtp_relay.conf" 'Debian-exim:mail' 640 "$U_SMTP_RELAY_HOST" \
 				"$U_SMTP_RELAY_PORT" "$(record_value_decode "$U_SMTP_RELAY_USERNAME")" "$(record_value_decode "$U_SMTP_RELAY_PASSWORD")"
 		fi
 
@@ -843,13 +835,8 @@ rebuild_mail_domain_conf() {
 	# Set permissions and ownership
 	if [[ "$MAIL_SYSTEM" =~ exim ]]; then
 		chmod 660 $USER_DATA/mail/$domain.*
-		chmod 771 $HOMEDIR/$user/conf/mail/$domain
-		chmod 660 $HOMEDIR/$user/conf/mail/$domain/*
-		chown -R $MAIL_USER:mail $HOMEDIR/$user/conf/mail/$domain
-		if [ "$IMAP_SYSTEM" = "dovecot" ]; then
-			chown -R dovecot:mail $HOMEDIR/$user/conf/mail/$domain/passwd
-		fi
-		chown $MAIL_USER:mail $HOMEDIR/$user/conf/mail/$domain/accounts
+		mail_conf_dir_secure "$user" "$domain" \
+			|| echo "Warning: cannot set the permissions of $HOMEDIR/$user/conf/mail/$domain" >&2
 		home_run "$user" "mail/$domain_idn" -- chmod 770 . && home_run "$user" "mail/$domain_idn" -- chown -h "$user:mail" .
 	fi
 
@@ -939,8 +926,6 @@ rebuild_mysql_slot() {
 	ident="IDENTIFIED BY PASSWORD '$hash'"
 	[ -n "$hash" ] || ident="${auth# }"
 	if [ "$mysql_fork" = "mysql" ]; then
-		mysql_ver_sub=$(echo $mysql_ver | cut -d '.' -f1)
-		mysql_ver_sub_sub=$(echo $mysql_ver | cut -d '.' -f2)
 		if [ "$mysql_ver_sub" -ge 8 ] || { [ "$mysql_ver_sub" -eq 5 ] && [ "$mysql_ver_sub_sub" -ge 7 ]; }; then
 			mysql_query "CREATE USER IF NOT EXISTS \`$u\`$auth" > /dev/null
 			mysql_query "CREATE USER IF NOT EXISTS \`$u\`@localhost$auth" > /dev/null
@@ -955,8 +940,6 @@ rebuild_mysql_slot() {
 			query="UPDATE mysql.user SET Password='$hash' WHERE User='$u'"
 		fi
 	else
-		mysql_ver_sub=$(echo $mysql_ver | cut -d '.' -f1)
-		mysql_ver_sub_sub=$(echo $mysql_ver | cut -d '.' -f2)
 		if [ "$mysql_ver_sub" -eq 5 ]; then
 			mysql_query "CREATE USER \`$u\`$auth" > /dev/null
 			mysql_query "CREATE USER \`$u\`@localhost$auth" > /dev/null
@@ -1083,12 +1066,13 @@ import_mysql_database() {
 	# Through a pipe: -p is on argv, and a file would outlive an abort, as the callers own the EXIT trap.
 	# Not mysql_connect: it exits on a failed connection, and the callers need the return code.
 	_import_mysql_cnf() { printf "[client]\nhost='%s'\nuser='%s'\npassword='%s'\nport='%s'\n" "$HOST" "$USER" "$PASSWORD" "${PORT:-3306}"; }
-	mariadb --defaults-file=<(_import_mysql_cnf) "$DB" < "$1" > /dev/null 2>&1
+	# --sandbox: an archive is foreign input, and a client command in it (\!) would run as root.
+	mariadb --defaults-file=<(_import_mysql_cnf) --sandbox "$DB" < "$1" > /dev/null 2>&1
 }
 
 import_pgsql_database() {
 
-	local _rc
+	local _rc _ps
 	unset PORT TLS
 	host_str=$(grep -F "HOST='$HOST'" $HESTIA/conf/pgsql.conf)
 	parse_object_kv_list "$host_str"
@@ -1102,8 +1086,15 @@ import_pgsql_database() {
 		exit "$E_PARSING"
 	fi
 
-	psql -h $HOST -U $USER -p $PORT "$DB" < "$1" > /dev/null 2>&1
-	_rc=$?
+	# \restrict with a key the dump cannot know: no client command in it (\!) runs as root.
+	{
+		printf '\\restrict %s\n' "$(generate_password 'A-Za-z0-9' 32)"
+		cat "$1"
+	} | psql -h $HOST -U $USER -p $PORT "$DB" > /dev/null 2>&1
+	# An unreadable dump fails as the redirect did, not as an import of the key line alone.
+	_ps=("${PIPESTATUS[@]}")
+	_rc=${_ps[1]}
+	[ "${_ps[0]}" = 0 ] || _rc=1
 
 	# Only a warning: the rows are there, and a failed import would make h-change-database-owner roll it back.
 	[ "$_rc" -eq 0 ] && psql_owner_apply "$DB" "$DBUSER"

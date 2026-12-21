@@ -250,11 +250,15 @@ delete_web_backend() {
 }
 
 prepare_web_aliases() {
+	local -a _al_list
+	# read, not word splitting: a wildcard alias would glob against the working directory.
+	IFS=$', \t\n' read -rd '' -a _al_list <<< "$1" || true
 	i=1
-	for tmp_alias in ${1//,/ }; do
+	for tmp_alias in "${_al_list[@]}"; do
+		[ -n "$tmp_alias" ] || continue
 		tmp_alias_idn="$tmp_alias"
 		if [[ "$tmp_alias" = *[![:ascii:]]* ]]; then
-			tmp_alias_idn=$(idn2 --quiet $tmp_alias)
+			tmp_alias_idn=$(idn2 --quiet "$tmp_alias")
 		fi
 		if [[ $i -eq 1 ]]; then
 			aliases="$tmp_alias"
@@ -291,7 +295,7 @@ prepare_web_domain_values() {
 	alias_string=''
 	aliases_idn=''
 	ssl_ca_str=''
-	prepare_web_aliases $ALIAS
+	prepare_web_aliases "$ALIAS"
 
 	ssl_crt="$HOMEDIR/$user/conf/web/$domain/ssl/$domain.crt"
 	ssl_key="$HOMEDIR/$user/conf/web/$domain/ssl/$domain.key"
@@ -438,8 +442,8 @@ le_name_here() {
 		box+="$ip $(sed -n "s/^NAT='\([^']*\)'.*/\1/p" "$f" | head -n1) "
 	done
 	mapfile -t addrs < <(
-		dig +short A "$1" 2> /dev/null
-		dig +short AAAA "$1" 2> /dev/null
+		public_dig +short +time=2 +tries=1 A "$1"
+		public_dig +short +time=2 +tries=1 AAAA "$1"
 	)
 	for a in "${addrs[@]}"; do
 		[ -n "$a" ] && [[ "$box" == *" $a "* ]] && return 0
@@ -752,31 +756,6 @@ add_web_config() {
 	return 0
 }
 
-get_web_config_lines() {
-	tpl_lines=$(egrep -ni "name %domain_idn%" $1 | grep -w %domain_idn%)
-	tpl_lines=$(echo "$tpl_lines" | cut -f 1 -d :)
-	tpl_last_line=$(wc -l $1 | cut -f 1 -d ' ')
-	if [ -z "$tpl_lines" ]; then
-		check_result $E_PARSING "can't parse template $1"
-	fi
-
-	domain_idn=$domain
-	format_domain_idn
-	vhost_lines=$(grep -niF "name $domain_idn" $2)
-	vhost_lines=$(echo "$vhost_lines" | egrep "$domain_idn($| |;)")
-	vhost_lines=$(echo "$vhost_lines" | cut -f 1 -d :)
-	if [ -z "$vhost_lines" ]; then
-		check_result $E_PARSING "can't parse config $2"
-	fi
-
-	top_line=$((vhost_lines + 1 - tpl_lines))
-	bottom_line=$((top_line - 1 + tpl_last_line))
-	multi=$(sed -n "$top_line,$bottom_line p" $2 | grep ServerAlias | wc -l)
-	if [ "$multi" -ge 2 ]; then
-		bottom_line=$((bottom_line + multi - 1))
-	fi
-}
-
 replace_web_config() {
 	# Only an IP change calls this: both server blocks live in one .conf and carry the same IP, so
 	# one value-replace covers them. Anything that must tell the two blocks apart re-renders
@@ -938,15 +917,13 @@ is_web_domain_cert_valid() {
 		check_result "$E_FORBIDEN" "SSL Key is protected (remove pass_phrase)"
 	fi
 
-	# no pkill openssl: it reaped every openssl on the box; our own $pid dies just below
-
-	openssl s_server -quiet -cert $ssl_dir/$domain.crt \
-		-key $ssl_dir/$domain.key >> /dev/null 2>&1 &
-	pid=$!
-	sleep 0.5
-	disown &> /dev/null
-	kill $pid &> /dev/null
-	check_result $? "ssl certificate key pair is not valid" $E_INVALID
+	# The public halves compared: a test server on a fixed port refused a valid pair while that port was taken.
+	local crt_pub key_pub
+	crt_pub=$(openssl x509 -noout -pubkey -in "$ssl_dir/$domain.crt" 2> /dev/null)
+	key_pub=$(openssl pkey -pubout -in "$ssl_dir/$domain.key" 2> /dev/null)
+	if [ -z "$crt_pub" ] || [ "$crt_pub" != "$key_pub" ]; then
+		check_result "$E_INVALID" "ssl certificate key pair is not valid"
+	fi
 }
 
 # web_httpauth_fragments USER DOMAIN [remove]: the basic auth fragment of every server that answers for the domain.
@@ -1210,7 +1187,7 @@ mail_ssl_modes() { # USER DOMAIN
 }
 
 # SMTP relay credentials, in clear text for exim, so never with a world bit: box-wide 640 root:Debian-exim, per domain
-# 660 Debian-exim:mail, the modes rebuild_mail_domain_conf gives every file of conf/mail/<domain>. cat > under the
+# 640 Debian-exim:mail, the modes mail_conf_dir_secure gives every data file of conf/mail/<domain>. cat > under the
 # umask left both 644 (#1142).
 smtp_relay_write() { # FILE OWNER MODE HOST PORT USER PASS
 	local tmp
@@ -1223,6 +1200,33 @@ smtp_relay_write() { # FILE OWNER MODE HOST PORT USER PASS
 	return 1
 }
 
+# mail_conf_dir_secure USER DOMAIN: only root adds files to conf/mail/DOMAIN. nginx and apache include its nginx.* and
+# apache2.* as root, and dovecot gives every mail process the group mail, which could write here; exim and dovecot only
+# read. Such a file root does not own is never ours and is parked; any other file goes to exim. ssl/ is mail_ssl_modes'.
+mail_conf_dir_secure() {
+	local park="$CONF_DIR/users/$1/mail-parked/$2" mail_user="${MAIL_USER:-Debian-exim}" f
+	local -a incl=(\( -name 'nginx.*' -o -name 'apache2.*' \)) owners=(-user root)
+	for f in "$mail_user" dovecot; do
+		id -u "$f" > /dev/null 2>&1 && owners+=(-o -user "$f")
+	done
+	# home_cd walks there without following a link; everything below acts on names in this directory only.
+	(
+		home_cd "$1" "conf/mail/$2" || exit 1
+		chown root:mail . && chmod 751 . || exit 1
+		while IFS= read -r -d '' f; do
+			(umask 077 && mkdir -p -- "$park") && mv -f -- "$f" "$park/${f#./}.$(date +%s)" \
+				&& echo "Warning: $HOMEDIR/$1/conf/mail/$2/${f#./} was not root's, parked in $park" >&2
+		done < <(find . -mindepth 1 -maxdepth 1 "${incl[@]}" ! -user root -print0)
+		find . -maxdepth 1 -type f "${incl[@]}" -user root -exec chmod go-w {} +
+		find . -maxdepth 1 -type f ! "${incl[@]}" ! \( "${owners[@]}" \) \
+			-printf "Warning: $HOMEDIR/$1/conf/mail/$2/%P was owned by %u, taken over\\n" >&2
+		find . -maxdepth 1 -type f ! "${incl[@]}" -exec chown -h "$mail_user:mail" {} + -exec chmod 640 {} +
+		if [ "$IMAP_SYSTEM" = 'dovecot' ] && [ -f passwd ] && [ ! -L passwd ]; then
+			chown -h dovecot:mail passwd
+		fi
+	)
+}
+
 # The addresses a mail domain sends from, as exim reads them: the web domain's, else the user's first. Needs ip.sh.
 mail_outgoing_ip_write() { # USER DOMAIN
 	local d="$HOMEDIR/$1/conf/mail/$2" v4 v6
@@ -1230,17 +1234,17 @@ mail_outgoing_ip_write() { # USER DOMAIN
 	if [ -n "$v4" ]; then
 		v4=$(get_real_ip "$v4")
 	else
-		v4=$(get_user_ips 4 | head -n1)
+		v4=$(head -n1 <<< "$(get_user_ips 4)")
 	fi
 	v6=$(get_object_value 'web' 'DOMAIN' "$2" '$IP6')
-	[ -n "$v6" ] || v6=$(get_user_ips 6 | head -n1)
+	[ -n "$v6" ] || v6=$(head -n1 <<< "$(get_user_ips 6)")
 	[ -n "$v6" ] && [ -e "$CONF_DIR/ips/$v6" ] || v6=''
 	rm -f "$d/ip" "$d/ipv6"
 	if [ -n "$v4" ]; then
-		echo "$v4" > "$d/ip" && chown "${MAIL_USER:-Debian-exim}:mail" "$d/ip" && chmod 660 "$d/ip" || return 1
+		echo "$v4" > "$d/ip" && chown "${MAIL_USER:-Debian-exim}:mail" "$d/ip" && chmod 640 "$d/ip" || return 1
 	fi
 	if [ -n "$v6" ]; then
-		echo "$v6" > "$d/ipv6" && chown "${MAIL_USER:-Debian-exim}:mail" "$d/ipv6" && chmod 660 "$d/ipv6" || return 1
+		echo "$v6" > "$d/ipv6" && chown "${MAIL_USER:-Debian-exim}:mail" "$d/ipv6" && chmod 640 "$d/ipv6" || return 1
 	fi
 	return 0
 }
@@ -1248,6 +1252,18 @@ mail_outgoing_ip_write() { # USER DOMAIN
 # The name a client sends as SNI and dovecot's local_name: punycode for an IDN domain, while files keep the record's name.
 mail_sni_name() { # DOMAIN
 	name_idn "$1"
+}
+
+# One local_name block of the domain's dovecot file: dovecot 2.4 renamed the settings.
+mail_dovecot_sni_block() { # NAME
+	local f="/etc/dovecot/conf.d/domains/$sni.conf" d="$HOMEDIR/$user/conf/mail/$domain/ssl"
+	if dovecot_ge_24; then
+		printf '\nlocal_name %s {\n  ssl_server_cert_file = %s\n  ssl_server_key_file = %s\n}\n' \
+			"$1" "$d/$domain.pem" "$d/$domain.key" >> "$f"
+	else
+		printf '\nlocal_name %s {\n  ssl_cert = <%s\n  ssl_key = <%s\n}\n' \
+			"$1" "$d/$domain.pem" "$d/$domain.key" >> "$f"
+	fi
 }
 
 add_mail_ssl_config() {
@@ -1295,39 +1311,13 @@ add_mail_ssl_config() {
 	mail_cert_match=$($BIN/h-list-mail-domain-ssl $user $domain | awk '/SUBJECT|ALIASES/' | grep -wE " $sni| $wildcard_domain")
 
 	if [ -n "$mail_cert_match" ]; then
-		if dovecot_ge_24; then
-			# Add domain SSL configuration to dovecot
-			echo "" >> "/etc/dovecot/conf.d/domains/$sni.conf"
-			echo "local_name $sni {" >> "/etc/dovecot/conf.d/domains/$sni.conf"
-			echo "  ssl_server_cert_file = $HOMEDIR/$user/conf/mail/$domain/ssl/$domain.pem" >> "/etc/dovecot/conf.d/domains/$sni.conf"
-			echo "  ssl_server_key_file = $HOMEDIR/$user/conf/mail/$domain/ssl/$domain.key" >> "/etc/dovecot/conf.d/domains/$sni.conf"
-			echo "}" >> "/etc/dovecot/conf.d/domains/$sni.conf"
-		else
-			echo "" >> "/etc/dovecot/conf.d/domains/$sni.conf"
-			echo "local_name $sni {" >> "/etc/dovecot/conf.d/domains/$sni.conf"
-			echo "  ssl_cert = <$HOMEDIR/$user/conf/mail/$domain/ssl/$domain.pem" >> "/etc/dovecot/conf.d/domains/$sni.conf"
-			echo "  ssl_key = <$HOMEDIR/$user/conf/mail/$domain/ssl/$domain.key" >> "/etc/dovecot/conf.d/domains/$sni.conf"
-			echo "}" >> "/etc/dovecot/conf.d/domains/$sni.conf"
-		fi
+		mail_dovecot_sni_block "$sni"
 		# Add domain SSL configuration to exim4
 		ln -s $HOMEDIR/$user/conf/mail/$domain/ssl/$domain.pem "$MAIL_SNI_DIR/$sni.crt"
 		ln -s $HOMEDIR/$user/conf/mail/$domain/ssl/$domain.key "$MAIL_SNI_DIR/$sni.key"
 	fi
 
-	# Add domain SSL configuration to dovecot
-	if dovecot_ge_24; then
-		echo "" >> "/etc/dovecot/conf.d/domains/$sni.conf"
-		echo "local_name mail.$sni {" >> "/etc/dovecot/conf.d/domains/$sni.conf"
-		echo "  ssl_server_cert_file = $HOMEDIR/$user/conf/mail/$domain/ssl/$domain.pem" >> "/etc/dovecot/conf.d/domains/$sni.conf"
-		echo "  ssl_server_key_file = $HOMEDIR/$user/conf/mail/$domain/ssl/$domain.key" >> "/etc/dovecot/conf.d/domains/$sni.conf"
-		echo "}" >> "/etc/dovecot/conf.d/domains/$sni.conf"
-	else
-		echo "" >> "/etc/dovecot/conf.d/domains/$sni.conf"
-		echo "local_name mail.$sni {" >> "/etc/dovecot/conf.d/domains/$sni.conf"
-		echo "  ssl_cert = <$HOMEDIR/$user/conf/mail/$domain/ssl/$domain.pem" >> "/etc/dovecot/conf.d/domains/$sni.conf"
-		echo "  ssl_key = <$HOMEDIR/$user/conf/mail/$domain/ssl/$domain.key" >> "/etc/dovecot/conf.d/domains/$sni.conf"
-		echo "}" >> "/etc/dovecot/conf.d/domains/$sni.conf"
-	fi
+	mail_dovecot_sni_block "mail.$sni"
 
 	# Add domain SSL configuration to exim4
 	ln -s $HOMEDIR/$user/conf/mail/$domain/ssl/$domain.pem "$MAIL_SNI_DIR/mail.$sni.crt"
@@ -1342,9 +1332,6 @@ del_mail_ssl_config() {
 	# Check to prevent accidental removal of mismatched certificate
 	wildcard_domain="\\*.$(echo "$sni" | cut -f 1 -d . --complement)"
 	mail_cert_match=$($BIN/h-list-mail-domain-ssl $user $domain | awk '/SUBJECT|ALIASES/' | grep -wE " $sni| $wildcard_domain")
-
-	# Remove old mail certificates
-	rm -f $HOMEDIR/$user/conf/mail/$domain/ssl/*
 
 	# Remove dovecot configuration
 	rm -f "/etc/dovecot/conf.d/domains/$domain.conf" "/etc/dovecot/conf.d/domains/$sni.conf"
@@ -1374,7 +1361,7 @@ mail_dkim_selector_write() { # USER DOMAIN [SELECTOR]
 		return
 	}
 	t=$(mktemp "$f.XXXXXX") || return 1
-	if printf 'selector:%s\n' "$3" > "$t" && chown "$MAIL_USER:mail" "$t" && chmod 660 "$t" && mv -fT "$t" "$f"; then
+	if printf 'selector:%s\n' "$3" > "$t" && chown "$MAIL_USER:mail" "$t" && chmod 640 "$t" && mv -fT "$t" "$f"; then
 		return 0
 	fi
 	rm -f "$t"
@@ -1619,14 +1606,17 @@ web_dns_move() {
 }
 
 is_domain_new() {
+	local -a _dn_list
 	type=$1
-	for object in ${2//,/ }; do
+	IFS=$', \t\n' read -rd '' -a _dn_list <<< "$2" || true
+	for object in "${_dn_list[@]}"; do
+		[ -n "$object" ] || continue
 		if [ -n "$WEB_SYSTEM" ]; then
-			is_web_domain_new $object $type
-			is_web_alias_new $object $type
+			is_web_domain_new "$object" "$type"
+			is_web_alias_new "$object" "$type"
 		fi
 		if [ -n "$MAIL_SYSTEM" ]; then
-			is_mail_domain_new $object $type
+			is_mail_domain_new "$object" "$type"
 		fi
 		is_mail_web_pair_free "$object" "$type"
 	done
@@ -1676,58 +1666,38 @@ get_domain_values() {
 # 2 Char domain name detection                             #
 #----------------------------------------------------------#
 
-is_valid_extension() {
-	local psl
-	psl="https://publicsuffix.org/list/public_suffix_list.dat"
-	if [ ! -e "$CONF_DIR/public_suffix_list.dat" ]; then
-		if /usr/bin/wget --tries=3 --timeout=15 --read-timeout=15 --waitretry=3 --no-dns-cache --quiet -O "$CONF_DIR/public_suffix_list.dat.tmp" "$psl"; then
-			mv "$CONF_DIR/public_suffix_list.dat.tmp" "$CONF_DIR/public_suffix_list.dat"
+# The public suffix list, fetched once and refreshed weekly; a failed refresh keeps the old copy. The local time
+# stamps the copy: with the server's, a list unchanged for a week would be fetched on every call.
+psl_ensure() {
+	local psl="$CONF_DIR/public_suffix_list.dat" tmp
+	if [ ! -e "$psl" ] || find "$psl" -mtime +7 2> /dev/null | grep -q .; then
+		tmp=$(mktemp "$psl.XXXXXX") || check_result "$E_NOTEXIST" "no temporary file for the public suffix list"
+		if /usr/bin/wget --tries=3 --timeout=15 --read-timeout=15 --waitretry=3 --no-dns-cache --no-use-server-timestamps \
+			--quiet -O "$tmp" https://publicsuffix.org/list/public_suffix_list.dat && [ -s "$tmp" ]; then
+			chmod 644 "$tmp" && mv -f "$tmp" "$psl"
 		else
-			rm -f "$CONF_DIR/public_suffix_list.dat.tmp"
-		fi
-	elif find "$CONF_DIR/public_suffix_list.dat" -mtime +7 2> /dev/null | grep -q .; then
-		mv "$CONF_DIR/public_suffix_list.dat" "$CONF_DIR/public_suffix_list.dat.save"
-		if /usr/bin/wget --tries=3 --timeout=15 --read-timeout=15 --waitretry=3 --no-dns-cache --quiet -O "$CONF_DIR/public_suffix_list.dat.tmp" "$psl"; then
-			mv "$CONF_DIR/public_suffix_list.dat.tmp" "$CONF_DIR/public_suffix_list.dat"
-			rm -f "$CONF_DIR/public_suffix_list.dat.save"
-		else
-			rm -f "$CONF_DIR/public_suffix_list.dat.tmp"
-			mv "$CONF_DIR/public_suffix_list.dat.save" "$CONF_DIR/public_suffix_list.dat"
+			rm -f "$tmp"
+			# A day before the next try: every domain add would otherwise wait out the timeouts again.
+			[ -e "$psl" ] && touch -d '7 days ago' "$psl"
 		fi
 	fi
-	if [ ! -e "$CONF_DIR/public_suffix_list.dat" ]; then
-		check_result "$E_NOTEXIST" "public_suffix_list.dat not found"
-	fi
-	test_domain=$(idn2 -d "$1")
-	extension="${test_domain##*.}"
-	exten=$(grep -Fx "$extension" "$CONF_DIR/public_suffix_list.dat")
+	[ -e "$psl" ] || check_result "$E_NOTEXIST" "public_suffix_list.dat not found"
 }
 
-is_valid_2_part_extension() {
-	local psl
-	psl="https://publicsuffix.org/list/public_suffix_list.dat"
-	if [ ! -e "$CONF_DIR/public_suffix_list.dat" ]; then
-		if /usr/bin/wget --tries=3 --timeout=15 --read-timeout=15 --waitretry=3 --no-dns-cache --quiet -O "$CONF_DIR/public_suffix_list.dat.tmp" "$psl"; then
-			mv "$CONF_DIR/public_suffix_list.dat.tmp" "$CONF_DIR/public_suffix_list.dat"
-		else
-			rm -f "$CONF_DIR/public_suffix_list.dat.tmp"
-		fi
-	elif find "$CONF_DIR/public_suffix_list.dat" -mtime +7 2> /dev/null | grep -q .; then
-		mv "$CONF_DIR/public_suffix_list.dat" "$CONF_DIR/public_suffix_list.dat.save"
-		if /usr/bin/wget --tries=3 --timeout=15 --read-timeout=15 --waitretry=3 --no-dns-cache --quiet -O "$CONF_DIR/public_suffix_list.dat.tmp" "$psl"; then
-			mv "$CONF_DIR/public_suffix_list.dat.tmp" "$CONF_DIR/public_suffix_list.dat"
-			rm -f "$CONF_DIR/public_suffix_list.dat.save"
-		else
-			rm -f "$CONF_DIR/public_suffix_list.dat.tmp"
-			mv "$CONF_DIR/public_suffix_list.dat.save" "$CONF_DIR/public_suffix_list.dat"
-		fi
-	fi
-	if [ ! -e "$CONF_DIR/public_suffix_list.dat" ]; then
-		check_result "$E_NOTEXIST" "public_suffix_list.dat not found"
-	fi
+# rc 0 when the last label of NAME is a public suffix.
+is_valid_extension() {
+	psl_ensure
 	test_domain=$(idn2 -d "$1")
-	extension=$(/bin/echo "${test_domain}" | awk -F. '{print $(NF-1)"."$NF}')
-	exten=$(grep -Fx "$extension" "$CONF_DIR/public_suffix_list.dat")
+	extension="${test_domain##*.}"
+	exten=$(grep -Fx -- "$extension" "$CONF_DIR/public_suffix_list.dat")
+}
+
+# rc 0 when the last two labels of NAME are a public suffix, like co.uk.
+is_valid_2_part_extension() {
+	psl_ensure
+	test_domain=$(idn2 -d "$1")
+	extension=$(awk -F. '{print $(NF-1)"."$NF}' <<< "$test_domain")
+	exten=$(grep -Fx -- "$extension" "$CONF_DIR/public_suffix_list.dat")
 }
 
 # awk, not rev: rev never returns on a UTF-8 name under a C locale.

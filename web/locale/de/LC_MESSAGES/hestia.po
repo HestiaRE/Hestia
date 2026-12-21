@@ -2138,6 +2138,14 @@ msgid "System"
 msgstr "System"
 
 #: web/templates/pages/add_package.php web/templates/pages/edit_package.php
+msgid "Uncompressed (smallest repository)"
+msgstr "Unkomprimiert (kleinstes Repository)"
+
+#: web/templates/pages/add_package.php web/templates/pages/edit_package.php
+msgid "gzip (less temporary space)"
+msgstr "gzip (weniger temporärer Platz)"
+
+#: web/templates/pages/add_package.php web/templates/pages/edit_package.php
 msgid "per account / hour"
 msgstr "pro Konto / Stunde"
 
@@ -2148,6 +2156,10 @@ msgstr "pro Domain"
 #: web/templates/pages/add_package.php web/templates/pages/edit_package.php
 msgid "restic (addon)"
 msgstr "restic (Addon)"
+
+#: web/templates/pages/add_package.php web/templates/pages/edit_package.php
+msgid "restic database dumps"
+msgstr "restic-Datenbank-Dumps"
 
 #: web/templates/pages/add_user.php web/templates/pages/edit_user.php
 msgid "Administrator"
@@ -2613,7 +2625,6 @@ msgid "Basic Options"
 msgstr "Grundlegende Einstellungen"
 
 #: web/templates/pages/edit_server.php web/templates/pages/edit_web.php
-#: web/templates/pages/list_services.php
 msgid "Bot Rate Limiting"
 msgstr "Bot-Drosselung"
 
@@ -2706,10 +2717,6 @@ msgstr "Als Server tragen Sie den Namen eines rclone-Remotes ein, das als root e
 #: web/templates/pages/edit_server.php
 msgid "Inactive session timeout"
 msgstr "Zeitlimit für inaktive Sitzungen"
-
-#: web/templates/pages/edit_server.php
-msgid "Incremental Backups"
-msgstr "Inkrementelle Backups"
 
 #: web/templates/pages/edit_server.php
 msgid "It may take a few minutes to save your changes. Please wait until the process has completed and do not refresh the page."

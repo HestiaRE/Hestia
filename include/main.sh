@@ -10,6 +10,13 @@
 # could not be served and restores that lost their data (#1134). A command that writes tighter sets its own after this.
 umask 022
 
+# A range like [a-z] follows the collation: under de_DE/en_US.UTF-8 it matches ä in bash regexes, grep and sed, so
+# validators let umlauts in from a root shell. C.UTF-8 as in the panel, not C (tar escapes IDN names); cron's C stays.
+case "${LC_ALL:-${LC_COLLATE:-$LANG}}" in
+	"" | C | POSIX | C.UTF-8 | C.utf8) ;;
+	*) export LC_ALL=C.UTF-8 ;;
+esac
+
 # First, so a lone --help is answered before anything below runs.
 # shellcheck source=/usr/local/hestia/include/help.sh
 source "$HESTIA/include/help.sh"
@@ -185,7 +192,7 @@ USER_NUMERIC_KEYS=${USER_NUMERIC_KEYS//$'\n'/ }
 
 # What a package defines and hands to its users; nothing else of a package file reaches a user record.
 PACKAGE_KEYS="WEB_TEMPLATE BACKEND_TEMPLATE PROXY_TEMPLATE WEB_DOMAINS WEB_ALIASES MAIL_DOMAINS MAIL_ACCOUNTS RATE_LIMIT
-DATABASES CRON_JOBS DISK_QUOTA DOCKER_LIMIT BANDWIDTH SHELL BACKUPS BACKUPS_MODE"
+DATABASES CRON_JOBS DISK_QUOTA DOCKER_LIMIT BANDWIDTH SHELL BACKUPS BACKUPS_MODE BACKUPS_STAGE"
 PACKAGE_KEYS=${PACKAGE_KEYS//$'\n'/ }
 
 # An archived record is hostile input, so only registry-known keys reach the instance. Catches what
@@ -283,11 +290,15 @@ user_notes_install() {
 source "$HESTIA/include/sysreg.sh"
 
 source_conf() {
-	while IFS='= ' read -r lhs rhs; do
-		if [[ ! $lhs =~ ^\ *# && -n $lhs ]]; then
-			# A config key is a plain identifier, never an array subscript: `declare -g $lhs=` would
-			# evaluate a command substitution smuggled into `key[$(...)]` (GHSA-xffx-jj33-p2px).
+	# A key is followed by "=", never a space alone, or a value holding a line break could bind a key of its own.
+	local line lhs rhs key_value='^ *([A-Za-z_][A-Za-z0-9_]*) *= *(.*)$'
+	while IFS= read -r line; do
+		if [[ $line =~ $key_value ]]; then
+			lhs=${BASH_REMATCH[1]}
+			rhs=${BASH_REMATCH[2]}
+			# Also held on its own (check-tree): `declare -g $lhs=` evaluates `key[$(...)]` (GHSA-xffx-jj33-p2px).
 			[[ $lhs =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] || continue
+			rhs="${rhs%"${rhs##*[! ]}"}"
 			# PATH and BIN pass the identifier check above. Loud, because a record carrying one is an attack.
 			if is_protected_key "$lhs"; then
 				echo "Warning: $1 tries to bind the protected name $lhs - ignored" >&2
@@ -311,6 +322,15 @@ le_conf_load() {
 		[[ "$_v" =~ ^[A-Za-z0-9_.:/@+=-]*$ ]] || _v=''
 		printf -v "$_k" '%s' "$_v"
 	done
+}
+
+# nginx -t opens every vhost log as the master does, so at a caller's 1024 it fails past ~330 domains. The limit
+# keeps in step with share/nginx/systemd-limits.conf.
+nginx_test() {
+	(
+		ulimit -Sn 65535 2> /dev/null
+		nginx -t "$@"
+	)
 }
 
 # The ACME server; staging lets a box test issuing and renewal against the rate limits.
@@ -607,7 +627,7 @@ package_key_value() {
 is_package_full() {
 	case "$1" in
 		WEB_DOMAINS) used=$(wc -l $USER_DATA/web.conf) ;;
-		WEB_ALIASES) used=$(echo $aliases | tr ',' '\n' | wc -l) ;;
+		WEB_ALIASES) used=$(echo "$aliases" | tr ',' '\n' | grep -c .) ;;
 		MAIL_DOMAINS) used=$(wc -l $USER_DATA/mail.conf) ;;
 		MAIL_ACCOUNTS) used=$(wc -l $USER_DATA/mail/$domain.conf) ;;
 		DATABASES) used=$(wc -l $USER_DATA/db.conf) ;;
@@ -1129,8 +1149,11 @@ update_object_value() {
 	# all helpers local: the escaped $old must never leak into a caller's $old
 	local row lnr object varname old new
 	row=$(_object_rows "$1" "$2='$3'")
-	lnr=$(echo $row | cut -f 1 -d ':')
-	object=$(echo $row | sed "s/^$lnr://")
+	row=${row%%$'\n'*}
+	lnr=${row%%:*}
+	# sed without an address edits every line: with a value of the key still in scope, every record would take it.
+	[[ "$lnr" =~ ^[0-9]+$ ]] || return 1
+	object=${row#*:}
 	parse_object_kv_list "$object"
 	varname="${4#\$}"
 	old="${!varname}"
@@ -1331,6 +1354,13 @@ get_user_value() {
 # Update user value in user.conf
 update_user_value() {
 	key="${2//$/}"
+	# A line break ends the text of sed's c and runs the rest as sed commands, e among them; the others break the record.
+	case "$3" in
+		*\'* | *\"* | *\\* | *\`* | *$'\n'*)
+			check_result "$E_INVALID" "invalid value for $key: a quote, backslash, backtick or line break cannot be stored"
+			return "$E_INVALID"
+			;;
+	esac
 	lnr=$(grep -m 1 -n "^$key='" $CONF_DIR/users/$1/user.conf | cut -f 1 -d ':')
 	if [ -n "$lnr" ]; then
 		# 'c' rewrites any line, the last included, and unlike 's' has no delimiter a value could
@@ -1420,12 +1450,11 @@ increase_user_value() {
 	key="${2//$/}"
 	factor="${3-1}"
 	conf="$CONF_DIR/users/$1/user.conf"
-	old=$(grep "$key=" $conf | cut -f 2 -d \')
-	if [ -z "$old" ]; then
-		old=0
-	fi
-	new=$((old + factor))
-	record_sed "s/$key='$old'/$key='$new'/g" "$conf"
+	old=$(grep -m 1 "^$key='" "$conf" | cut -f 2 -d \')
+	# Arithmetic evaluates a value such as a[$(cmd)]; a counter is digits or nothing.
+	[[ "$old" =~ ^[0-9]*$ ]] || return 1
+	new=$((${old:-0} + factor))
+	record_sed "s/^$key='$old'/$key='$new'/" "$conf"
 }
 
 # Decrease user counter
@@ -1433,19 +1462,11 @@ decrease_user_value() {
 	key="${2//$/}"
 	factor="${3-1}"
 	conf="$CONF_DIR/users/$1/user.conf"
-	old=$(grep "$key=" $conf | cut -f 2 -d \')
-	if [ -z "$old" ]; then
-		old=0
-	fi
-	if [ "$old" -le 1 ]; then
-		new=0
-	else
-		new=$((old - factor))
-	fi
-	if [ "$new" -lt 0 ]; then
-		new=0
-	fi
-	record_sed "s/$key='$old'/$key='$new'/g" "$conf"
+	old=$(grep -m 1 "^$key='" "$conf" | cut -f 2 -d \')
+	[[ "$old" =~ ^[0-9]*$ ]] || return 1
+	new=$((${old:-0} - factor))
+	[ "$new" -ge 0 ] || new=0
+	record_sed "s/^$key='$old'/$key='$new'/" "$conf"
 }
 
 # Notify user
@@ -2027,116 +2048,37 @@ is_ip_list_format_valid() {
 	done
 }
 
-# Common format validator
+# The rules both validators share; SPACES yes lets single inner spaces through. First and last character by class,
+# so a name may start or end in a letter like é under C.UTF-8, never in a symbol, an emoji or a control character.
+_common_format_ok() { # VALUE SPACES
+	local v="$1"
+	local exclude="[!|#|$|^|&|(|)|+|=|{|}|:|<|>|?|/|\|\"|'|;|%|\`]"
+	[[ "$v" =~ $exclude ]] && return 1
+	[ "${#v}" -lt 400 ] || return 1
+	[[ "$v" == *@* && "${#v}" -gt 1 ]] && return 1
+	[[ "$v" == *'*'* && "$v" != *'*.'* && "$v" != '*' ]] && return 1
+	case "$v" in *..* | *--* | *__*) return 1 ;; esac
+	if [ "$2" = yes ]; then
+		[[ "$v" == *[$'\t\n\r\v\f']* || "$v" == ' '* || "$v" == *' ' || "$v" == *'  '* ]] && return 1
+		[ -z "$v" ] || [[ "${v:0:1}" == [[:alnum:]] && "${v: -1}" == [[:alnum:]] ]]
+	else
+		[[ "$v" == *' '* ]] && return 1
+		[ -z "$v" ] || [[ "${v:0:1}" == [[:alnum:]_*@] && "${v: -1}" == [[:alnum:]_*@.] ]]
+	fi
+}
+
 is_common_format_valid() {
-	# Deny list: the `|` are literal members, not separators. Dropping them drops | too.
-	exclude="[!|#|$|^|&|(|)|+|=|{|}|:|<|>|?|/|\|\"|'|;|%|\`| ]"
-	if [[ "$1" =~ $exclude ]]; then
-		check_result "$E_INVALID" "invalid $2 format :: $1"
-	fi
-	if [ 400 -le ${#1} ]; then
-		check_result "$E_INVALID" "invalid $2 format :: $1"
-	fi
-	if [[ "$1" =~ @ ]] && [ ${#1} -gt 1 ]; then
-		check_result "$E_INVALID" "invalid $2 format :: $1"
-	fi
-	if [[ $1 =~ \* ]]; then
-		if [[ "$(echo $1 | grep -o '\*\.' | wc -l)" -eq 0 ]] && [[ $1 != '*' ]]; then
-			check_result "$E_INVALID" "invalid $2 format :: $1"
-		fi
-	fi
-	if [[ $(echo -n "$1" | tail -c 1) =~ [^a-zA-Z0-9_*@.] ]]; then
-		check_result "$E_INVALID" "invalid $2 format :: $1"
-	fi
-	if [[ $(echo -n "$1" | grep -c '\.\.') -gt 0 ]]; then
-		check_result "$E_INVALID" "invalid $2 format :: $1"
-	fi
-	if [[ $(echo -n "$1" | head -c 1) =~ [^a-zA-Z0-9_*@] ]]; then
-		check_result "$E_INVALID" "invalid $2 format :: $1"
-	fi
-	if [[ $(echo -n "$1" | grep -c '\-\-') -gt 0 ]]; then
-		check_result "$E_INVALID" "invalid $2 format :: $1"
-	fi
-	if [[ $(echo -n "$1" | grep -c '\_\_') -gt 0 ]]; then
-		check_result "$E_INVALID" "invalid $2 format :: $1"
-	fi
+	_common_format_ok "$1" no || check_result "$E_INVALID" "invalid $2 format :: $1"
 	is_no_new_line_format "$1"
 }
 
-# Common format validator for fields that need spaces
+# For fields that need spaces: a name, a comment.
 is_common_format_spaces_valid() {
-	# Block injection chars but allow spaces
-	# Deny list: the `|` are literal members, not separators. Dropping them drops | too.
-	exclude="[!|#|$|^|&|(|)|+|=|{|}|:|<|>|?|/|\|\"|'|;|%|\`]"
-
-	# Block tabs, newlines, carriage returns
-	if [[ "$1" == *$'\t'* || "$1" == *$'\n'* || "$1" == *$'\r'* || "$1" == *$'\v'* || "$1" == *$'\f'* ]]; then
-		check_result "$E_INVALID" "invalid $2 format :: $1"
-	fi
-
-	# No leading/trailing spaces
-	if [[ "$1" == " "* || "$1" == *" " ]]; then
-		check_result "$E_INVALID" "invalid $2 format :: $1"
-	fi
-
-	# No multiple consecutive spaces
-	if [[ "$1" =~ "  " ]]; then
-		check_result "$E_INVALID" "invalid $2 format :: $1"
-	fi
-
-	# Check excluded chars
-	if [[ "$1" =~ $exclude ]]; then
-		check_result "$E_INVALID" "invalid $2 format :: $1"
-	fi
-
-	# Max length
-	if [ 400 -le ${#1} ]; then
-		check_result "$E_INVALID" "invalid $2 format :: $1"
-	fi
-
-	# No @ (except single char)
-	if [[ "$1" =~ @ ]] && [ ${#1} -gt 1 ]; then
-		check_result "$E_INVALID" "invalid $2 format :: $1"
-	fi
-
-	# No wildcards
-	if [[ "$1" =~ \* ]]; then
-		if [[ "$(echo "$1" | grep -o '\*\.' | wc -l)" -eq 0 ]] && [[ "$1" != '*' ]]; then
-			check_result "$E_INVALID" "invalid $2 format :: $1"
-		fi
-	fi
-
-	# Must end with alphanumeric
-	if [[ $(echo -n "$1" | tail -c 1) =~ [^a-zA-Z0-9] ]]; then
-		check_result "$E_INVALID" "invalid $2 format :: $1"
-	fi
-
-	# No consecutive dots
-	if [[ $(echo -n "$1" | grep -c '\.\.') -gt 0 ]]; then
-		check_result "$E_INVALID" "invalid $2 format :: $1"
-	fi
-
-	# Must start with alphanumeric
-	if [[ $(echo -n "$1" | head -c 1) =~ [^a-zA-Z0-9] ]]; then
-		check_result "$E_INVALID" "invalid $2 format :: $1"
-	fi
-
-	# No consecutive dashes
-	if [[ $(echo -n "$1" | grep -c '\-\-') -gt 0 ]]; then
-		check_result "$E_INVALID" "invalid $2 format :: $1"
-	fi
-
-	# No consecutive underscores
-	if [[ $(echo -n "$1" | grep -c '\_\_') -gt 0 ]]; then
-		check_result "$E_INVALID" "invalid $2 format :: $1"
-	fi
-
-	is_no_new_line_format "$1"
+	_common_format_ok "$1" yes || check_result "$E_INVALID" "invalid $2 format :: $1"
 }
 
 is_no_new_line_format() {
-	test=$(echo "$1" | head -n1)
-	if [[ "$test" != "$1" ]]; then
+	if [[ "$1" == *$'\n'* ]]; then
 		check_result "$E_INVALID" "invalid value :: contains a line break"
 	fi
 }
@@ -2334,21 +2276,24 @@ is_int_format_valid() {
 # Interface validator
 is_interface_format_valid() {
 	nic_names="$(ip -d -j link show | jq -r '.[] | if .link_type == "loopback" then empty else .ifname, if .altnames then .altnames[] else empty end end')"
-	if [ -z "$(echo "$nic_names" | grep -x "$1")" ]; then
+	# An empty value would match the one empty line of a box without a non-loopback interface.
+	if [ -z "$1" ] || ! grep -qxF -- "$1" <<< "$nic_names"; then
 		check_result "$E_INVALID" "invalid interface format :: $1"
 	fi
 }
 
 # IP status validator
 is_ip_status_format_valid() {
-	if [ -z "$(echo shared,dedicated | grep -w "$1")" ]; then
-		check_result "$E_INVALID" "invalid status format :: $1"
-	fi
+	case "$1" in
+		shared | dedicated) ;;
+		*) check_result "$E_INVALID" "invalid status format :: $1" ;;
+	esac
 }
 
 # Comment validator
 is_comment_format_valid() {
-	if ! [[ "$1" =~ ^[[:alnum:]][[:alnum:][:space:]._-]{0,64}[[:alnum:]]$ ]]; then
+	# A space, not [[:space:]]: a line break or a tab would end up in the record line.
+	if ! [[ "$1" =~ ^[[:alnum:]][[:alnum:]\ ._-]{0,64}[[:alnum:]]$ ]]; then
 		check_result "$E_INVALID" "invalid $2 format :: $1"
 	fi
 }
@@ -2413,6 +2358,14 @@ is_object_format_valid() {
 	fi
 }
 
+# For a new chain only: fw_set_id turns a dash into _ in some of the places that spell its sets, so nft refuses every
+# render, and the add commands grep the name as a regex. Check and delete keep the wider check, so an old one can go.
+is_chain_format_valid() {
+	if ! [[ "$1" =~ ^[A-Za-z0-9_]{1,64}$ ]]; then
+		check_result "$E_INVALID" "invalid chain format :: $1 (letters, digits and _ only)"
+	fi
+}
+
 # A remote host: a name OR a bare address, the name form has no colon.
 is_host46_format_valid() {
 	case "$1" in
@@ -2466,7 +2419,8 @@ list_allowed_shells() {
 # /etc/shells, it becomes nologin; the answer starts with / so the banner of /etc/shells never is it.
 resolve_login_shell() {
 	local name="$1" path c
-	list_allowed_shells | grep -qxF -- "$name" 2> /dev/null || name='nologin'
+	# A here-string, not a pipe: grep -q leaves early, and under FPM (SIGPIPE ignored) the next echo logged a write error.
+	grep -qxF -- "$name" <<< "$(list_allowed_shells)" || name='nologin'
 	path=$(grep -w -- "$name" /etc/shells | grep -m1 '^/')
 	# Picked by existence, not spelling: usrmerge decides which of the two paths is real.
 	if [ -z "$path" ]; then
@@ -2481,7 +2435,7 @@ resolve_login_shell() {
 is_format_valid_shell() {
 	local shell
 	shell=$(basename -- "$1")
-	if ! list_allowed_shells | grep -qxF "$shell"; then
+	if ! grep -qxF -- "$shell" <<< "$(list_allowed_shells)"; then
 		echo "Error: shell $1 is not valid"
 		log_event "$E_INVALID" "$EVENT"
 		exit $E_INVALID
@@ -2650,7 +2604,7 @@ format_domain() {
 		domain=$(echo "$domain" | sed -e "s/^[.]*//")
 	fi
 	# Remove white spaces
-	domain=$(echo $domain | sed 's/^[ \t]*//;s/[ \t]*$//')
+	domain=$(echo "$domain" | sed 's/^[ \t]*//;s/[ \t]*$//')
 }
 
 # Always the twin of $domain as format_domain left it. Seeded unconditionally: a surviving raw
@@ -2668,6 +2622,34 @@ format_domain_idn() {
 # Records are UTF-8 whatever locale the caller brings; under C idn2 cannot read them and prints nothing.
 idn2() { LC_ALL=C.UTF-8 command idn2 "$@"; }
 
+# public_resolvers: the servers to ask when the answer must be public DNS. systemd-resolved answers some names itself
+# (a name in /etc/hosts, the own hostname, an own address without a PTR), so behind its stub only its uplinks count.
+# Empty when none is known; callers then fall back to the system resolver or ask nothing.
+public_resolvers() {
+	local f=/etc/resolv.conf
+	grep -qE '^nameserver[[:space:]]+127\.0\.0\.5[34]([[:space:]]|$)' "$f" 2> /dev/null \
+		&& f=/run/systemd/resolve/resolv.conf
+	awk '$1 == "nameserver" && $2 !~ /^127\.0\.0\.5[34]$/ { print $2 }' "$f" 2> /dev/null
+}
+
+# public_dig ARGS: dig as public DNS answers, through public_resolvers in turn until one answers (rc 0, and NOERROR or
+# NXDOMAIN where the output carries a status); the system resolver when none is known. The last output either way.
+public_dig() {
+	local s out='' rc=1
+	local -a servers
+	mapfile -t servers < <(public_resolvers)
+	[ "${#servers[@]}" -gt 0 ] || servers=('')
+	for s in "${servers[@]}"; do
+		out=$(timeout 5 dig ${s:+"@$s"} "$@" 2> /dev/null)
+		rc=$?
+		[ "$rc" = 0 ] || continue
+		[[ "$out" != *"status: "* || "$out" == *"status: NOERROR"* || "$out" == *"status: NXDOMAIN"* ]] && break
+		rc=1
+	done
+	[ -z "$out" ] || printf '%s\n' "$out"
+	return "$rc"
+}
+
 # Punycode for an IDN name, an ASCII name as it is.
 name_idn() { # NAME
 	if [[ "$1" = *[![:ascii:]]* ]]; then
@@ -2679,7 +2661,9 @@ name_idn() { # NAME
 
 format_aliases() {
 	if [ -n "$aliases" ] && [ "$aliases" != 'none' ]; then
-		aliases=$(echo $aliases | tr '[:upper:]' '[:lower:]' | tr ',' '\n')
+		# Whitespace runs as one blank and none at the ends, what an unquoted echo gave, without its glob.
+		aliases=$(printf '%s' "$aliases" | tr -s '[:space:]' ' ' | sed 's/^ //; s/ $//' \
+			| tr '[:upper:]' '[:lower:]' | tr ',' '\n')
 		aliases=$(echo "$aliases" | sed -e "s/\.$//" | sort -u)
 		aliases=$(echo "$aliases" | tr -s '.')
 		aliases=$(echo "$aliases" | sed -e "s/[.]*$//g")

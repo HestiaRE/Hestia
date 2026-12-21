@@ -138,6 +138,9 @@ $dns_provider_rows = function (array $rows, ?callable $after = null): void {
 				<p class="u-text-small">
 					<?= tohtml(_("Provider")) ?>: <?= tohtml($v_delegation["VALUE"] !== "" ? $v_delegation["VALUE"] : "-") ?><br>
 					<?= tohtml(_("Public DNS")) ?>: <?= tohtml($v_delegation["ACTUAL"] !== "" ? $v_delegation["ACTUAL"] : "-") ?>
+					<?php if (($v_delegation["NOTE"] ?? "") !== "") { ?>
+						<br><?= tohtml($v_delegation["NOTE"]) ?>
+					<?php } ?>
 				</p>
 			</div>
 		</div>
@@ -449,7 +452,7 @@ foreach ($sections as $s) {
 		</div>
 		<div class="u-mb10">
 			<label for="v_ttl" class="form-label"><?= tohtml(_("TTL")) ?> <span class="optional">(<?= tohtml(_("optional")) ?>)</span></label>
-			<input type="text" class="form-control" name="v_ttl" id="v_ttl" placeholder="3600">
+			<input type="text" class="form-control" name="v_ttl" id="v_ttl" placeholder="900">
 		</div>
 		<button type="submit" class="button">
 			<i class="fas fa-plus icon-green"></i><?= tohtml(_("Add record")) ?>

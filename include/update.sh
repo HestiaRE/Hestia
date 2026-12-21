@@ -212,6 +212,26 @@ upd_cond_customer_fpm_unit_behind() {
 	return 1
 }
 
+# docker_vhost_dotfiles_open: an apache vhost of a customer who is not suspended, rendered from the docker template
+# without the dot path exemption, so ProxyPass hands a .env to the container before hestia-dotfiles.conf sees it. Found
+# by content in the homes; a suspended customer takes it when h-unsuspend-user renders anew.
+upd_cond_docker_vhost_dotfiles_open() {
+	[ -n "$(_upd_docker_vhosts_open)" ]
+}
+
+_upd_docker_vhosts_open() { # the customers, one per line
+	local f u
+	for f in "$HOMEDIR"/*/conf/web/*/apache2.conf "$HOMEDIR"/*/conf/web/*/apache2.ssl.conf; do
+		[ -e "$f" ] || continue
+		grep -q 'Docker Proxy Domain Template' "$f" || continue
+		grep -qF 'ProxyPassMatch "/\.(?!well-known/)" "!"' "$f" && continue
+		u=${f#"$HOMEDIR"/}
+		u=${u%%/*}
+		[ -f "$CONF_DIR/users/$u/user.conf" ] || continue
+		grep -q "^SUSPENDED='yes'" "$CONF_DIR/users/$u/user.conf" || echo "$u"
+	done | sort -u
+}
+
 # suspended_user_open: a suspended account that SSH and SFTP still let in, as the policy for a read-only look did
 # before 0.44. The account's own expiry decides; its second accounts were open or closed with it.
 upd_cond_suspended_user_open() {
@@ -225,6 +245,75 @@ upd_cond_suspended_user_open() {
 		[ "$(getent shadow "$u" | cut -d : -f 8)" = 1 ] || return 0
 	done
 	return 1
+}
+
+# mail_conf_open: a mail domain's conf/mail directory that is not root's 751, holds a file others than root may write,
+# an nginx.* or apache2.* root does not own, or another file neither root, exim nor dovecot owns. Found from the
+# directories, so a domain without a record counts as well; a home whose name is no account does not, as
+# mail_conf_perms_apply leaves it. Not covered: ssl/ (mail_ssl_modes) and a domain directory that is a link.
+upd_cond_mail_conf_open() {
+	local d u f
+	local -a incl=(\( -name 'nginx.*' -o -name 'apache2.*' \)) mine=(-user root)
+	for f in "${MAIL_USER:-Debian-exim}" dovecot; do
+		id -u "$f" > /dev/null 2>&1 && mine+=(-o -user "$f")
+	done
+	for d in "$HOMEDIR"/*/conf/mail/*; do
+		[ -e "$d" ] || continue
+		[ -d "$d" ] && [ ! -L "$d" ] || continue
+		u=${d#"$HOMEDIR"/}
+		[ -d "$CONF_DIR/users/${u%%/*}" ] || continue
+		[ "$(stat -c '%U:%G %a' "$d")" = 'root:mail 751' ] || return 0
+		[ -z "$(find "$d" -mindepth 1 -maxdepth 1 \( -type f -perm /022 -o "${incl[@]}" ! -user root \
+			-o -type f ! "${incl[@]}" ! \( "${mine[@]}" \) \) -print -quit)" ] || return 0
+	done
+	return 1
+}
+
+# _upd_suspend_vhosts_behind: the customers, one per line, with a suspended or offline web domain whose rendered vhost
+# lacks the 503's Retry-After. A suspended customer is left out: their rebuild exits early, unsuspending renders anew.
+_upd_suspend_vhosts_behind() {
+	local f u d v
+	for f in "$CONF_DIR"/users/*/web.conf; do
+		[ -e "$f" ] || continue
+		grep -qx "SUSPENDED='yes'" "${f%/web.conf}/user.conf" 2> /dev/null && continue
+		u=${f%/web.conf}
+		u=${u##*/}
+		while IFS= read -r d; do
+			for v in "$HOMEDIR/$u/conf/web/$d"/nginx.conf "$HOMEDIR/$u/conf/web/$d"/apache2.conf; do
+				[ -e "$v" ] || continue
+				grep -q 'Retry-After' "$v" && continue
+				echo "$u"
+				continue 3
+			done
+		done < <(grep -E "(SUSPENDED|OFFLINE)='yes'" "$f" | sed -n "s/^DOMAIN='\([^']*\)'.*/\1/p")
+	done
+}
+
+# _upd_relay_pins_missing: "USER DOMAIN" of each mail domain with a relay and neither pin, found from the records. Not
+# covered: a domain whose conf/mail directory is missing or a link, which mail_relay_pin_apply could not write either.
+_upd_relay_pins_missing() {
+	local f u d dir
+	for f in "$CONF_DIR"/users/*/mail.conf; do
+		[ -e "$f" ] || continue
+		u=${f%/mail.conf}
+		u=${u##*/}
+		while IFS= read -r d; do
+			dir="$HOMEDIR/$u/conf/mail/$d"
+			[ -d "$dir" ] && [ ! -L "$dir" ] || continue
+			[ -e "$dir/ip" ] || [ -e "$dir/ipv6" ] || echo "$u $d"
+		done < <(grep "U_SMTP_RELAY='true'" "$f" | sed -n "s/^DOMAIN='\([^']*\)'.*/\1/p")
+	done
+}
+
+# mail_relay_pin_missing: a mail domain with a relay and no pin, which its relay exceptions and derived DNS records need.
+upd_cond_mail_relay_pin_missing() {
+	[ -n "$(_upd_relay_pins_missing)" ]
+}
+
+# suspend_vhost_behind: a suspended or offline web domain still answering as before 0.45, 200 for a suspension and
+# a 503 without Retry-After. Not covered: the HTTPS vhost alone, which the rebuild renders together with the other.
+upd_cond_suspend_vhost_behind() {
+	[ -n "$(_upd_suspend_vhosts_behind)" ]
 }
 
 # fpm_per_customer_behind: a domain or file manager pool of a customer still in a version master's pool.d, an installed
@@ -537,8 +626,11 @@ UPDATE_CALLABLE=(proc_hardening_apply customer_php_limit_apply panel_session_cle
 	exim_authresults_apply mysql_grants_escape_apply filemanager_route_apply
 	nginx_early_data_off_apply exim_null_sender_domain_apply dovecot_mail_compress_apply
 	php_meta_off_apply backup_export_protect_apply opcache_isolation_apply web_isolation_apply fpm_per_customer_apply
-	apache_cgi_off_apply apache_nocgi_apply exim_local_delivery_off_apply sieve_lda_conf_apply light_green_theme_off_apply
-	panel_logo_csp_apply pma_accent_apply customer_fpm_unit_apply suspended_user_lock_apply)
+	apache_cgi_off_apply apache_nocgi_apply apache_dotfiles_apply docker_vhost_dotfiles_apply exim_local_delivery_off_apply
+	sieve_lda_conf_apply light_green_theme_off_apply
+	panel_logo_csp_apply pma_accent_apply customer_fpm_unit_apply suspended_user_lock_apply mail_conf_perms_apply
+	exim_local_submission_apply suspend_vhost_apply nginx_limits_apply firewall_render_apply
+	exim_relay_source_apply mail_relay_pin_apply)
 
 upd_act_key_set() {
 	[ "$(upd_key_value "$1")" = "$2" ] && return 0
@@ -655,6 +747,9 @@ upd_condition() {
 			"upd_cond_$t" "$@"
 			;;
 		fpm_per_customer_behind | apache_cgi_present | customer_fpm_unit_behind | suspended_user_open)
+			"upd_cond_$t" "$@"
+			;;
+		docker_vhost_dotfiles_open | mail_conf_open | suspend_vhost_behind | mail_relay_pin_missing)
 			"upd_cond_$t" "$@"
 			;;
 		*)
@@ -1188,7 +1283,7 @@ web_isolation_apply() {
 		fi
 	fi
 	if [ "$proxy" = 'nginx' ] || [ "$web" = 'nginx' ]; then
-		if nginx -t > /dev/null 2>&1; then
+		if nginx_test > /dev/null 2>&1; then
 			systemctl reload nginx > /dev/null 2>&1 || echo "Warning: nginx did not reload: journalctl -u nginx" >&2
 		else
 			echo "[ ! ] nginx rejects the rebuilt vhosts and keeps the old ones loaded: nginx -t" >&2
@@ -1225,9 +1320,9 @@ apache_cgi_off_apply() {
 
 # A reload, not a restart, and only after the config test. Without a loaded deny the file goes again, so the entry stays
 # open: on a config the deny breaks, and on a reload that fails.
-apache_nocgi_apply() {
-	local t=/etc/apache2/conf.d/hestia-nocgi.conf
-	cp -f "$HESTIA/share/apache2/hestia-nocgi.conf" "$t" || {
+apache_conf_d_apply() { # NAME: share/apache2/NAME into /etc/apache2/conf.d
+	local t="/etc/apache2/conf.d/$1"
+	cp -f "$HESTIA/share/apache2/$1" "$t" || {
 		echo "Warning: $t could not be written" >&2
 		return 0
 	}
@@ -1239,6 +1334,91 @@ apache_nocgi_apply() {
 	if ! systemctl reload apache2 > /dev/null 2>&1; then
 		rm -f "$t"
 		echo "Warning: apache2 did not reload, $t stays out until the next update: journalctl -u apache2" >&2
+	fi
+	return 0
+}
+
+apache_nocgi_apply() { apache_conf_d_apply hestia-nocgi.conf; }
+apache_dotfiles_apply() { apache_conf_d_apply hestia-dotfiles.conf; }
+
+# docker_vhost_dotfiles_apply: the web domains of every customer docker_vhost_dotfiles_open names rendered anew, then
+# apache reloaded once it accepts them.
+docker_vhost_dotfiles_apply() {
+	local u failed=''
+	while IFS= read -r u; do
+		[ -n "$u" ] || continue
+		"$BIN/h-rebuild-web-domains" "$u" no > /dev/null 2>&1 || failed="$failed $u"
+	done < <(_upd_docker_vhosts_open)
+	[ -z "$failed" ] || echo "Warning: the web rebuild failed for$failed, run h-rebuild-web-domains USER" >&2
+	if apache2ctl -t > /dev/null 2>&1; then
+		systemctl reload apache2 > /dev/null 2>&1 || echo "Warning: apache2 did not reload: journalctl -u apache2" >&2
+	else
+		echo "[ ! ] apache2 rejects the rebuilt vhosts and keeps the old ones loaded: apache2ctl -t" >&2
+	fi
+	return 0
+}
+
+# mail_conf_perms_apply: every mail domain directory as h-add-mail-domain leaves it (mail_conf_dir_secure). Found from
+# the directories, as mail_conf_open finds them; a user whose name is no account is left alone.
+mail_conf_perms_apply() {
+	local d u failed=''
+	if [ -z "$(declare -F mail_conf_dir_secure)" ] && ! source "$UPDATE_ROOT/include/domain.sh"; then
+		echo "Warning: include/domain.sh could not be read, mail domain permissions stay as they are" >&2
+		return 0
+	fi
+	for d in "$HOMEDIR"/*/conf/mail/*; do
+		[ -e "$d" ] || continue
+		[ -d "$d" ] && [ ! -L "$d" ] || continue
+		u=${d#"$HOMEDIR"/}
+		u=${u%%/*}
+		[ -d "$CONF_DIR/users/$u" ] || continue
+		mail_conf_dir_secure "$u" "${d##*/}" || failed="$failed ${d#"$HOMEDIR"/}"
+	done
+	[ -z "$failed" ] || echo "Warning: permissions not set on$failed" >&2
+	return 0
+}
+
+# mail_relay_pin_apply: the pins mail_relay_pin_missing names, by the rule the rebuild follows for a domain without one.
+# Only once exim runs the transport that keeps a domain's own relay off the pin, or that relay would change its source.
+mail_relay_pin_apply() {
+	local u d failed=''
+	if ! grep -q '^smtp_relay_noauth_smtp:' /var/lib/exim4/config.autogenerated 2> /dev/null; then
+		echo "Warning: exim does not run the relay transport yet; run update-exim4.conf, restart exim4, then the update again" >&2
+		return 0
+	fi
+	if [ -z "$(declare -F mail_outgoing_ip_write)" ] && ! source "$UPDATE_ROOT/include/domain.sh"; then
+		echo "Warning: include/domain.sh could not be read, the relay domains keep no address" >&2
+		return 0
+	fi
+	# shellcheck source=/usr/local/hestia/include/ip.sh
+	declare -F get_user_ips > /dev/null || source "$UPDATE_ROOT/include/ip.sh"
+	while read -r u d; do
+		(
+			user="$u"
+			USER_DATA="$CONF_DIR/users/$u"
+			mail_outgoing_ip_write "$u" "$d"
+		) || failed="$failed $d"
+	done < <(_upd_relay_pins_missing)
+	[ -z "$failed" ] || echo "Warning: no address written for$failed" >&2
+	return 0
+}
+
+# suspend_vhost_apply: the customers suspend_vhost_behind names get their web domains rendered anew.
+suspend_vhost_apply() {
+	local u failed='' web proxy
+	web=$(upd_key_value WEB_SYSTEM)
+	proxy=$(upd_key_value PROXY_SYSTEM)
+	while IFS= read -r u; do
+		"$BIN/h-rebuild-web-domains" "$u" no > /dev/null 2>&1 || failed="$failed $u"
+	done < <(_upd_suspend_vhosts_behind)
+	[ -z "$failed" ] || echo "Warning: the web rebuild failed for$failed, run h-rebuild-web-domains USER" >&2
+	if [ "$web" = 'apache2' ]; then
+		apache2ctl -t > /dev/null 2>&1 && systemctl reload apache2 > /dev/null 2>&1 \
+			|| echo "[ ! ] apache2 did not take the rebuilt vhosts: apache2ctl -t" >&2
+	fi
+	if [ "$proxy" = 'nginx' ] || [ "$web" = 'nginx' ]; then
+		nginx_test > /dev/null 2>&1 && systemctl reload nginx > /dev/null 2>&1 \
+			|| echo "[ ! ] nginx did not take the rebuilt vhosts: nginx -t" >&2
 	fi
 	return 0
 }

@@ -6,7 +6,7 @@
 # example: h-restore-database-restic user snapshot 'user_database,user_database2'
 # example: h-restore-database-restic user snapshot '*'
 #
-# Restores databases from the raw dumps of a restic snapshot.
+# Restores databases from the dumps of a restic snapshot, raw or gzip.
 
 user=$1
 snapshot=$2
@@ -39,6 +39,8 @@ is_restic_repo_configured
 
 tmpdir=$(mktemp -p "${BACKUP_TEMP:-$BACKUP}" -d) || check_result "$E_NOTEXIST" "Can't create tmp dir"
 trap 'rm -rf "$tmpdir"; queue_job_exit' EXIT
+
+dump_dir=$(restic_snapshot_dump_dir "$user" "$snapshot") || check_result "$E_NOTEXIST" "snapshot $snapshot of $user names no dump stage"
 
 # The metadata is the package beside the repository, not part of the snapshot.
 meta_pkg=$(restic_pkg_for_snapshot "$user" "$snapshot")
@@ -100,9 +102,15 @@ for db in "${databases[@]}"; do
 			restore_parse_record prev_db_keys "$(grep -F "DB='$db'" $USER_DATA/db.conf)"
 		fi
 
-		restic --repo "$REPO$user" --password-file "$USER_DATA/restic.conf" dump "$snapshot" \
-			"$(restic_dump_dir "$user")/$db.$TYPE.sql" > "$tmpdir/$db.$TYPE.sql"
-		if [ "$?" -ne 0 ] || [ ! -s "$tmpdir/$db.$TYPE.sql" ]; then
+		# By what the snapshot carries, not by the package: BACKUPS_STAGE may have changed since.
+		src="$dump_dir/$db.$TYPE.sql"
+		out="$tmpdir/$db.$TYPE.sql"
+		if ! restic --repo "$REPO$user" --password-file "$USER_DATA/restic.conf" dump "$snapshot" "$src" \
+			> "$out" 2> /dev/null; then
+			restic --repo "$REPO$user" --password-file "$USER_DATA/restic.conf" dump "$snapshot" "$src.gz" \
+				> "$out.gz" && gzip -df "$out.gz"
+		fi
+		if [ "$?" -ne 0 ] || [ ! -s "$out" ]; then
 			check_result "$E_NOTEXIST" "snapshot $snapshot carries no dump for $db"
 		fi
 

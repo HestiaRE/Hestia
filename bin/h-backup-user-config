@@ -1,10 +1,10 @@
 #!/bin/bash
-# info: stage a restic run - metadata into the package directory, raw dumps into the home
+# info: stage a restic run - metadata and database dumps into the run's stage
 # options: USER
 #
 # example: h-backup-user-config admin
 #
-# Readable metadata into the package directory, raw database dumps into $HOMEDIR/$user/.dumps.
+# Readable metadata and database dumps into the run's stage (restic_stage_dir), the dumps raw or gzip by the package.
 
 user=$1
 
@@ -27,15 +27,14 @@ is_object_unsuspended 'user' 'USER' "$user"
 
 start_time=$(date '+%s')
 
-# Derived, never arguments: both are removed as root below.
+# Derived, never arguments: the stage is removed as root below.
+stage=$(restic_stage_dir "$user")
 tmpdir=$(restic_meta_dir "$user")
 dumpdir=$(restic_dump_dir "$user")
 
-rm -rf "$tmpdir" "$dumpdir"
-mkdir -p "$tmpdir" "$dumpdir"
-# Visible but not enterable.
-chown root:root "$dumpdir"
-chmod 0700 "$dumpdir"
+rm -rf "$stage"
+# Without -p: a name someone else put there first fails instead of being written into.
+(umask 077 && mkdir -- "$stage" && mkdir -- "$tmpdir" "$dumpdir") || check_result "$E_FORBIDEN" "cannot create $stage"
 
 backup_user_dir "$user"
 
@@ -131,12 +130,6 @@ if [ -n "$WEB_SYSTEM" ] && [ "$WEB" != '*' ]; then
 			cp $HOMEDIR/$user/conf/web/$domain/$WEB_SYSTEM.conf* conf/
 		elif [ -e "$HOMEDIR/$user/conf/web/$domain.$WEB_SYSTEM.conf" ]; then
 			cp $HOMEDIR/$user/conf/web/$domain.$WEB_SYSTEM.conf* conf/
-		else
-			# legacy format: all domain configs in single file
-			tpl_file=$(web_template_file "$WEB_SYSTEM" "$TPL" 'tpl')
-			conf="$HOMEDIR/$user/conf/web/$WEB_SYSTEM.conf"
-			get_web_config_lines "$tpl_file" "$conf"
-			sed -n "$top_line,$bottom_line p" $conf > conf/$WEB_SYSTEM.conf
 		fi
 
 		if [ "$SSL" = 'yes' ]; then
@@ -155,12 +148,6 @@ if [ -n "$WEB_SYSTEM" ] && [ "$WEB" != '*' ]; then
 				cp $HOMEDIR/$user/conf/web/$domain/$PROXY_SYSTEM.conf* conf/
 			elif [ -e "$HOMEDIR/$user/conf/web/$domain.$PROXY_SYSTEM.conf" ]; then
 				cp $HOMEDIR/$user/conf/web/$domain.$PROXY_SYSTEM.conf* conf/
-			else
-				# legacy format: all domain configs in single file
-				tpl_file=$(web_template_file "$PROXY_SYSTEM" "$PROXY" 'tpl')
-				conf="$HOMEDIR/$user/conf/web/$PROXY_SYSTEM.conf"
-				get_web_config_lines "$tpl_file" "$conf"
-				sed -n "$top_line,$bottom_line p" $conf > conf/$PROXY_SYSTEM.conf
 			fi
 		fi
 
@@ -252,6 +239,8 @@ if [ -n "$DB_SYSTEM" ] && [ "$DB" != '*' ]; then
 
 	i=0
 	conf="$USER_DATA/db.conf"
+	stage_gzip=''
+	restic_stage_gzip "$user" && stage_gzip='yes'
 	db_list=$(echo "$db_list" | sed -e "s/  */\ /g" -e "s/^ //")
 	for database in $db_list; do
 		check_backup_conditions
@@ -265,16 +254,28 @@ if [ -n "$DB_SYSTEM" ] && [ "$DB" != '*' ]; then
 		cd $tmpdir/db/$database/
 		grep -F "DB='$database'" $conf > hestia/db.conf
 
-		# Raw: compressing here would kill restic's deduplication.
-		mkdir -p "$dumpdir"
 		dump="$dumpdir/$database.$TYPE.sql"
 		grants="$tmpdir/db/$database/conf/$database.$TYPE.$DBUSER"
-		if [ ! -f "$dump" ]; then
+		if [ -n "$stage_gzip" ]; then
+			# Streamed, so the stage never holds the raw dump.
+			if [ ! -f "$dump.gz" ]; then
+				(
+					dump=/dev/stdout
+					case $TYPE in
+						mysql) dump_mysql_database ;;
+						pgsql) dump_pgsql_database ;;
+					esac
+				) | gzip --rsyncable -n > "$dump.gz"
+				if [ "${PIPESTATUS[0]}:${PIPESTATUS[1]}" != '0:0' ]; then
+					rm -f "$dump.gz"
+					check_result "$E_DB" "dump $database failed"
+				fi
+			fi
+		elif [ ! -f "$dump" ]; then
 			case $TYPE in
 				mysql) dump_mysql_database ;;
 				pgsql) dump_pgsql_database ;;
 			esac
-
 		fi
 	done
 

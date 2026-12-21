@@ -51,6 +51,7 @@ Current state and migration steps are documented in Section 5.
 │   ├── hestia.conf    Active panel config (key=value pairs, generated)
 │   └── defaults/      Known-good baseline
 ├── public_suffix_list.dat  TLD-validation cache (downloaded by domain.sh, refreshed weekly)
+├── docker-host-packages    OS packages h-add-sys-docker installed; h-delete-sys-docker removes these
 ├── firewall/          Firewall rules and ipset data (moved from $HESTIA/data/firewall/)
 ├── ips/               IP address entries (moved from $HESTIA/data/ips/)
 ├── queue/             Runtime named pipes (moved from $HESTIA/data/queue/)
@@ -115,6 +116,7 @@ names this version's `phpX.Y` package as roundcube's `php`, so Sury's `php` meta
 | Pool profiles | `share/templates/php/`, the operator's under `/etc/hestia/templates/php/` |
 | Unclaimed `.php` on apache | `/etc/apache2/conf.d/hestia-event.conf` (source `share/apache2/`) hands it to `/run/hestia/php-unclaimed.sock`, which nobody listens on (503, #1497) |
 | CGI scripts on apache | `/etc/apache2/conf.d/hestia-nocgi.conf` (source `share/apache2/`) denies `.cgi` and `.fcgi` server-wide (#1511) |
+| Dot files on apache | `/etc/apache2/conf.d/hestia-dotfiles.conf` (source `share/apache2/`) refuses every dot path but `/.well-known/` server-wide, as nginx does (#1579) |
 
 ### ionCube loader (addon, #1069)
 
@@ -142,6 +144,7 @@ names this version's `phpX.Y` package as roundcube's `php`, so Sury's `php` meta
 | Main includes | `/etc/nginx/conf.d/main/` |
 | Log dir | `/var/log/nginx/domains/` |
 | Systemd unit | `nginx.service` |
+| Open-files limit | `/etc/systemd/system/nginx.service.d/hestia-limits.conf` (source `share/nginx/systemd-limits.conf`) |
 
 ### Mail — Exim4
 
@@ -258,6 +261,10 @@ User home structure — unchanged from HestiaCP, bidirectional backup compatibil
 A domain's own confs (`{nginx,apache2}[.ssl].conf_*` from a backup) that break the configtest on a restore, tar or
 restic, are parked in `/etc/hestia/users/<user>/web-restored/<domain>/` (#1553): box-local, never backed up, put back
 into `conf/web/<domain>/` by hand once what they need is in place.
+
+A mail domain's `conf/mail/<domain>/` is root:mail 751 with data files Debian-exim:mail 640 (#1581): the webmail vhosts
+include its `nginx.*`/`apache2.*` as root. Such a file root does not own is parked in
+`/etc/hestia/users/<user>/mail-parked/<domain>/`, box-local and never backed up.
 
 ### Server-side backup storage (`/backup`) — per-customer since #789
 

@@ -259,6 +259,8 @@ final class Dig
 	public static bool $failed = false;
 	/** @var array<string, list<string>> */
 	public static array $seen = [];
+	/** @var array<string, string> */
+	public static array $status = [];
 
 	/** @phpstan-impure */
 	public static function failed(): bool
@@ -378,28 +380,39 @@ function dig(string $name, string $type): array
 		Dig::$failed = true;
 		return [];
 	}
-	$out = [];
-	$cmd = "timeout " . min(5, $left) . " dig +noall +answer +comments +time=2 +tries=1 " . escapeshellarg($name)
-		. " " . escapeshellarg($type);
-	exec("$cmd 2>/dev/null", $out, $rc);
-	// rc is 0 on SERVFAIL as well, only the header tells; the answer also carries the CNAMEs on the way.
-	$status = "";
+	// public_resolvers in include/main.sh: unset or empty only on a direct call, which then asks the system resolver.
+	$servers = preg_split('/\s+/', trim((string) getenv("DNS_PUBLIC")), -1, PREG_SPLIT_NO_EMPTY) ?: [""];
 	$vals = [];
-	foreach ($out as $l) {
-		if (preg_match('/status: ([A-Z]+)/', $l, $m)) {
-			$status = $m[1];
-		} elseif ($l !== "" && $l[0] !== ";") {
-			$f = preg_split('/\s+/', $l, 5) ?: [];
-			if (count($f) === 5 && strtoupper($f[3]) === $type) {
-				$vals[] = $f[4];
+	foreach ($servers as $server) {
+		$left = (int) ceil(Dig::$deadline - microtime(true));
+		if ($left <= 0) {
+			break;
+		}
+		$out = [];
+		$at = $server === "" ? "" : escapeshellarg("@$server") . " ";
+		$cmd = "timeout " . min(5, $left) . " dig $at+noall +answer +comments +time=2 +tries=1 " . escapeshellarg($name)
+			. " " . escapeshellarg($type);
+		exec("$cmd 2>/dev/null", $out, $rc);
+		// rc is 0 on SERVFAIL as well, only the header tells; the answer also carries the CNAMEs on the way.
+		$status = "";
+		$vals = [];
+		foreach ($out as $l) {
+			if (preg_match('/status: ([A-Z]+)/', $l, $m)) {
+				$status = $m[1];
+			} elseif ($l !== "" && $l[0] !== ";") {
+				$f = preg_split('/\s+/', $l, 5) ?: [];
+				if (count($f) === 5 && strtoupper($f[3]) === $type) {
+					$vals[] = $f[4];
+				}
 			}
 		}
+		if ($rc === 0 && ($status === "NOERROR" || $status === "NXDOMAIN")) {
+			Dig::$status[$key] = $status;
+			return Dig::$seen[$key] = $vals;
+		}
 	}
-	if ($rc !== 0 || ($status !== "NOERROR" && $status !== "NXDOMAIN")) {
-		Dig::$failed = true;
-		return $vals;
-	}
-	return Dig::$seen[$key] = $vals;
+	Dig::$failed = true;
+	return $vals;
 }
 
 function in_cidr(string $ip, string $net, ?int $len): bool
@@ -1383,14 +1396,15 @@ if (Dig::failed()) {
 	$note = "public DNS did not answer";
 } elseif (!$public) {
 	$status = "different";
-	$note = "public DNS names no name servers for the zone";
+	$note = (Dig::$status[$zone . "\tNS"] ?? "") === "NXDOMAIN" ? "public DNS does not know the domain"
+		: "public DNS names no name servers for the zone";
 } else {
 	$status = array_diff($public, $ns) ? "different" : "ok";
 	$note = $status === "ok" ? "" : "the public name servers are not the provider's";
 }
 $delegation = match ($status) {
 	"ok" => "",
-	"unchecked" => "public DNS did not answer for the zone's name servers",
+	"unchecked" => "the zone's name servers could not be checked: $note",
 	default => "the public name servers are not the provider's, nothing is written",
 };
 if ($planFor === null) {

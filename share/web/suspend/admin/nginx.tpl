@@ -19,13 +19,14 @@ server {
 		return 404;
 	}
 
-	location / {
-		try_files $uri /index.html;
-
-		location ~* ^.+\.(jpeg|jpg|png|webp|gif|bmp|ico|svg|css|js)$ {
-			expires max;
-		}
+	# 503, so a search engine keeps the site and does not index this page.
+	error_page 503 /suspended.html;
+	location = /suspended.html {
+		internal;
+		add_header Retry-After 86400 always;
+		try_files /index.html =503;
 	}
+	location / { return 503; }
 
 	include %home%/%user%/conf/web/%domain%/nginx.conf_lets*;
 }
@@ -57,13 +58,15 @@ server {
 		return 404;
 	}
 
-	location / {
-		try_files $uri /index.html;
-
-		location ~* ^.+\.(jpeg|jpg|png|webp|gif|bmp|ico|svg|css|js)$ {
-			expires max;
-		}
+	# 503, so a search engine keeps the site and does not index this page.
+	error_page 503 /suspended.html;
+	location = /suspended.html {
+		internal;
+		include %home%/%user%/conf/web/%domain%/nginx.hsts.conf*;
+		add_header Retry-After 86400 always;
+		try_files /index.html =503;
 	}
+	location / { return 503; }
 
 	include %home%/%user%/conf/web/%domain%/nginx.ssl.conf_lets*;
 }

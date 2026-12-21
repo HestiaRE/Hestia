@@ -57,7 +57,10 @@ if [ -z "$WEB_SYSTEM" ] && [ "$(webmail_front)" = 'nginx' ]; then
 	if [ -z "$mail_owner" ] && [ "$fresh" = no ] && { ! cert_verifies "$crt.crt" "$crt.ca" \
 		|| ! openssl x509 -checkend $((days * 86400)) -noout -in "$crt.crt" > /dev/null 2>&1; }; then
 		$BIN/h-add-letsencrypt-domain "$user" "$domain" '' host
-		check_result $? "Let's Encrypt SSL creation failed" "$E_UPDATE"
+		rc=$?
+		# The renewal tells a rate limit by its code: it is no failure of the host.
+		[ "$rc" -eq "$E_LIMIT" ] && exit "$rc"
+		check_result "$rc" "Let's Encrypt SSL creation failed" "$E_UPDATE"
 	fi
 
 	if ! cert_verifies "$crt.crt" "$crt.ca" || ! openssl x509 -checkend 0 -noout -in "$crt.crt" > /dev/null 2>&1; then
@@ -105,7 +108,9 @@ fi
 
 if [ "$add_ssl" = "yes" ]; then
 	$BIN/h-add-letsencrypt-domain "$user" "$domain"
-	check_result $? "Let's Encrypt SSL creation failed" "$E_UPDATE"
+	rc=$?
+	[ "$rc" -eq "$E_LIMIT" ] && exit "$rc"
+	check_result "$rc" "Let's Encrypt SSL creation failed" "$E_UPDATE"
 fi
 
 $BIN/h-update-host-certificate "$user" "$domain"

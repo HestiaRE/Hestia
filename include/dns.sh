@@ -4,7 +4,7 @@
 
 DNS_ZONE_CACHE=/var/cache/hestia/dns-zones
 DNS_ACCOUNT_CACHE=/var/cache/hestia/dns-provider
-DNS_TTL=14400
+DNS_TTL=900
 
 # dns_kv KEY LINE: one value of a record line. Values carry no single quote, so no parser is needed.
 dns_kv() {
@@ -75,8 +75,8 @@ dns_first_addrs() {
 	echo "${v4:--} ${v6:--}"
 }
 
-# dns_mail_addrs USER DOMAIN: "v4 v6" the domain sends from, its webmail follows them. The pins exim sends
-# from first; without them (a relay sends) the user's first address per family.
+# dns_mail_addrs USER DOMAIN: "v4 v6" of the domain, its webmail follows them. The pins first; without them (a domain no
+# rebuild has seen since) the user's first address per family.
 dns_mail_addrs() {
 	local u="$1" d="$2" v4='' v6=''
 	{ read -r v4 < "$HOMEDIR/$u/conf/mail/$d/ip"; } 2> /dev/null
@@ -177,7 +177,7 @@ dns_public_suffix() {
 dns_soa_lookup() {
 	local q="$1" out zone
 	while [[ "$q" == *.* ]]; do
-		out=$(timeout 5 dig +nosearch +time=2 +tries=1 +noall +comments +answer +authority SOA "$q" 2> /dev/null)
+		out=$(public_dig +nosearch +time=2 +tries=1 +noall +comments +answer +authority SOA "$q")
 		# rc 2: the resolver failed (SERVFAIL, timeout), which says nothing about the zone.
 		[[ "$out" == *"status: NOERROR"* || "$out" == *"status: NXDOMAIN"* ]] || return 2
 		zone=$(awk -v q="$q." '

@@ -563,6 +563,50 @@ docker_drop_orphan_bridge() {
 	return 0
 }
 
+# The same daemon writes ip/ip6 nat and filter tables through iptables-nft. A table goes only when everything in it
+# is Docker's; one that still holds a foreign chain or rule stays and is named. Runs after the bridge helper, so a
+# docker0 still there means rootful Docker is in use.
+docker_drop_orphan_tables() {
+	local t verdict fam
+	command -v nft > /dev/null 2>&1 || return 0
+	ip -o link show docker0 > /dev/null 2>&1 && return 0
+	for t in 'ip filter' 'ip nat' 'ip raw' 'ip6 filter' 'ip6 nat' 'ip6 raw'; do
+		# shellcheck disable=SC2086 # family and name, two words
+		verdict=$(nft list table $t 2> /dev/null | awk '
+			/^[[:space:]]*(#|$)/ || /^table / { next }
+			/^[[:space:]]*chain [^ ]+ \{$/ {
+				name = $2; inchain = 1
+				if (name !~ /^(DOCKER.*|INPUT|FORWARD|OUTPUT|PREROUTING|POSTROUTING)$/) foreign = 1
+				next
+			}
+			/^[[:space:]]*\}$/ { inchain = 0; next }
+			!inchain { foreign = 1; next }
+			/ hook / { if (/policy drop/) { if (/ hook forward /) drop = 1; else foreign = 1 }; next }
+			name !~ /^DOCKER/ && !/DOCKER|docker0/ { foreign = 1 }
+			END { if (NR) print (foreign ? "foreign" : drop ? "drop" : "docker") }')
+		case "$verdict" in
+			'') continue ;;
+			foreign)
+				echo "Note: table $t holds rules that are not Docker's, left alone." >&2
+				continue
+				;;
+		esac
+		# shellcheck disable=SC2086
+		nft delete table $t > /dev/null 2>&1 || continue
+		echo "Removed Docker's nft table $t."
+		# Docker sets the policy to drop only when it switched forwarding on itself.
+		if [ "$verdict" = 'drop' ]; then
+			fam=${t%% *}
+			if [ "$fam" = 'ip' ]; then
+				sysctl -qw net.ipv4.ip_forward=0
+			else
+				sysctl -qw net.ipv6.conf.all.forwarding=0
+			fi
+		fi
+	done
+	return 0
+}
+
 # Re-runnable: proc_visible_add plus a re-run is how "enable Docker" wires a companion
 # in. Returns 0 when hidepid is not applicable (container), so 0 does not imply the
 # unit is installed.
@@ -882,6 +926,20 @@ exim_local_delivery_off_apply() {
 	exim_template_patch 0.43/exim-local-delivery.patch
 }
 
+# An application on the box saying HELO 127.0.0.1 was dropped as a bare IP.
+exim_local_submission_apply() {
+	exim_template_patch 0.45/exim-local-submission.patch \
+		|| echo '[ ! ] /etc/exim4/exim4.conf.template did not take the accept for local submissions'
+	return 0
+}
+
+# A relay without login gets its own transport, so the domain's pin can stay with a relay of its own.
+exim_relay_source_apply() {
+	exim_template_patch 0.45/exim-relay-source.patch \
+		|| echo '[ ! ] /etc/exim4/exim4.conf.template did not take the relay transport'
+	return 0
+}
+
 # Same line as share/panel-caddy/hestia.conf, after the header block.
 panel_logo_csp_apply() {
 	local l='    header /images/custom/* Content-Security-Policy "default-src '"'none'; style-src 'unsafe-inline'; sandbox"'"'
@@ -948,7 +1006,7 @@ nginx_early_data_off_apply() {
 		echo "[ ! ] ssl_early_data in $f is not in the shipped form and stays as it is: check it by hand."
 		return 0
 	fi
-	if nginx -t > /dev/null 2>&1 && systemctl reload nginx && systemctl is-active --quiet nginx; then
+	if nginx_test > /dev/null 2>&1 && systemctl reload nginx && systemctl is-active --quiet nginx; then
 		rm -f "$keep"
 		return 0
 	fi

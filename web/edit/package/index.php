@@ -52,6 +52,7 @@ $v_shell = $data[$v_package]["SHELL"];
 $v_docker_limit = $data[$v_package]["DOCKER_LIMIT"] ?? "unlimited";
 $v_backups = $data[$v_package]["BACKUPS"];
 $v_backups_mode = ($data[$v_package]["BACKUPS_MODE"] ?? "") ?: "full";
+$v_backups_stage = ($data[$v_package]["BACKUPS_STAGE"] ?? "") ?: "raw";
 $v_date = $data[$v_package]["DATE"];
 $v_time = $data[$v_package]["TIME"];
 $v_status = "active";
@@ -85,6 +86,7 @@ $offer_proxy_template = !empty($_SESSION["PROXY_SYSTEM"]);
 // enforcement capability, not a switch (#211): pending/none boxes hide the control
 $offer_quota = ($_SESSION["PROJECT_QUOTA"] ?? "") == "active";
 $offer_docker_limit = !empty($_SESSION["DOCKER_SYSTEM"]);
+$offer_backups_stage = ($_SESSION["BACKUP_INCREMENTAL"] ?? "") === "yes" || $v_backups_stage !== "raw";
 
 // Check POST request
 if (!empty($_POST["save"])) {
@@ -180,6 +182,7 @@ if (!empty($_POST["save"])) {
 		$v_cron_jobs = quoteshellarg($_POST["v_cron_jobs"]);
 		$v_backups = quoteshellarg($_POST["v_backups"]);
 		$v_backups_mode = quoteshellarg($_POST["v_backups_mode"]);
+		$v_backups_stage = quoteshellarg(post_or_keep("v_backups_stage", $offer_backups_stage, $v_backups_stage));
 		// Only rendered while the box enforces (#211); an unoffered field keeps the record
 		$v_disk_quota = quoteshellarg(post_or_keep("v_disk_quota", $offer_quota, $v_disk_quota));
 		$v_bandwidth = quoteshellarg($_POST["v_bandwidth"]);
@@ -207,6 +210,7 @@ if (!empty($_POST["save"])) {
 		$pkg .= "SHELL=" . $v_shell . "\n";
 		$pkg .= "BACKUPS=" . $v_backups . "\n";
 		$pkg .= "BACKUPS_MODE=" . $v_backups_mode . "\n";
+		$pkg .= "BACKUPS_STAGE=" . $v_backups_stage . "\n";
 		$pkg .= "TIME=" . $v_time . "\n";
 		$pkg .= "DATE=" . $v_date . "\n";
 

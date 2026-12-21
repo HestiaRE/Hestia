@@ -209,7 +209,7 @@ for domain in "${domains[@]}"; do
 			mkdir -p $HOMEDIR/$user/conf/mail/$domain
 			cp -f $tmpdir/mail/$domain/conf/autoreply.*.msg $HOMEDIR/$user/conf/mail/$domain/
 			chown $MAIL_USER:mail $HOMEDIR/$user/conf/mail/$domain/autoreply.*.msg
-			chmod 660 $HOMEDIR/$user/conf/mail/$domain/autoreply.*.msg
+			chmod 640 $HOMEDIR/$user/conf/mail/$domain/autoreply.*.msg
 		fi
 
 		domain_idn=$domain

@@ -140,7 +140,10 @@ if (!empty($_GET["domain"]) && !empty($_GET["account"])) {
 	$v_quota = $data[$v_account]["QUOTA"];
 	$v_autoreply = $data[$v_account]["AUTOREPLY"];
 	$v_suspended = $data[$v_account]["SUSPENDED"];
-	$v_webmail_alias = $data[$v_account]["WEBMAIL_ALIAS"];
+	// The account record carries neither WEBMAIL nor SSL.
+	$v_webmail_url = mail_webmail_url(
+		cli_json("h-list-mail-domain " . $user . " " . quoteshellarg($v_domain) . " json")[$v_domain] ?? [],
+	);
 	if (empty($v_send_email)) {
 		$v_send_email = "";
 	}
@@ -1375,10 +1378,6 @@ if (!empty($_POST["save"]) && !empty($_GET["domain"]) && !empty($_GET["account"]
 	}
 
 	$hostname = get_hostname();
-	$webmail = "http://" . $hostname . "/" . $v_webmail_alias . "/";
-	if (!empty($_SESSION["WEBMAIL_ALIAS"])) {
-		$webmail = $_SESSION["WEBMAIL_ALIAS"];
-	}
 
 	if (!empty($_POST["v_send_email"]) && empty($_SESSION["error_msg"])) {
 		$to = $_POST["v_send_email"];
@@ -1453,11 +1452,15 @@ if (!empty($_POST["save"]) && !empty($_GET["domain"]) && !empty($_GET["account"]
 			? $_SESSION["FROM_NAME"]
 			: $_SESSION["APP_NAME"];
 
+		// Without webmail the line goes, rather than pointing at an address that answers nothing.
+		if ($v_webmail_url === "") {
+			$template = preg_replace('/^.*\{\{webmail\}\}.*\R?/m', "", $template);
+		}
 		$mailtext = translate_email($template, [
 			"domain" => htmlentities($_POST["v_domain"]),
 			"account" => htmlentities(strtolower($_POST["v_account"])),
 			"password" => htmlentities($_POST["v_password"]),
-			"webmail" => $webmail . "." . htmlentities($_POST["v_domain"]),
+			"webmail" => htmlentities($v_webmail_url),
 			"hostname" => "mail." . htmlentities($_POST["v_domain"]),
 			"appname" => $_SESSION["APP_NAME"],
 		]);

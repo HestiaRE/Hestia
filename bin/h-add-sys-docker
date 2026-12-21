@@ -17,6 +17,7 @@ source_conf "$HESTIA/conf/hestia.conf"
 
 DOCKER_KEYRING='/usr/share/keyrings/docker-keyring.gpg'
 DOCKER_LIST='/etc/apt/sources.list.d/docker.list'
+DOCKER_HOST_PKGS="$CONF_DIR/docker-host-packages"
 
 if [ "x$(id -u)" != 'x0' ]; then
 	echo "ERROR: h-add-sys-docker can only be executed by the root user"
@@ -81,7 +82,22 @@ fi
 docker_req="docker-ce docker-ce-cli containerd.io docker-ce-rootless-extras docker-compose-plugin"
 host_req="uidmap slirp4netns dbus-user-session systemd-container"
 # Degradations, not blockers.
-optional_pkgs="fuse-overlayfs docker-buildx-plugin"
+host_opt="fuse-overlayfs"
+optional_pkgs="$host_opt docker-buildx-plugin"
+
+# h-delete-sys-docker removes only what this run brings in: dbus-user-session, for one, ships with Ubuntu.
+host_new=''
+for p in $host_req $host_opt; do
+	dpkg-query -W -f='${db:Status-Status}' "$p" 2> /dev/null | grep -q '^installed$' || host_new="$host_new $p"
+done
+# Merged before the install: a run after one that failed past apt finds them installed already.
+touch "$DOCKER_HOST_PKGS"
+chmod 0644 "$DOCKER_HOST_PKGS"
+if [ -n "$host_new" ]; then
+	# shellcheck disable=SC2086
+	printf '%s\n' $host_new >> "$DOCKER_HOST_PKGS"
+	sort -u -o "$DOCKER_HOST_PKGS" "$DOCKER_HOST_PKGS"
+fi
 
 echo "Installing Docker ($docker_req)..."
 # shellcheck disable=SC2086
@@ -115,6 +131,7 @@ for u in docker.service docker.socket; do
 done
 
 docker_drop_orphan_bridge
+docker_drop_orphan_tables
 
 # No cgroup delegation drop-in: user@.service already delegates pids, memory and cpu, all that the limits need.
 

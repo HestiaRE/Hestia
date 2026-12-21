@@ -1537,7 +1537,7 @@ if (!empty($_POST["save"])) {
 							? $_SESSION["FROM_NAME"]
 							: $_SESSION["APP_NAME"];
 						// $data holds the domain, not the user - its LANGUAGE key was always null
-						$template = get_email_template("ftpaccount_created", $_SESSION["language"]);
+						$template = get_email_template("ftp_credentials", $_SESSION["language"]);
 						if (!empty($template)) {
 							preg_match("/<subject>(.*?)<\/subject>/si", $template, $matches);
 							$subject = $matches[1];
@@ -1706,7 +1706,7 @@ if (!empty($_POST["save"])) {
 					$from_name = !empty($_SESSION["FROM_NAME"])
 						? $_SESSION["FROM_NAME"]
 						: $_SESSION["APP_NAME"];
-					$template = get_email_template("ftpaccount_created", $_SESSION["language"]);
+					$template = get_email_template("ftp_credentials", $_SESSION["language"]);
 					if (!empty($template)) {
 						preg_match("/<subject>(.*?)<\/subject>/si", $template, $matches);
 						$subject = $matches[1];

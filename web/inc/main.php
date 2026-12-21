@@ -15,7 +15,17 @@ define("HESTIA_DIR_BIN", "/usr/local/hestia/bin/");
 define("HESTIA_CMD", "/usr/bin/sudo /usr/local/hestia/bin/");
 // The main lists that carry the admin's notes on the shown user (list/<name>/, template list_<name>.php).
 const USER_NOTES_PAGES = ["web", "mail", "db", "dns", "cron", "backup"];
-define("DEFAULT_PHP_VERSION", "php-" . exec('php -r "echo substr(phpversion(),0,3);"'));
+
+// The CLI's default PHP, not the panel's own. A process start, so only the pages that show it ask. Read once per
+// request: an h-change-sys-php later in the same request does not move it, as with the constant before.
+function default_php_version()
+{
+	static $v = null;
+	if ($v === null) {
+		$v = "php-" . exec('php -r "echo substr(phpversion(),0,3);"');
+	}
+	return $v;
+}
 
 // Load Hestia Config directly
 load_hestia_config();
@@ -157,6 +167,7 @@ if (isset($_SESSION["user"])) {
 	} elseif (!empty($_SESSION["adminContext"])) {
 		$_SESSION["userContext"] = $_SESSION["adminContext"];
 	}
+	session_user_row($eff_user, $eff_data);
 	unset($real_data, $eff_data, $real_user, $eff_user, $suspended);
 }
 
@@ -255,6 +266,15 @@ function deny_root_target(): void
 		header("Location: /list/user/");
 		exit();
 	}
+}
+
+// The webmail address of one domain from h-list-mail-domain json, https with the mail SSL; "" while webmail is off.
+function mail_webmail_url(array $mail_domain): string
+{
+	if (empty($mail_domain["WEBMAIL"]) || $mail_domain["WEBMAIL"] === "disabled" || empty($mail_domain["WEBMAIL_ALIAS"])) {
+		return "";
+	}
+	return (($mail_domain["SSL"] ?? "") === "yes" ? "https://" : "http://") . $mail_domain["WEBMAIL_ALIAS"];
 }
 
 // Run a CLI command that prints JSON and always hand back an array.
@@ -528,12 +548,29 @@ function dns_provider_count(?array $accounts = null): ?int
 	return is_int($kept) ? $kept : null;
 }
 
+// The effective user's record as the session block read it, kept out of the page's variables.
+function session_user_row($user = null, $row = null)
+{
+	static $kept = [];
+	if ($row !== null) {
+		$kept = [$user => $row];
+	}
+	return $kept;
+}
+
 function top_panel($user, $TAB)
 {
-	$command = HESTIA_CMD . "h-list-user " . $user . " 'json'";
-	exec($command, $output, $return_var);
-	$panel = json_decode(implode("", $output), true);
-	unset($output);
+	// Read a moment ago by the session block. A request that changes something may have changed it, so it reads again.
+	$kept = session_user_row();
+	if (request_only_reads() && isset($kept[$user])) {
+		$panel = $kept;
+		$return_var = 0;
+	} else {
+		$command = HESTIA_CMD . "h-list-user " . $user . " 'json'";
+		exec($command, $output, $return_var);
+		$panel = json_decode(implode("", $output), true);
+		unset($output);
+	}
 	// A row that is not there decides everything below it the wrong way round: the suspension check
 	// compares against null and passes, and the role refresh writes null into userContext. Exit 0
 	// with no output produces exactly that, so an empty row logs out like a non-zero exit does.

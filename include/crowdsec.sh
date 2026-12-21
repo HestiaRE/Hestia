@@ -191,7 +191,7 @@ crowdsec_apply() {
 	crowdsec_whitelist_sync
 
 	systemctl restart crowdsec > /dev/null 2>&1 || true
-	if nginx -t > /dev/null 2>&1; then
+	if nginx_test > /dev/null 2>&1; then
 		systemctl reload nginx > /dev/null 2>&1 || systemctl restart nginx > /dev/null 2>&1
 	else
 		echo "CrowdSec: nginx config test failed after wiring - not reloading" >&2
@@ -348,7 +348,7 @@ crowdsec_render_all_fragments() {
 			crowdsec_render_domain_fragment "$user" "$d"
 		done
 	done
-	nginx -t > /dev/null 2>&1 && systemctl reload nginx > /dev/null 2>&1
+	nginx_test > /dev/null 2>&1 && systemctl reload nginx > /dev/null 2>&1
 	return 0
 }
 
@@ -507,5 +507,5 @@ crowdsec_remove_nginx() {
 	# is installed. Found from the tree, not the records: a fragment can outlive the record that asked for it.
 	find "${HOMEDIR:-/home}" -mindepth 5 -maxdepth 5 -path '*/conf/web/*' -name 'nginx.crowdsec.conf' \
 		-delete 2> /dev/null
-	nginx -t > /dev/null 2>&1 && { systemctl reload nginx > /dev/null 2>&1 || true; }
+	nginx_test > /dev/null 2>&1 && { systemctl reload nginx > /dev/null 2>&1 || true; }
 }

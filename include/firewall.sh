@@ -234,9 +234,10 @@ fw_set_jump() {
 	fw_sec setjump "		ip saddr @$(fw_set_id "$2") jump $(fw_chain_id "$1")"
 }
 
-# IPv6 counterpart: declared v6 so the render types the set and filters its source file to v6 addresses.
+# IPv6 counterpart, typed v6 so the render filters its source file to v6 addresses. Interval: a range decision is a
+# prefix, and a plain set refuses the whole document over one.
 fw_set_jump6() {
-	fw_set_declare "$2" v6
+	fw_set_declare "$2" v6interval
 	fw_sec setjump "		ip6 saddr @$(fw_set_id "$2") jump $(fw_chain_id "$1")"
 }
 
@@ -379,7 +380,12 @@ fw_set_elements() {
 # The one hand-kept source. The regex passes a line nft refuses (1.2.3.4/33), and one such element fails the whole
 # ruleset, so what the add command would refuse is left out and named; the boot copy renders it a second time, quietly.
 fw_excludes_valid() { # FILE RE FAMILY [boot]
-	local a
+	local a memo="$FW_WORK/excludes.valid.$3"
+	# The check starts PHP per line; the boot copy takes the answer of the first render.
+	if [ "$4" = boot ] && [ -f "$memo" ]; then
+		cat "$memo"
+		return 0
+	fi
 	while read -r a; do
 		# Only a firm no: an unanswered check prints nothing, and that must not empty the whitelist.
 		if [ "$(_is_cidr_valid "$a" "$3")" = 1 ]; then
@@ -390,7 +396,7 @@ fw_excludes_valid() { # FILE RE FAMILY [boot]
 			continue
 		fi
 		echo "$a"
-	done < <(grep -oE "$2" "$1")
+	done < <(grep -oE "$2" "$1") | tee "$memo"
 }
 
 fw_render_sets() {
@@ -403,9 +409,7 @@ fw_render_sets() {
 		[ -n "$elems" ] && elems=" elements = { $elems };"
 		case "$kind" in
 			interval) echo "	set $id { type ipv4_addr; flags interval; auto-merge;${elems} }" ;;
-			# Blocklists and jails take prefixes; the CrowdSec v6 set holds single addresses and stays plain.
 			v6interval) echo "	set $id { type ipv6_addr; flags interval; auto-merge;${elems} }" ;;
-			v6) echo "	set $id { type ipv6_addr;${elems} }" ;;
 			*) echo "	set $id { type ipv4_addr;${elems} }" ;;
 		esac
 	done
@@ -776,15 +780,17 @@ fw_ban_add() {
 
 # Declared on demand, since a banlist row can name a chain that chains.conf no longer has.
 fw_ban_emit() {
-	local set
-	set="$(fw_jail_set_for "$1" "$2")"
-	[ -n "$set" ] || return 0
-	# Interval like the jail declaration: a ban takes a CIDR, and a plain set fails the document on one.
-	if [ "$set" = "$(fw_jail_set6 "$1")" ]; then
-		fw_set_declare "$set" v6interval
+	local set kind
+	# The tests of fw_jail_set_for without its substitutions: the replay emits every row, and each one is a fork.
+	if fw_is_addr "$2"; then
+		set="$(fw_jail_set "$1")" kind=interval
+	elif fw_is_addr6 "$2"; then
+		set="$(fw_jail_set6 "$1")" kind=v6interval
 	else
-		fw_set_declare "$set" interval
+		return 0
 	fi
+	# Interval like the jail declaration: a ban takes a CIDR, and a plain set fails the document on one.
+	[ -f "$FW_WORK/set.$set" ] || fw_set_declare "$set" "$kind"
 	echo "$2" >> "$FW_WORK/elem.$set"
 }
 
@@ -859,6 +865,13 @@ fw_boot_unit_write() {
 	mv -f "$tmp" "$sd_unit"
 	chmod 644 "$sd_unit"
 	systemctl -q daemon-reload
+}
+
+# The update's way in: a change to the render reaches a box only when something renders, and the boot loads the saved
+# document. A failed render leaves the entry open for the next update.
+firewall_render_apply() {
+	"$BIN/h-update-firewall" > /dev/null 2>&1 || echo "Warning: the firewall did not render, run h-update-firewall" >&2
+	return 0
 }
 
 fw_persist_enable() {

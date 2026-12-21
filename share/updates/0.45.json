@@ -1,0 +1,263 @@
+{
+  "version": "0.45",
+  "entries": [
+    {
+      "id": "panel-fpm-log-level",
+      "description": "The panel FPM logs at warning: below it FPM dropped the date and pool from every line it took from a worker, and wrote the message anyway. The file is ours alone, so it is copied, not patched. Takes effect when the update starts the panel again",
+      "conditions": [
+        {
+          "type": "file_differs",
+          "source": "share/panel-php/php-fpm.conf",
+          "target": "/etc/php/hestia/fpm/php-fpm.conf"
+        }
+      ],
+      "action": {
+        "type": "file_copy",
+        "source": "share/panel-php/php-fpm.conf",
+        "target": "/etc/php/hestia/fpm/php-fpm.conf"
+      },
+      "paths": [
+        "/etc/php/hestia/fpm/php-fpm.conf"
+      ],
+      "reversible": true
+    },
+    {
+      "id": "roundcube-pool-deprecated",
+      "description": "The Roundcube pool fixes error_reporting as an admin value: Roundcube switched E_DEPRECATED back on, and every page logged a deprecation of the OS PEAR. The pool is ours alone (h-add-sys-roundcube copies it), so it is copied, not patched. Takes effect when the update starts the panel again",
+      "conditions": [
+        {
+          "type": "path_exists",
+          "path": "/etc/php/hestia/fpm/pool.d/roundcube.conf"
+        },
+        {
+          "type": "file_differs",
+          "source": "share/panel-php/pool.d/roundcube.conf",
+          "target": "/etc/php/hestia/fpm/pool.d/roundcube.conf"
+        }
+      ],
+      "action": {
+        "type": "file_copy",
+        "source": "share/panel-php/pool.d/roundcube.conf",
+        "target": "/etc/php/hestia/fpm/pool.d/roundcube.conf"
+      },
+      "paths": [
+        "/etc/php/hestia/fpm/pool.d/roundcube.conf"
+      ],
+      "reversible": true
+    },
+    {
+      "id": "panel-fpm-logrotate",
+      "description": "The panel FPM log rotates weekly again: size replaced weekly as the only criterion, so a small log never rotated and an old fatal kept the smoke red. The file is ours alone, so it is copied, not patched",
+      "conditions": [
+        {
+          "type": "path_exists",
+          "path": "/etc/logrotate.d/hestia"
+        },
+        {
+          "type": "file_differs",
+          "source": "share/hestia/logrotate",
+          "target": "/etc/logrotate.d/hestia"
+        }
+      ],
+      "action": {
+        "type": "file_copy",
+        "source": "share/hestia/logrotate",
+        "target": "/etc/logrotate.d/hestia"
+      },
+      "paths": [
+        "/etc/logrotate.d/hestia"
+      ],
+      "reversible": true
+    },
+    {
+      "id": "apache-deny-dotfiles",
+      "description": "apache refuses every dot path but /.well-known/ server-wide, as nginx does in front of it: in the both model every process on the box reached a customer's .env through the backend port, apache-only served it publicly. apache reloads after its config test, and the entry stays open until it has. nginx-only gets it with the switch back to apache",
+      "conditions": [
+        {
+          "type": "key_is",
+          "name": "WEB_SYSTEM",
+          "value": "apache2"
+        },
+        {
+          "type": "command_exists",
+          "name": "apache2ctl"
+        },
+        {
+          "type": "file_differs",
+          "source": "share/apache2/hestia-dotfiles.conf",
+          "target": "/etc/apache2/conf.d/hestia-dotfiles.conf"
+        }
+      ],
+      "action": {
+        "type": "function_call",
+        "function": "apache_dotfiles_apply"
+      },
+      "paths": [
+        "/etc/apache2/conf.d/hestia-dotfiles.conf"
+      ],
+      "reversible": false
+    },
+    {
+      "id": "apache-docker-dotfiles",
+      "description": "A docker domain on apache keeps dot paths but /.well-known/ from its container as well: ProxyPass hands a request on before hestia-dotfiles.conf is asked, so a container's .env was public on apache-only. The web domains of every customer with such a vhost are rendered anew; a suspended customer takes it with h-unsuspend-user",
+      "conditions": [
+        {
+          "type": "key_is",
+          "name": "WEB_SYSTEM",
+          "value": "apache2"
+        },
+        {
+          "type": "docker_vhost_dotfiles_open"
+        }
+      ],
+      "action": {
+        "type": "function_call",
+        "function": "docker_vhost_dotfiles_apply"
+      },
+      "after": "0.45/apache-deny-dotfiles",
+      "paths": [],
+      "reversible": false
+    },
+    {
+      "id": "mail-conf-root",
+      "description": "Only root adds files to a mail domain's conf/mail directory (root:mail 751, files 640): nginx and apache include its webmail configuration as root, and every mail process had write there through the group mail. An nginx.* or apache2.* file root does not own is parked in /etc/hestia/users/USER/mail-parked and named, any other file goes to exim",
+      "conditions": [
+        {
+          "type": "mail_conf_open"
+        }
+      ],
+      "action": {
+        "type": "function_call",
+        "function": "mail_conf_perms_apply"
+      },
+      "paths": [],
+      "reversible": false
+    },
+    {
+      "id": "exim-local-submission",
+      "description": "Mail submitted from the box itself (sendmail -bs, an application on loopback) skips exim's HELO and DNS checks, which dropped an application saying HELO 127.0.0.1. Patched into a file the operator may have edited",
+      "conditions": [
+        {
+          "type": "key_is",
+          "name": "MAIL_SYSTEM",
+          "value": "exim4"
+        },
+        {
+          "type": "file_patch_pending",
+          "source": "share/updates/patches/0.45/exim-local-submission.patch",
+          "target": "/etc/exim4/exim4.conf.template"
+        }
+      ],
+      "action": {
+        "type": "function_call",
+        "function": "exim_local_submission_apply"
+      },
+      "paths": [
+        "/etc/exim4/exim4.conf.template"
+      ],
+      "reversible": false
+    },
+    {
+      "id": "suspend-503",
+      "description": "A web domain suspended by the administrator answers 503 with Retry-After instead of 200, so search engines keep the site and do not index the suspension page; an offline domain's 503 carries Retry-After too. The affected customers' web domains are rendered anew",
+      "conditions": [
+        {
+          "type": "suspend_vhost_behind"
+        }
+      ],
+      "action": {
+        "type": "function_call",
+        "function": "suspend_vhost_apply"
+      },
+      "paths": [],
+      "reversible": false
+    },
+    {
+      "id": "nginx-open-files",
+      "description": "nginx may hold 65535 open files: its master opens three logs per web domain and ran at systemd's 1024, so past about 325 domains every reload failed in silence and new domains, certificates and templates never reached nginx. A systemd drop-in, then a restart of a running nginx whose config tests clean",
+      "conditions": [
+        {
+          "type": "package_installed",
+          "name": "nginx"
+        },
+        {
+          "type": "file_differs",
+          "source": "share/nginx/systemd-limits.conf",
+          "target": "/etc/systemd/system/nginx.service.d/hestia-limits.conf"
+        }
+      ],
+      "action": {
+        "type": "function_call",
+        "function": "nginx_limits_apply"
+      },
+      "paths": [
+        "/etc/systemd/system/nginx.service.d/hestia-limits.conf"
+      ],
+      "reversible": false
+    },
+    {
+      "id": "crowdsec-v6-ranges",
+      "description": "The CrowdSec v6 set takes ranges like the v4 set: a single range decision made nft refuse the whole ruleset, so no firewall change applied until it expired. The boot loads the saved ruleset, so the firewall is rendered once",
+      "conditions": [
+        {
+          "type": "file_contains",
+          "path": "/etc/hestia/firewall/ruleset.nft",
+          "value": "set crowdsec6_blacklists { type ipv6_addr; }"
+        }
+      ],
+      "action": {
+        "type": "function_call",
+        "function": "firewall_render_apply"
+      },
+      "paths": [
+        "/etc/hestia/firewall"
+      ],
+      "reversible": false
+    },
+    {
+      "id": "exim-relay-source",
+      "description": "A relay without login sends through its own transport: the domain's own relay from the kernel's choice as before, the server-wide one from the domain's address. Patched into a file the operator may have edited",
+      "conditions": [
+        {
+          "type": "key_is",
+          "name": "MAIL_SYSTEM",
+          "value": "exim4"
+        },
+        {
+          "type": "file_patch_pending",
+          "source": "share/updates/patches/0.45/exim-relay-source.patch",
+          "target": "/etc/exim4/exim4.conf.template"
+        }
+      ],
+      "action": {
+        "type": "function_call",
+        "function": "exim_relay_source_apply"
+      },
+      "paths": [
+        "/etc/exim4/exim4.conf.template"
+      ],
+      "reversible": false
+    },
+    {
+      "id": "mail-relay-pin",
+      "description": "A mail domain with a relay keeps its address: its relay exceptions sent from the kernel's choice, and its mail and webmail DNS records pointed at the user's first address. Written once exim runs the relay transport",
+      "conditions": [
+        {
+          "type": "key_is",
+          "name": "MAIL_SYSTEM",
+          "value": "exim4"
+        },
+        {
+          "type": "mail_relay_pin_missing"
+        }
+      ],
+      "action": {
+        "type": "function_call",
+        "function": "mail_relay_pin_apply"
+      },
+      "after": "0.45/exim-relay-source",
+      "paths": [],
+      "reversible": false
+    }
+  ]
+}

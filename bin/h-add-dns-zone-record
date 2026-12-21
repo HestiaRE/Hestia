@@ -66,7 +66,7 @@ esac
 
 zone=$(dns_ascii "$zone")
 if [ "$mode" = new ]; then
-	ttl=${ttl:-3600}
+	ttl=${ttl:-$DNS_TTL}
 	if [ "$type" = TXT ]; then
 		# The compare reads the provider's TXT unquoted, a quoted value would never match it.
 		[[ "$value" == \"* ]] && check_result "$E_INVALID" "a TXT value goes without the quotes of a zone file: $value"

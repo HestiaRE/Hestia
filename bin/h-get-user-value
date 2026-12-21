@@ -2,7 +2,7 @@
 # info: get user value
 # options: USER KEY
 #
-# example: h-get-user-value admin FNAME
+# example: h-get-user-value admin NAME
 #
 # Prints one value from a user's record.
 

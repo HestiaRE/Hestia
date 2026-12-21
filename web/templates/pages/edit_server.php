@@ -14,6 +14,16 @@
 			<a href="/edit/server/hestia/" class="button button-secondary">
 				<i class="fas fa-clock icon-blue"></i><?= tohtml(_("Panel Cronjobs")) ?>
 			</a>
+			<a
+				href="#botlimit"
+				class="button button-secondary"
+				x-data
+				@click.prevent="let b = document.getElementById('botlimit');
+					for (let d = b; d; d = d.parentElement.closest('details')) d.open = true;
+					window.scrollTo({ top: b.getBoundingClientRect().top + window.scrollY - document.querySelector('.toolbar').getBoundingClientRect().bottom - 10 })"
+			>
+				<i class="fas fa-robot icon-blue"></i><?= tohtml(_("Bot Rate Limiting")) ?>
+			</a>
 		</div>
 		<div class="toolbar-buttons">
 			<button type="submit" class="button" form="main-form">
@@ -289,7 +299,7 @@
 									<?php if ($php_version->installed) { ?>
 										<option
 											value="<?= tohtml($php_version->version) ?>"
-											<?= tohtml($php_version->name == DEFAULT_PHP_VERSION ? "selected" : "") ?>
+											<?= tohtml($php_version->name == default_php_version() ? "selected" : "") ?>
 										>
 											<?= tohtml($php_version->name) ?>
 										</option>
@@ -595,6 +605,93 @@
 				</summary>
 				<div class="box-collapse-content">
 					<div class="u-mb10">
+						<label for="v_backup_incremental" class="form-label">
+							<?= tohtml(_("Enable incremental backup")) ?>
+						</label>
+						<select class="form-select" name="v_backup_incremental" id="v_backup_incremental" x-model="incrementalBackups">
+							<option value="no">
+								<?= tohtml(_("No")) ?>
+							</option>
+							<option value="yes" <?= tohtml($v_backup_incremental == "yes" ? "selected" : "") ?>>
+								<?= tohtml(_("Yes")) ?>
+							</option>
+						</select>
+					</div>
+					<div x-cloak x-show="incrementalBackups == 'yes'">
+						<div class="u-mb10">
+							<label for="v_repo" class="form-label">
+								<?= tohtml(_("Repository")) ?>
+							</label>
+							<input
+								type="text"
+								class="form-control"
+								name="v_repo"
+								id="v_repo"
+								value="<?= tohtml(trim($v_repo, "'")) ?>"
+							>
+						</div>
+						<div class="u-mb10">
+							<label for="v_snapshots" class="form-label">
+								<?= tohtml(_("Snapshots")) ?>
+							</label>
+							<input
+								type="text"
+								class="form-control"
+								name="v_snapshots"
+								id="v_snapshots"
+								value="<?= tohtml(trim($v_snapshots, "'")) ?>"
+							>
+						</div>
+						<div class="u-mb10">
+							<label for="v_keep_daily" class="form-label">
+								<?= tohtml(_("Keep last daily backups")) ?>
+							</label>
+							<input
+								type="text"
+								class="form-control"
+								name="v_keep_daily"
+								id="v_keep_daily"
+								value="<?= tohtml(trim($v_keep_daily, "'")) ?>"
+							>
+						</div>
+						<div class="u-mb10">
+							<label for="v_keep_weekly" class="form-label">
+								<?= tohtml(_("Keep last weekly backups")) ?>
+							</label>
+							<input
+								type="text"
+								class="form-control"
+								name="v_keep_weekly"
+								id="v_keep_weekly"
+								value="<?= tohtml(trim($v_keep_weekly, "'")) ?>"
+							>
+						</div>
+						<div class="u-mb10">
+							<label for="v_keep_monthly" class="form-label">
+								<?= tohtml(_("Keep last monthly backups")) ?>
+							</label>
+							<input
+								type="text"
+								class="form-control"
+								name="v_keep_monthly"
+								id="v_keep_monthly"
+								value="<?= tohtml(trim($v_keep_monthly, "'")) ?>"
+							>
+						</div>
+						<div class="u-mb10">
+							<label for="v_keep_yearly" class="form-label">
+								<?= tohtml(_("Keep last yearly backups")) ?>
+							</label>
+							<input
+								type="text"
+								class="form-control"
+								name="v_keep_yearly"
+								id="v_keep_yearly"
+								value="<?= tohtml(trim($v_keep_yearly, "'")) ?>"
+							>
+						</div>
+					</div>
+					<div class="u-mb10">
 						<label for="v_backup" class="form-label">
 							<?= tohtml(_("Local Backup")) ?>
 						</label>
@@ -833,101 +930,6 @@
 							</p>
 						</div>
 					</div>
-
-					<details class="collapse">
-						<summary class="collapse-header">
-							<?= tohtml(_("Incremental Backups")) ?>
-						</summary>
-						<div class="collapse-content">
-							<div class="u-mb10">
-								<label for="v_backup_incremental" class="form-label">
-									<?= tohtml(_("Enable incremental backup")) ?>
-								</label>
-								<select class="form-select" name="v_backup_incremental" id="v_backup_incremental" x-model="incrementalBackups">
-									<option value="no">
-										<?= tohtml(_("No")) ?>
-									</option>
-									<option value="yes" <?= tohtml($v_backup_incremental == "yes" ? "selected" : "") ?>>
-										<?= tohtml(_("Yes")) ?>
-									</option>
-								</select>
-							</div>
-								<div x-cloak x-show="incrementalBackups == 'yes'">
-								<div class="u-mb10">
-									<label for="v_repo" class="form-label">
-										<?= tohtml(_("Repository")) ?>
-									</label>
-									<input
-										type="text"
-										class="form-control"
-										name="v_repo"
-										id="v_repo"
-										value="<?= tohtml(trim($v_repo, "'")) ?>"
-									>
-								</div>
-								<div class="u-mb10">
-									<label for="v_repo" class="form-label">
-										<?= tohtml(_("Snapshots")) ?>
-									</label>
-									<input
-										type="text"
-										class="form-control"
-										name="v_snapshots"
-										id="v_snapshots"
-										value="<?= tohtml(trim($v_snapshots, "'")) ?>"
-									>
-								</div>
-								<div class="u-mb10">
-									<label for="v_repo" class="form-label">
-										<?= tohtml(_("Keep last daily backups")) ?>
-									</label>
-									<input
-										type="text"
-										class="form-control"
-										name="v_keep_daily"
-										id="v_keep_daily"
-										value="<?= tohtml(trim($v_keep_daily, "'")) ?>"
-									>
-								</div>
-								<div class="u-mb10">
-									<label for="v_repo" class="form-label">
-										<?= tohtml(_("Keep last weekly backups")) ?>
-									</label>
-									<input
-										type="text"
-										class="form-control"
-										name="v_keep_weekly"
-										id="v_keep_weekly"
-										value="<?= tohtml(trim($v_keep_weekly, "'")) ?>"
-									>
-								</div>
-								<div class="u-mb10">
-									<label for="v_repo" class="form-label">
-										<?= tohtml(_("Keep last monthly backups")) ?>
-									</label>
-									<input
-										type="text"
-										class="form-control"
-										name="v_keep_monthly"
-										id="v_keep_monthly"
-										value="<?= tohtml(trim($v_keep_monthly, "'")) ?>"
-									>
-								</div>
-								<div class="u-mb10">
-									<label for="v_repo" class="form-label">
-										<?= tohtml(_("Keep last yearly backups")) ?>
-									</label>
-									<input
-										type="text"
-										class="form-control"
-										name="v_keep_yearly"
-										id="v_keep_yearly"
-										value="<?= tohtml(trim($v_keep_yearly, "'")) ?>"
-									>
-								</div>
-							</div>
-						</div>
-					</details>
 				</div>
 			</details>
 

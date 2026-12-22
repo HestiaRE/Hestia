@@ -40,8 +40,8 @@ the releases of the command audit, into another.
   Sieve redirect, and that went through the relay like the customer's own mail. SES accepts only verified sender
   addresses and one DKIM signature, so it refused forwards of foreign mail, and the refusal came back to the mailbox.
   Forwards go straight to the target again, as in HestiaCP, with the sender's own signature intact; everything else,
-  autoreplies included, stays on the relay. The server's address has to be in the domain's SPF record, and a server
-  that cannot reach port 25 outside cannot forward.
+  autoreplies included, stays on the relay. The address the domain sends from (the server's, or its own outgoing IP) has
+  to be in the domain's SPF record, and a server that cannot reach port 25 outside cannot forward.
 - **Roundcube refused every page on Debian 12, Ubuntu 24.04 and Ubuntu 26.04 since v0.45** (#1610). The v0.45 pool fixed
   `error_reporting` as an admin value, and Roundcube up to 1.6.11 exits when it cannot set its own, showing only
   "Wrong 'error_reporting' option value". The pool now presets the value instead; there Roundcube logs the OS PEAR's

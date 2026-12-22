@@ -26,6 +26,30 @@
       "reversible": true
     },
     {
+      "id": "exim-sieve-forward-direct",
+      "description": "A mailbox forward goes straight to the target again instead of through the SMTP relay: a relay like Amazon SES refuses it for its foreign sender address or its signatures. Patched into a file the operator may have edited",
+      "conditions": [
+        {
+          "type": "key_is",
+          "name": "MAIL_SYSTEM",
+          "value": "exim4"
+        },
+        {
+          "type": "file_patch_pending",
+          "source": "share/updates/patches/0.46/exim-sieve-forward-direct.patch",
+          "target": "/etc/exim4/exim4.conf.template"
+        }
+      ],
+      "action": {
+        "type": "function_call",
+        "function": "exim_sieve_forward_direct_apply"
+      },
+      "paths": [
+        "/etc/exim4/exim4.conf.template"
+      ],
+      "reversible": false
+    },
+    {
       "id": "include-help-merged",
       "description": "include/help.sh goes: its functions are in include/main.sh now, and the overlay of an update leaves the old file behind",
       "conditions": [

@@ -5,7 +5,7 @@
 # example: h-add-sys-smtp-relay srv.smtprelay.tld uname123 pass12345
 #
 # Routes all outgoing mail through HOST, port 587 unless given. An empty password keeps the stored one
-# when the username stays the same.
+# when the username stays the same. A mailbox forward goes out directly, past the relay.
 
 host=$1
 username=$2

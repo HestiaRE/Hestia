@@ -1,0 +1,19 @@
+--- a/exim4.conf.template
++++ b/exim4.conf.template
+@@ -448,6 +448,16 @@
+   check_local_user
+   transport = system_mbox
+ 
++# A forward from Sieve goes to the target's MX, past every relay: it keeps the foreign From and its signatures, which
++# a relay like SES refuses. An autoreply has no X-Sieve-Redirected-From and stays on the relay.
++send_sieve_forward:
++  driver = dnslookup
++  domains = !+local_domains
++  condition = ${if and{{eq{$received_protocol}{local}}{def:h_X-Sieve-Redirected-From:}}}
++  transport = remote_smtp
++  no_more
++  no_verify
++
+ # Per-domain relay exclude: recipient domains listed in the sender domain's
+ # smtp_relay_exclude file are delivered directly via DNS/MX instead of the
+ # configured SMTP relay (use case: relays like AWS SES rewrite the envelope

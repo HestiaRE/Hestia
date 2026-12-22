@@ -123,15 +123,26 @@ The condition is deliberately **three-way**, and that is the whole point:
 |---|---|
 | the patch applies | rc 0, the entry runs |
 | its reverse applies | rc 1, already done, the entry is skipped and stays skipped |
-| neither applies | **rc 2**, loud: somebody edited exactly the lines this patch touches |
+| neither applies | **rc 3**, blocked: somebody edited exactly the lines this patch touches |
+| the file or `patch(1)` is missing | **rc 3**, blocked as well |
 
 A two-way condition would report the third case as "nothing to do" and the change would silently
 never arrive. `-F0` throughout: a hunk that only roughly matches is drift, not a hit.
 
+**A blocked entry is skipped, the rest of the plan runs** (#1620). What waits for it by `after` is blocked with it.
+The plan lists both under `blocked`, the run names them before and after its work, and the smoke stays red until the
+cause is gone and `hestia update` has run again. rc 2 stays what it was: the manifest is wrong, nothing runs.
+
 **A later patch must leave an earlier one's context alone.** If it changes a line that an older patch above the bound
-uses as context, that patch neither applies nor reverses on a box that took the newer one. Its condition then returns
-rc 2, and the plan refuses every update after it. `check-tree.sh` reverses every such patch onto its tree file (#1378).
+uses as context, that patch neither applies nor reverses on a box that took the newer one. Its entry is then
+blocked there and the smoke red, with nothing the operator could repair. `check-tree.sh` reverses every such patch
+onto its tree file (#1378).
 When that goes red, either keep the line as it is or raise the bound past the older manifest.
+
+**A later patch must not need an earlier one either.** The plan reads every condition before the first entry runs, so on
+a box several versions behind, a patch whose context an earlier pending patch only creates does not fit yet. It would be
+blocked and blame an edit nobody made. `check-tree.sh` takes all patches of a file back and applies each one on its own.
+When that goes red, cut the patch with less context (`diff -U1`) or raise the bound past the older manifest.
 
 **Gate it when the file is not always ours.** On a box without mail the exim template is Debian's stock
 file, and the patch condition reads it as edited. So a key condition goes in front (`key_is` `MAIL_SYSTEM`

@@ -15,6 +15,8 @@ the releases of the command audit, into another.
 
 ### Changed
 
+- **The update shows errors in red and warnings in yellow** (#1620), so they stand out when scrolling back. The smoke
+  test colours its failures. Only on a terminal; logs and pipes stay plain, and `NO_COLOR` turns it off.
 - **`include/` holds 18 shell files instead of 36** (#1590). The small libraries went into the large ones by topic,
   for instance sieve, autoreply and forward into `mail.sh`, customer FPM, the CPU cap, ionCube and the file manager
   into `php.sh`, and the DNS drivers into `dns-provider.sh`. Nothing changes in what the commands do. The update to
@@ -37,6 +39,10 @@ the releases of the command audit, into another.
 
 ### Fixed
 
+- **One config edited by hand no longer stops the whole update** (#1620). Where our patch finds its lines changed, in
+  the exim template for instance, the run used to end with the new release unpacked and none of its entries applied. Now
+  only that entry is skipped, and what depends on it. The run names it at the start and at the end, and the smoke test
+  stays red until the file takes the patch and `hestia update` has run again.
 - **A mailbox forward was refused on a domain with an SMTP relay like Amazon SES** (#1617). Since v0.35 a forward is a
   Sieve redirect, and that went through the relay like the customer's own mail. SES accepts only verified sender
   addresses and one DKIM signature, so it refused forwards of foreign mail, and the refusal came back to the mailbox.

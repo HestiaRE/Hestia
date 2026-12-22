@@ -829,13 +829,31 @@ check_login_alias_passdb() {
 	fi
 }
 
+# patch_onto FILE PATCH [-R]: applies in place, FILE absolute. For real and compared: a git apply that skipped the path
+# would otherwise pass unseen.
+patch_onto() {
+	local p="$HESTIA/$2" d name lvl=0 rc=1
+	grep -q '^+++ b/' "$p" && lvl=1
+	name=$(sed -n 's/^+++ \(b\/\)\{0,1\}\([^[:space:]]*\).*/\2/p' "$p")
+	d=$(mktemp -d) || return 1
+	mkdir -p "$(dirname "$d/$name")" && cp "$1" "$d/$name" \
+		&& (cd "$d" && git apply ${3:+"$3"} -p"$lvl" "$p" > /dev/null 2>&1) \
+		&& ! cmp -s "$1" "$d/$name" && cp "$d/$name" "$1" && rc=0
+	rm -rf "${d:?}"
+	return "$rc"
+}
+
 # A patch entry decides by context. A later change to a line it uses as context leaves it neither applied nor
-# reversible: rc 2 on every box that has the newer file, and upd_plan refuses each later update there. So every patch
-# the engine reads reverses onto the tree file named in its +++ line. git apply, not patch(1): the runner is not known
-# to have patch, and on the shipped patches both agree. Not covered: a name shipped twice (dovecot 2.3 and 2.4) passes
-# when the patch reverses onto either copy, and an operator's edit on a box is the smoke's question, not this one.
+# reversible: its entry is blocked and the smoke red on every box that has the newer file. So every patch
+# the engine reads reverses onto the tree file named in its +++ line. With all of a file taken back, each one also has
+# to apply by itself: the plan reads every condition before its first entry runs, so on a box several versions behind a
+# patch that needs an earlier one is blocked. git apply, not patch(1): the runner is not known to have patch, and on the
+# shipped patches both agree. Not covered: a name shipped twice (dovecot 2.3 and 2.4) passes when the patch reverses
+# onto either copy, and an operator's edit on a box is the smoke's question, not this one.
 check_update_patches_reverse() {
-	local lib="$HESTIA/include/update.sh" m p lvl name f d t hit n=0 bad='' with=0 list
+	local lib="$HESTIA/include/update.sh" m p name f t hit n=0 alone=0 bad='' dep='' with=0 list i
+	local -A chain=()
+	local -a ps
 	[ -f "$lib" ] || return
 	# A renamed or failing derivation must not read as an empty scope.
 	if ! list=$(
@@ -861,29 +879,42 @@ check_update_patches_reverse() {
 				bad+=" $p(not one file)"
 				continue
 			fi
-			lvl=0
-			grep -q '^+++ b/' "$p" && lvl=1
 			name=$(sed -n 's/^+++ \(b\/\)\{0,1\}\([^[:space:]]*\).*/\2/p' "$p")
 			hit=''
 			while IFS= read -r f; do
 				[ -n "$f" ] || continue
-				d=$(mktemp -d -p "$t") && mkdir -p "$(dirname "$d/$name")" && cp "$f" "$d/$name" || continue
-				# Applied for real and compared: a git apply that skipped the path would otherwise pass unseen.
-				(cd "$d" && git apply -R -p"$lvl" "$HESTIA/$p" > /dev/null 2>&1) && ! cmp -s "$f" "$d/$name" && hit=1 && break
+				cp "$f" "$t/try" && patch_onto "$t/try" "$p" -R && hit=1 && break
 			done < <(find share -type f -name "${name##*/}" ! -path 'share/updates/*')
-			[ -n "$hit" ] || bad+=" $p(${name##*/})"
+			if [ -n "$hit" ]; then chain[$f]+="$p"$'\n'; else bad+=" $p(${name##*/})"; fi
 		done < <(jq -r '.entries[].conditions[]? | select(.type == "file_patch_pending") | .source' "$m")
 	done <<< "$list"
+	# Oldest first in the chain, as the manifests are read, so taken back from the end.
+	for f in "${!chain[@]}"; do
+		mapfile -t ps <<< "${chain[$f]%$'\n'}"
+		cp "$f" "$t/old"
+		for ((i = ${#ps[@]} - 1; i >= 0; i--)); do
+			patch_onto "$t/old" "${ps[i]}" -R || dep+=" ${ps[i]}(does not come off after the later ones)"
+		done
+		for p in "${ps[@]}"; do
+			alone=$((alone + 1))
+			cp "$t/old" "$t/try"
+			patch_onto "$t/try" "$p" || dep+=" $p"
+		done
+	done
 	rm -rf "${t:?}"
+	if [ -n "$dep" ]; then
+		no "update patches that need an earlier one to be applied first:$dep" \
+			"blocked on a box several versions behind; cut the patch with less context or raise the bound"
+	fi
 	if [ -n "$bad" ]; then
 		no "update patches that no longer reverse onto their tree file:$bad" \
-			"their context changed or no single tree file is named; the entry reads rc 2 and stops every later update"
+			"their context changed or no single tree file is named; the entry is blocked on every box with the newer file"
 	elif [ "$n" -eq 0 ] && [ "$with" -gt 0 ]; then
 		no "update patches: $with manifest(s) above the bound name one, but none was read" "nothing was checked"
 	elif [ "$n" -eq 0 ]; then
 		ok "update patches: no manifest above the bound carries one, nothing to check"
-	else
-		ok "update patches: $n above the bound, each reverses onto its tree file"
+	elif [ -z "$dep" ]; then
+		ok "update patches: $n above the bound, each reverses onto its tree file, $alone also apply on their own"
 	fi
 }
 

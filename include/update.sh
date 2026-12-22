@@ -10,8 +10,8 @@ UPD_VERSION_MAX=99999
 # shellcheck source=/usr/local/hestia/include/main.sh
 source "$UPDATE_ROOT/include/main.sh"
 
-# Conditions: rc 0 true, 1 false, 2 the entry is wrong. True and false are silent. The box decides the value, the tree
-# the name: unknown in hestia.conf is a box fact, unknown in the registry is a typo.
+# Conditions: rc 0 true, 1 false, 2 the entry is wrong, 3 something on this box is in the way. True and false are silent.
+# The box decides the value, the tree the name: unknown in hestia.conf is a box fact, unknown in the registry is a typo.
 
 # Anchored, never sourced: key names are prefixes of each other, and a config is not a script. $1 is unquoted in the
 # expression, as every caller passes a name the registry validated, or the literal VERSION.
@@ -401,7 +401,7 @@ upd_cond_file_differs() {
 }
 
 # A shipped file the operator may edit, so a change arrives as a patch: a copy would destroy their work. rc 0 to do, 1
-# done, 2 the context is gone, which must not read as "done": someone edited exactly this block.
+# done, 3 the context is gone, which must not read as "done": someone edited exactly this block.
 upd_cond_file_patch_pending() {
 	local pf="$UPDATE_ROOT/$1" tgt="$2"
 	[ -n "$1" ] && [ -n "$2" ] || {
@@ -413,20 +413,19 @@ upd_cond_file_patch_pending() {
 		return 2
 	}
 	command -v patch > /dev/null 2>&1 || {
-		echo "update: patch(1) is missing, so no patch entry can decide anything" >&2
-		return 2
+		echo "update: patch(1) is missing on this box, so $1 cannot be checked: apt-get install patch" >&2
+		return 3
 	}
-	# rc 2: a patch cannot create the file as a copy can. An entry for an optional component gates that with its own
-	# condition.
+	# A patch cannot create the file as a copy can. An entry for an optional component gates that with its own condition.
 	[ -f "$tgt" ] || {
-		echo "update: $tgt does not exist, so $1 can neither apply nor be shown to have applied" >&2
-		return 2
+		echo "update: $tgt does not exist, so $1 cannot be applied" >&2
+		return 3
 	}
 	# -F0: no fuzz. A hunk that only roughly matches is drift, not a hit.
 	patch --dry-run -F0 -s "$tgt" < "$pf" > /dev/null 2>&1 && return 0
 	patch --dry-run -F0 -s -R "$tgt" < "$pf" > /dev/null 2>&1 && return 1
-	echo "update: neither $1 nor its reverse applies to $tgt - the file changed where the patch touches it" >&2
-	return 2
+	echo "update: $tgt was edited where $1 changes it, the patch does not fit" >&2
+	return 3
 }
 
 # Files that sit one per account and domain, so the path is a pattern; true when one of them carries a bit outside
@@ -699,7 +698,7 @@ upd_act_service_restart() {
 
 # Unknown type is an error, never a skip: a skip looks like a false condition.
 
-# rc 0 true, rc 1 false, rc 2 the entry is wrong.
+# rc 0 true, rc 1 false, rc 2 the entry is wrong, rc 3 blocked: the entry is right, something on this box is in the way.
 upd_condition() {
 	local t="$1"
 	shift
@@ -1085,16 +1084,28 @@ upd_cycle_find() {
 	printf '%s\n' "${out% }"
 }
 
-# True only when every condition holds. A false condition is the normal case: it says already done.
+# rc 0 when every condition holds, rc 1 when one is false, the normal case: already done. rc 3 when none is false but one
+# is blocked, UPD_WHY says by what.
 upd_entry_applies() {
-	local entry="$1" n i t _argv=()
+	local entry="$1" n i t _argv=() rc blocked=0
+	UPD_WHY=''
 	n=$(jq -r '.conditions | length' <<< "$entry")
 	for ((i = 0; i < n; i++)); do
 		t=$(jq -r ".conditions[$i].type // \"\"" <<< "$entry")
 		mapfile -t _argv < <(upd_argv "$entry" ".conditions[$i]")
-		upd_condition "$t" "${_argv[@]}" > /dev/null 2>&1 || return 1
+		upd_condition "$t" "${_argv[@]}" > /dev/null 2>&1
+		rc=$?
+		case $rc in
+			0) ;;
+			3)
+				blocked=3
+				UPD_WHY=$(upd_condition "$t" "${_argv[@]}" 2>&1 > /dev/null)
+				UPD_WHY=${UPD_WHY#update: }
+				;;
+			*) return 1 ;;
+		esac
 	done
-	return 0
+	return "$blocked"
 }
 
 # Reversible first, so the line falls as late as it can, then dependencies, version, id. A dependency outside this run
@@ -1134,25 +1145,48 @@ upd_order() {
 
 # The derivation: reads the tree, evaluates against the box, writes nothing.
 upd_plan() {
-	local target="$1" from e sel=() ordered
+	local target="$1" from e sel=() ordered rc blocked='' held=' ' dep next moved=1
 	from=$(upd_version_norm "$(upd_key_value VERSION)")
 	target=$(upd_version_norm "$target")
 	upd_scan "$target" || return 2
 	upd_check_entries || return 2
 	for e in "${UPD_ENTRIES[@]}"; do
-		upd_entry_applies "$e" && sel+=("$e")
+		upd_entry_applies "$e"
+		rc=$?
+		[ "$rc" -eq 0 ] && sel+=("$e")
+		[ "$rc" -eq 3 ] || continue
+		blocked+=$(jq -c --arg w "$UPD_WHY" '. + {why: $w}' <<< "$e")$'\n'
+		held+="$(jq -r '.identity' <<< "$e") "
+	done
+	# What waits for a blocked entry is blocked with it, in turn too.
+	while [ "$moved" -eq 1 ]; do
+		moved=0
+		next=()
+		for e in "${sel[@]}"; do
+			dep=$(jq -r '.after // ""' <<< "$e")
+			if [ -n "$dep" ] && [[ "$held" == *" $dep "* ]]; then
+				blocked+=$(jq -c --arg w "waits for $dep" '. + {why: $w}' <<< "$e")$'\n'
+				held+="$(jq -r '.identity' <<< "$e") "
+				moved=1
+			else
+				next+=("$e")
+			fi
+		done
+		sel=("${next[@]}")
 	done
 	if [ "${#sel[@]}" -eq 0 ]; then
 		ordered=""
 	else
 		ordered=$(upd_order "${sel[@]}") || return 2
 	fi
-	printf '%s' "${ordered:+$ordered$'\n'}" | jq -s --arg von "$from" --arg bis "$target" '{
+	printf '%s' "${ordered:+$ordered$'\n'}" | jq -s --arg von "$from" --arg bis "$target" \
+		--slurpfile blocked <(printf '%s' "$blocked") '{
 		version_from: $von,
 		version_to: $bis,
 		count: length,
 		irreversible: [.[] | select(.reversible != true) | .identity],
-		entries: .
+		entries: .,
+		blocked: $blocked
 	}'
 }
 

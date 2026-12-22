@@ -24,7 +24,11 @@ class AdminerLoginServers extends Adminer\Plugin {
 		return array(Adminer\idx($this->servers[Adminer\SERVER], "server"), $_GET["username"], Adminer\get_password());
 	}
 
-	function login($login, $password) {
+	function login(
+		$login,
+		#[\SensitiveParameter]
+		$password
+	) {
 		if (!$this->servers[Adminer\SERVER]) {
 			return false;
 		}
@@ -34,16 +38,18 @@ class AdminerLoginServers extends Adminer\Plugin {
 		if ($name == 'driver') {
 			return '';
 		} elseif ($name == 'server') {
-			return $heading . Adminer\html_select("auth[server]", array_keys($this->servers), Adminer\SERVER) . "\n";
+			return $heading . Adminer\html_select("auth[server]", array_keys($this->servers), Adminer\SERVER, "", "label-server") . "\n";
 		}
 	}
 
 	protected $translations = array(
 		'cs' => array('' => 'V přihlašovacím formuláři zobrazuje předdefinovaný seznam serverů'),
 		'de' => array('' => 'Anzeige einer konstanten Serverliste im Anmeldeformular'),
+		'hr' => array('' => 'Prikazuje konstantan popis poslužitelja u obrascu za prijavu'),
+		'ja' => array('' => 'ログイン画面に定義済のサーバリストを表示'),
 		'pl' => array('' => 'Wyświetlaj stałą listę serwerów w formularzu logowania'),
 		'ro' => array('' => 'Afișarea unei liste constante de servere în formularul de conectare'),
-		'ja' => array('' => 'ログイン画面に定義済のサーバリストを表示'),
-		'hr' => array('' => 'Prikazuje konstantan popis poslužitelja u obrascu za prijavu'),
+		'sk' => array('' => 'V prihlasovacom formulári zobrazuje preddefinovaný zoznam serverov'), // Claude Opus 5
+		'zh' => array('' => '在登录表单中显示固定的服务器列表'), // Claude Opus 5
 	);
 }

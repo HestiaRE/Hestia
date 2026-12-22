@@ -13,6 +13,11 @@ the releases of the command audit, into another.
 
 ## Unreleased
 
+### Security
+
+- **Adminer 6.3.3** (#1622, GHSA-g5w4-6gc3-67v9). A link on a foreign page could run database functions in the browser of
+  a logged-in customer, with that customer's rights.
+
 ### Changed
 
 - **Updates start from v0.40** (#1622). A box below it is reinstalled. The manifests `0.36.json` to `0.40.json`, their

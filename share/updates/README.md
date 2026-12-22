@@ -139,6 +139,11 @@ blocked there and the smoke red, with nothing the operator could repair. `check-
 onto its tree file (#1378).
 When that goes red, either keep the line as it is or raise the bound past the older manifest.
 
+**A later patch must not need an earlier one either.** The plan reads every condition before the first entry runs, so on
+a box several versions behind, a patch whose context an earlier pending patch only creates does not fit yet. It would be
+blocked and blame an edit nobody made. `check-tree.sh` takes all patches of a file back and applies each one on its own.
+When that goes red, cut the patch with less context (`diff -U1`) or raise the bound past the older manifest.
+
 **Gate it when the file is not always ours.** On a box without mail the exim template is Debian's stock
 file, and the patch condition reads it as edited. So a key condition goes in front (`key_is` `MAIL_SYSTEM`
 `exim4`): the check stops at the first false condition, as the plan does, and never reaches the patch.

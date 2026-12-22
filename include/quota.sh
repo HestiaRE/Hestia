@@ -139,29 +139,6 @@ quota_initramfs_carries_oneshot() {
 	[[ "$list" == *hestia-quota* ]]
 }
 
-# A dracut box armed through the initramfs-tools hook stays pending: arm again, as a module; the features are set at the
-# next boot. On a failed arming the old key and the absent module come back, so the box stays red and the entry open.
-quota_dracut_apply() {
-	local was
-	source_conf "$HESTIA/conf/hestia.conf"
-	[ "${PROJECT_QUOTA%%:*}" = pending ] || return 0
-	[ "$(quota_initramfs_generator)" = dracut ] || return 0
-	was="$PROJECT_QUOTA"
-	quota_arm
-	source_conf "$HESTIA/conf/hestia.conf"
-	case "$PROJECT_QUOTA" in
-		pending:reboot) echo "[ * ] project quota: the dracut module is in the initramfs, the next reboot turns quota on" ;;
-		active) ;;
-		none:*)
-			quota_set_key "$was"
-			quota_remove_initramfs_hook
-			echo "[ ! ] project quota: arming under dracut failed ($PROJECT_QUOTA), left at $was; the next update tries again"
-			;;
-		*) echo "[ ! ] project quota: arming under dracut did not take ($PROJECT_QUOTA), quota stays off" ;;
-	esac
-	return 0
-}
-
 # Installer entry point; must run before any customer exists (separate-/home
 # paths umount the mount).
 quota_arm() {

@@ -485,17 +485,6 @@ crowdsec_domain_default() {
 	done
 }
 
-# The update's way in: hestia.conf is not loaded there, and the renderer needs the web model from it.
-crowdsec_whitelist_apply() {
-	(
-		source_conf "$HESTIA/conf/hestia.conf"
-		crowdsec_domain_default
-		crowdsec_render_all_fragments
-	)
-	[ -f "$CS_WHITELIST" ] || echo '[ ! ] CrowdSec did not take its whitelist; the next update retries.'
-	return 0
-}
-
 # Remove the nginx-side wiring (leaves the engine + /etc/crowdsec saved state).
 crowdsec_remove_nginx() {
 	rm -f /etc/nginx/conf.d/crowdsec_init.conf /etc/crowdsec/bouncers/hestia_bouncer.lua

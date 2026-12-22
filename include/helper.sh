@@ -640,56 +640,6 @@ sury_unattended_apply() {
 	chmod 644 "$f"
 }
 
-# Sury's php meta pulls the newest PHP with its apache module, which runs a customer's .phtml as www-data past the pool
-# and forces prefork. The panel's PHP package takes its place for roundcube, every mod_php goes, and apache gets
-# mpm_event back. A plan that removes anything else is refused; a failed apt run keeps the meta for the next update.
-php_meta_off_apply() {
-	local pv p v args want extra up=0
-	pv=$(cat /etc/php/hestia/php-version 2> /dev/null)
-	if ! [[ "$pv" =~ ^[0-9]+\.[0-9]+$ ]]; then
-		echo "[ ! ] no panel PHP version in /etc/php/hestia/php-version, the php meta stays"
-		return 0
-	fi
-	args=("php$pv" php-)
-	want=$'php\n'
-	for p in $(dpkg-query -W -f='${db:Status-Abbrev} ${Package}\n' 'libapache2-mod-php*' 2> /dev/null \
-		| awk '$1 == "ii" { print $2 }'); do
-		v=${p#libapache2-mod-php}
-		args+=("$p-")
-		want+="$p"$'\n'
-		if [ "$v" != "$pv" ] && dpkg-query -W -f='${db:Status-Abbrev}' "php$v" 2> /dev/null | grep -q '^ii'; then
-			args+=("php$v-")
-			want+="php$v"$'\n'
-		fi
-	done
-	extra=$(comm -23 <(apt-get -s install "${args[@]}" 2> /dev/null | awk '$1 == "Remv" { print $2 }' | sort) \
-		<(printf '%s' "$want" | sort))
-	if [ -n "$extra" ]; then
-		echo "[ ! ] taking the php meta off would also remove $(tr '\n' ' ' <<< "$extra"), nothing done"
-		return 0
-	fi
-	systemctl -q is-active apache2 2> /dev/null && up=1
-	if ! DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=300 -y install "${args[@]}" > /dev/null; then
-		echo "[ ! ] apt could not take the php meta off: apt-get install ${args[*]}"
-		return 0
-	fi
-	[ "$up" = 1 ] || systemctl -q stop apache2 2> /dev/null
-	[ -d /etc/apache2/mods-enabled ] && a2query -q -m mpm_prefork 2> /dev/null || return 0
-	a2dismod -q mpm_prefork > /dev/null
-	a2enmod -q mpm_event > /dev/null
-	if apache2ctl -t > /dev/null 2>&1 && { [ "$up" = 0 ] || systemctl restart apache2; }; then
-		return 0
-	fi
-	a2dismod -q mpm_event > /dev/null
-	a2enmod -q mpm_prefork > /dev/null
-	if [ "$up" = 0 ] || systemctl restart apache2; then
-		echo "[ ! ] apache2 did not take mpm_event, back on prefork: apache2ctl -t; journalctl -u apache2"
-	else
-		echo "[ ! ] apache2 starts neither with mpm_event nor back on prefork: journalctl -u apache2"
-	fi
-	return 0
-}
-
 # A static v6 address is still tentative (DAD) when apache2 and nginx start at boot, and they stay down without this.
 # Set at once too, for an address h-add-sys-ip has just added. A web server the race took down is started again, one
 # stopped on purpose is not.
@@ -838,15 +788,6 @@ exim_template_patch() { # PATCH below share/updates/patches
 	systemctl is-active --quiet exim4
 }
 
-# Authentication-Results carries rspamd's SPF and DMARC beside exim's iprev and DKIM, in one header.
-exim_authresults_apply() {
-	exim_template_patch 0.39/exim-authresults-rspamd.patch
-}
-
-exim_null_sender_domain_apply() {
-	exim_template_patch 0.39/exim-null-sender-domain.patch
-}
-
 # No router delivers through local_delivery since exim hands every mailbox mail to dovecot over LMTP.
 exim_local_delivery_off_apply() {
 	exim_template_patch 0.43/exim-local-delivery.patch
@@ -908,48 +849,6 @@ light_green_theme_off_apply() {
 	return 0
 }
 
-# doveadm and delivery read a compressed mail raw without the plugin; only imap and pop3 loaded it.
-dovecot_mail_compress_apply() {
-	local f=/etc/dovecot/conf.d/10-mail.conf keep
-	# The condition matches a longer line too; one changed by hand is the operator's.
-	grep -qx 'mail_plugins = quota' "$f" || return 0
-	keep=$(mktemp) && cp -p "$f" "$keep" || return 0
-	sed -i 's/^mail_plugins = quota$/mail_plugins = mail_compress quota/' "$f"
-	if doveconf -n > /dev/null 2>&1 && systemctl restart dovecot && systemctl is-active --quiet dovecot; then
-		rm -f "$keep"
-		return 0
-	fi
-	cat "$keep" > "$f"
-	rm -f "$keep"
-	systemctl restart dovecot
-	echo '[ ! ] dovecot did not take mail_compress globally, doveadm still reads a compressed mail raw.'
-	return 0
-}
-
-# nginx answers without TLS 0-RTT: the shipped line goes off, one changed by hand stays as it is.
-nginx_early_data_off_apply() {
-	local f=/etc/nginx/nginx.conf keep d='ssl_early_data                  '
-	local c="# Off: 0-RTT is replayable, and with it on nginx 1.21.4 to 1.31.9 can be made to burn CPU"
-	c+=" (CVE-2026-132779)."
-	keep=$(mktemp) && cp -p "$f" "$keep" || return 0
-	sed -i -E "s|^([[:space:]]*)${d}on;\$|\\1$c\\n\\1${d}off;|" "$f"
-	# The condition finds the line anywhere in the file, the sed only in the shipped form.
-	if cmp -s "$f" "$keep"; then
-		rm -f "$keep"
-		echo "[ ! ] ssl_early_data in $f is not in the shipped form and stays as it is: check it by hand."
-		return 0
-	fi
-	if nginx_test > /dev/null 2>&1 && systemctl reload nginx && systemctl is-active --quiet nginx; then
-		rm -f "$keep"
-		return 0
-	fi
-	cat "$keep" > "$f"
-	rm -f "$keep"
-	systemctl reload nginx
-	echo '[ ! ] nginx did not take ssl_early_data off, it stays on.'
-	return 0
-}
-
 # The Sieve variant of 15-lda.conf for this dovecot, then a restart: a copy alone leaves dovecot started before its
 # config, and the smoke reports that.
 sieve_lda_conf_apply() {
@@ -966,68 +865,6 @@ sieve_lda_conf_apply() {
 	rm -f "$keep"
 	systemctl restart dovecot
 	echo '[ ! ] dovecot did not take the new 15-lda.conf, the old one is back.'
-	return 0
-}
-
-# reject mails its refusal to the envelope sender, forged in most spam. A script that still uses it does not compile,
-# and its mail goes to the inbox.
-sieve_reject_off_apply() {
-	local f=/etc/dovecot/conf.d/90-sieve.conf keep
-	local c='# reject mails its refusal to the envelope sender, which spam forges: backscatter.'
-	[ -f "$f" ] || return 0
-	grep -qE -- '-reject$|^  reject = no$' "$f" && return 0
-	keep=$(mktemp) && cp -p "$f" "$keep" || return 0
-	# Rewritten through > so the file keeps its inode, owner and mode.
-	if grep -q '^#sieve_extensions {' "$keep"; then
-		awk -v c="$c" '
-			{ print }
-			/^#sieve_extensions \{/ { b = 1 }
-			b && /^#}$/ { print c; print "sieve_extensions {"; print "  reject = no"; print "}"; b = 0 }' "$keep" > "$f"
-	else
-		awk -v c="$c" '
-			/^[[:space:]]*sieve_extensions = \+notify \+imapflags$/ {
-				i = $0; sub(/[^[:space:]].*/, "", i); print i c; print $0 " -reject"; next
-			}
-			{ print }' "$keep" > "$f"
-	fi
-	# The manifest's file_contains is a substring test, so a line extended by hand still lands here.
-	if cmp -s "$keep" "$f"; then
-		rm -f "$keep"
-		echo '[ * ] sieve_extensions in 90-sieve.conf was changed by hand and stays as it is; Sieve reject is still on.'
-		return 0
-	fi
-	if doveconf -n > /dev/null 2>&1 && systemctl restart dovecot && systemctl is-active --quiet dovecot; then
-		rm -f "$keep"
-		return 0
-	fi
-	cat "$keep" > "$f"
-	rm -f "$keep"
-	systemctl restart dovecot
-	echo '[ ! ] dovecot did not take the Sieve reject switch-off; reject still answers the envelope sender.'
-	return 0
-}
-
-# A line system_crontab_write writes, added alone: the rest of the crontab is operator surface. Renamed in, as there:
-# the crontabs directory is sticky, where opening the file is EACCES even for root.
-hestia_crontab_line_add() { # COMMAND LINE WHAT
-	local ct='/var/spool/cron/crontabs/hestia' tmp="/var/spool/cron/crontabs/.hestia.$$"
-	# Empty counts as missing: the daily repair writes it whole, with this line.
-	[ -s "$ct" ] || return 0
-	grep -qF -- "$1" "$ct" && return 0
-	if { sed -e '$a\' "$ct" && echo "$2"; } > "$tmp" \
-		&& chmod 600 "$tmp" && chown hestia:hestia "$tmp" && mv -f "$tmp" "$ct"; then
-		return 0
-	fi
-	rm -f "$tmp"
-	echo "[ ! ] The hestia crontab did not take $3."
-	return 0
-}
-
-ptr_check_cron_apply() {
-	hestia_crontab_line_add h-check-sys-ip-ptr "50 03 * * * sudo $HESTIA/bin/h-check-sys-ip-ptr" \
-		'the daily reverse DNS check of the system IPs'
-	# Once now, so the banner does not wait for the first night.
-	"$HESTIA/bin/h-check-sys-ip-ptr" > /dev/null 2>&1 || echo '[ ! ] The reverse DNS check did not run, the night will.'
 	return 0
 }
 

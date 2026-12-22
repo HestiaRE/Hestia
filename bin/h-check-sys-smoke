@@ -1266,8 +1266,7 @@ check_apache_php_module() {
 	if [ -z "$mpm" ]; then
 		no "apache2 lists no MPM, its modules were not read" "apache2ctl -M"
 	elif [ -n "$php" ]; then
-		hint="PHP belongs in the FPM pool of its user: hestia update takes it off while Sury's php meta is installed"
-		no "apache2 runs $php on $mpm" "$hint (0.40/php-meta-off), else remove the module's package by hand"
+		no "apache2 runs $php on $mpm" "PHP belongs in the FPM pool of its user, remove the module's package by hand"
 	elif [ "$mpm" != 'mpm_event_module' ]; then
 		hint="a2dismod ${mpm%_module}; a2enmod mpm_event; apache2ctl -t && systemctl restart apache2"
 		no "apache2 runs no PHP module, but on $mpm" "$hint"

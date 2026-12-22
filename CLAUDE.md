@@ -332,7 +332,7 @@ The remote host, the exact API call, use of TOKEN and the test-VM fleet live in
 - Consolidate the `CHANGELOG.md` Unreleased section into the new minor (point releases stay
   inside the cycle they belong to). Archive the uncondensed text on `docs` under
   `full-changes/CHANGELOG_v0-N.md` before condensing; target density is ~120 lines per section.
-- **Recompute the PROVENANCE manifests** against the current `upstream/hestiacp` snapshot, and
+- **Recompute the PROVENANCE manifests** (`bin/` and `web/` only) against the current `upstream/hestiacp` snapshot, and
   reseed `source_type` from the fresh numbers. `verbatim`/`derived` is a bucketing of the measured
   `pct`, so it goes stale exactly when the numbers do — it drifted 80 entries out of step once
   (#551) because nobody re-derived it. `eigenbau` is the one curated value; a recompute never
@@ -383,8 +383,9 @@ When reimplementing HestiaCP functionality:
 **Never cherry-pick.** Every adoption is a reimplementation, including isolated bugfixes.
 Challenge each upstream change on its own: what does the *diff* actually do (not the changelog
 title), do we already have it or something better, and is it an improvement worth the regression
-risk? Compare per function, not per file. The PROVENANCE manifests say which of our files still
-track upstream closely — that is orientation for the comparison, never a merge plan.
+risk? Compare per function, not per file. The PROVENANCE manifests (`bin/`, `web/`) say
+which of our files still track upstream closely — that is orientation for the comparison, never a
+merge plan.
 
 ---
 

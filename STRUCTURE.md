@@ -688,7 +688,7 @@ Three properties carry the whole design:
 - **A stopped run is visible by construction.** The tree carries the new version before the plan
   runs, the status version only after it is done, so the difference is the signal and the smoke says
   so.
-- **There is a floor and no reverse gear.** `UPDATE_MIN_VERSION` is `v0.35`: a box below it is
+- **There is a floor and no reverse gear.** `UPDATE_MIN_VERSION` is `v0.40`: a box below it is
   reinstalled rather than updated, so the derivation never has to reason about a state it cannot
   read. A target older than the installed tree is refused too. The
   floor is compared against the tree version, never the status, because a run that unpacked but has
@@ -882,7 +882,7 @@ get every mail twice. A catch-all goes to an account of its own domain only.
 `127.0.0.1` only. A Hestia role (`<user>_<db>`) is never an OS user, so it can log in over TCP and nowhere else.
 
 **HestiaRE.** The default socket line becomes `scram-sha-256` (`pgsql_hba_local_password` in `include/db.sh`, from
-`h-add-sys-postgresql` and the 0.36 entry `pgsql-socket-password`), because a customer's container has no TCP path to
+`h-add-sys-postgresql`; an update converted the older boxes), because a customer's container has no TCP path to
 the host's loopback (rootlesskit `--disable-host-loopback`, see `docs/docker.md`) and mounts
 `/run/postgresql` instead, as it mounts `/run/mysqld` for MariaDB. `local all postgres peer` stays above it, and the
 switch requires it, so `sudo -u postgres psql` keeps working.

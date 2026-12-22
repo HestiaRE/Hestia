@@ -13,146 +13,73 @@ the releases of the command audit, into another.
 
 ## Unreleased
 
+_Nothing yet._
+
+## v0.46 (2026-12-22)
+
+A tidied, faster shared library, mailbox forwards that work with a relay like Amazon SES again, and an update that no
+longer stops at one hand-edited file.
+
+### Security
+
+- **Adminer 6.3.3** (#1622, GHSA-g5w4-6gc3-67v9). A link on a foreign page could run database functions in the browser of
+  a logged-in customer, with that customer's rights.
+
 ### Changed
 
-- **The update shows errors in red and warnings in yellow** (#1620), so they stand out when scrolling back. The smoke
-  test colours its failures. Only on a terminal; logs and pipes stay plain, and `NO_COLOR` turns it off.
-- **`include/` holds 18 shell files instead of 36** (#1590). The small libraries went into the large ones by topic,
-  for instance sieve, autoreply and forward into `mail.sh`, customer FPM, the CPU cap, ionCube and the file manager
-  into `php.sh`, and the DNS drivers into `dns-provider.sh`. Nothing changes in what the commands do. The update to
-  this release deletes the old files on the box, since unpacking a release never removes anything. A script of your
-  own that sources one of them (`include/fpm.sh`, `include/sieve.sh` and so on) finds nothing there afterwards and
-  has to load the new file named above.
-- **Every command loads faster, the firewall renders faster** (#1590). `main.sh` starts no process while it
-  loads (about 4 ms off every command), `h-list-sys-config`, which the panel runs on every request, checks the key
-  registry once, and the firewall render lowercases and joins its sets without a fork per value: 15 to 33 percent
-  less per render. The 226 commands that load `main.sh` without a user, every `h-list-sys-*` among them, no longer
-  parse `hestia.conf` twice: about 18 ms off each panel call of `h-list-sys-config`. 69 commands no longer load a
-  library they use nothing from: 1 to 12 ms each, `h-delete-user` 23 -> 13 ms before it starts working.
-- **Reading a record no longer starts PHP** (#1590). A record as HestiaRE writes it is parsed in bash; anything
-  unusual still goes through the PHP parser with its checks and messages. Each read cost about 20 ms, and a rebuild
-  makes a dozen per domain: `h-list-sys-services` takes half the time, a web rebuild about a tenth less. The default
-  PHP version is read off the alternatives link instead of starting PHP to ask, and `h-log-action`, which nearly
-  every change ends with, checks the user without starting `h-list-user` (107 -> 59 ms). The panel's log pages read
-  a line without six to nine `cut` starts per line: a full history took over two seconds. `h-list-users list`, which
-  33 commands loop over, no longer reads every user's record to print the names (306 -> 43 ms with 30 customers).
+- **`include/` holds 18 shell files instead of 36** (#1590). The commands do the same as before, and the update deletes
+  the old files. A script of your own that sources one of them, `include/fpm.sh` or `include/sieve.sh` for instance,
+  has to load the file it went into: `mail.sh`, `php.sh`, `domain.sh`, `firewall.sh`, `dns-provider.sh`, `crowdsec.sh`,
+  `helper.sh` or `main.sh`.
+- **Commands and panel pages are faster** (#1590). A record is read in bash instead of starting PHP, `main.sh` loads
+  without starting a process, and `hestia.conf` is parsed once: `h-list-sys-services` takes half the time, the panel's
+  log pages open without the wait of up to two seconds, and listing 30 customers takes 43 instead of 306 ms.
+- **The update shows errors in red and warnings in yellow** (#1620), and the smoke test its failures. Only on a
+  terminal; logs and pipes stay plain, and `NO_COLOR` turns it off.
+- **Updates start from v0.40** (#1622). A box below it is reinstalled.
 
 ### Fixed
 
-- **One config edited by hand no longer stops the whole update** (#1620). Where our patch finds its lines changed, in
-  the exim template for instance, the run used to end with the new release unpacked and none of its entries applied. Now
-  only that entry is skipped, and what depends on it. The run names it at the start and at the end, and the smoke test
-  stays red until the file takes the patch and `hestia update` has run again.
-- **A mailbox forward was refused on a domain with an SMTP relay like Amazon SES** (#1617). Since v0.35 a forward is a
-  Sieve redirect, and that went through the relay like the customer's own mail. SES accepts only verified sender
-  addresses and one DKIM signature, so it refused forwards of foreign mail, and the refusal came back to the mailbox.
-  Forwards go straight to the target again, as in HestiaCP, with the sender's own signature intact; everything else,
-  autoreplies included, stays on the relay. The address the domain sends from (the server's, or its own outgoing IP) has
-  to be in the domain's SPF record, and a server that cannot reach port 25 outside cannot forward.
-- **Roundcube refused every page on Debian 12, Ubuntu 24.04 and Ubuntu 26.04 since v0.45** (#1610). The v0.45 pool fixed
-  `error_reporting` as an admin value, and Roundcube up to 1.6.11 exits when it cannot set its own, showing only
-  "Wrong 'error_reporting' option value". The pool now presets the value instead; there Roundcube logs the OS PEAR's
-  deprecation again, as before v0.45. Debian 13 was not affected.
+- **A mailbox forward was refused on a domain with an SMTP relay like Amazon SES** (#1617). Since v0.35 it went through
+  the relay, which takes only verified senders, and the refusal came back to the mailbox. Forwards go straight to the
+  target again, with the sender's own signature intact; everything else stays on the relay. The address the domain
+  sends from has to be in its SPF record, and a server that cannot reach port 25 outside cannot forward.
+- **One config edited by hand stopped the whole update** (#1620). Now only the entry that patches this file is skipped,
+  with what depends on it. The run names it at the start and at the end, and the smoke test stays red until the file
+  takes the patch and `hestia update` has run again.
+- **Roundcube refused every page on Debian 12, Ubuntu 24.04 and Ubuntu 26.04 since v0.45** (#1610), with "Wrong
+  'error_reporting' option value". Debian 13 was not affected.
 
 ## v0.45 (2026-12-21)
 
 HestiaCP 1.10.11's security fixes in our own form, nginx past 325 domains, a relay domain that keeps its address, and
 a review of the shared library that closes two root paths through the restore.
 
-### Added
-
-- **A failed Let's Encrypt renewal mails the admin** (#1587, upstream 1.10.11). One mail per run lists every web, mail
-  and host certificate that did not renew, with the error and how many runs in a row it has failed. A rate limit
-  stays out: it says nothing about the domain.
-- **restic dumps can lie compressed** (#825). `BACKUPS_STAGE='gzip'` in the package streams the dump through
-  `gzip --rsyncable`, so a run needs only the compressed size free, for a repository that grows faster. The restore
-  goes by what the snapshot carries.
-
-### Security
-
-- **A database dump from a backup archive could run commands as root on restore** (#1590). mariadb and psql run
-  their own commands (`\!` starts a shell) besides SQL; mariadb now runs with `--sandbox`, psql under `\restrict`.
-- **A restore could hand a directory outside the home to the customer, or run a command from the archive** (#1590).
-  The leftovers the host cannot restore were chowned by name in `~/leftovers`, and the base a differential archive
-  names went unchecked to the sftp client. Both now go through the home helpers, and a base is one archive name.
-- **A mail process could add configuration that nginx and apache load as root** (upstream 1.10.11). A mail domain's
-  `conf/mail` is now root's 751 with files at 640. The update sets every domain so and parks a stray `nginx.*` or
-  `apache2.*` file in `/etc/hestia/users/USER/mail-parked`.
-- **A restic run could be made to write or read its database dumps elsewhere** (upstream 1.10.11). It now stages in
-  one root directory outside the home, `/backup/restic-stage.USER`, gone when the run ends.
-- **Apache served dot files such as `.env` and `.git/`** (#1579). It now refuses the set nginx refuses, server-wide and
-  beyond any `.htaccess`, docker domains included.
-
-### Changed
-
-- **Panel pages and firewall changes are faster** (#1590). A request no longer starts a PHP process for the CLI's
-  PHP version or reads the user record twice; a firewall render no longer starts processes per rule, jail and ban,
-  which made 300 bans take seconds.
-- **New DNS records go out with a TTL of 900** (#1573), down from 14400 for derived and 3600 for added ones. DKIM
-  keeps 3600; records already at the provider keep theirs.
-- **The Bot Rate Limiting button sits on Server Settings** (#1575), whose section it opens; Firewall is second on the
-  Server list.
-- **The darkred accent is dark red in the dark theme too** (#1577); it read almost pink there.
-
-### Fixed
-
-- **nginx stopped taking new configuration past about 325 web domains** (#1591). Its master ran at systemd's 1024
-  open files, so reloads failed in silence and later every domain change ended in "nginx restart failed". A drop-in
-  raises the limit to 65535; the update installs it and restarts nginx.
-- **A mail domain with a relay lost its address on a box with several** (#1604). Its relay exceptions went out from
-  the main address, which their recipients check against SPF, and its mail and webmail records pointed at the
-  customer's first address. The address now stays, a relay without login sends as before, and the update writes the
-  address back.
-- **One CrowdSec v6 range or one jail name with a dash stopped every firewall change** (#1590). The v6 set now takes
-  ranges, and the update renders it once. A new chain or ban takes letters, digits and `_` only; an old name can
-  still be checked and deleted.
-- **Remote backup targets could look fine when they were not** (#1596, #1590). ftp wrote into its home after a failed
-  change of folder, an rclone target that could not be written was added anyway, the rotation on one without a path
-  deleted at the server's root, and rclone deleted the archive it had just uploaded with the default keep of one.
-- **A wildcard could put files where they did not belong** (#1590). `*.example.com` as an alias and `*.log` in the
-  backup exclusions were expanded against the working directory, so a rebuild in `~/web` replaced the alias and
-  excluded files went into the archive.
-- **Shared library fixes** (#1590). A one-field change no longer writes into every record when the row is missing,
-  the name validators refuse a leading or trailing symbol without starting processes, the certificate check no longer
-  needs port 4433, the Cloudflare ranges and the v6 resolver are checked before they reach nginx, and a domain without
-  a vhost no longer ends the customer's backup.
-- **A web domain suspended by the administrator answered 200** (upstream 1.10.11). It now answers 503 with
-  `Retry-After`, as does an offline one; the update renders them anew.
-- **Removing Docker left its nft tables and the packages it had brought along** (#1586). Both go now; a box installed
-  before keeps its host packages, since nothing recorded which were new.
-- **A root shell under de_DE or en_US let umlauts through the CLI validators** (#1567). Every h-* command runs under
-  `C.UTF-8` unless the caller uses C.
-- **A zone in /etc/hosts or named like the box read as delegated elsewhere** (#1573). The DNS checks ask resolved's
-  uplinks directly instead of its local answer.
-- **The panel FPM log never rotated and carried no dates** (#1569), Roundcube logged a deprecation on every page, panel
-  actions logged `Broken pipe`, and the smoke missed an FPM alert.
-- Smaller inherited ones: exim dropped loopback submissions with a `127.0.0.1` HELO, a package without web aliases
-  could add no domain, a config line without `=` still bound a key, the webmail address in the panel and mails follows
-  the domain (all upstream 1.10.11), and a web domain turned docker left its PHP pool running.
+- **Added:** a mail to the admin when Let's Encrypt renewals fail (#1587); compressed restic dumps with
+  `BACKUPS_STAGE='gzip'` (#825).
+- **Security:** a database dump or a `~/leftovers` entry in a backup archive could reach root on restore (#1590); a mail
+  process could add nginx and apache configuration, and a restic run could be made to stage its dumps elsewhere
+  (upstream 1.10.11); apache served dot files such as `.env` and `.git/` (#1579).
+- **Changed:** panel pages and firewall renders are faster (#1590); new DNS records get a TTL of 900 (#1573); Bot Rate
+  Limiting moved to Server Settings (#1575).
+- **Fixed:** nginx took no new configuration past about 325 web domains (#1591); a mail domain with a relay lost its
+  address on a box with several (#1604); one CrowdSec v6 range or a jail name with a dash stopped every firewall change
+  (#1590); remote backup targets that looked fine and were not (#1596); a wildcard alias or exclusion expanded against
+  the working directory (#1590); a suspended web domain answered 200 instead of 503; removing Docker left nft tables and
+  packages (#1586); umlauts passed the CLI validators under de_DE and en_US (#1567); and smaller ones.
 
 ## v0.44 (2026-12-15)
 
-Tachyon 4.8.3 closes a run of webmail holes, a suspended customer can be let in to look and nothing more, and the
-admin sets PHP ini values per customer.
-
-- **Added:** own PHP ini values per customer and version (#1548); OVHcloud as a DNS provider with DNS-01 (#1446); a
-  dark red accent (#1547).
-- **Security:** Tachyon 4.8.3 (#1564); a suspended customer let in by the read-only policy can only look, in the panel,
-  SSH, SFTP and the file manager (#1546).
-- **Changed:** a `*` record belongs to its domain's DNS section (#1555); server settings regrouped (#1546); White Label
-  is Branding (#1547); customer PHP no longer restricts the OPcache API (#1545).
-- **Removed:** the preview switch and the two update mail switches (#1546).
-- **Fixed:** the file manager answered 403 (#1562); a customer's web confs or an IDN domain ended a restore
-  (#1553, #1559); a stalled DNS read-back read as a failed write (#1554).
+Tachyon 4.8.3 closes a run of webmail holes (#1564), a suspended customer can be let in to look and nothing more
+(#1546), the admin sets PHP ini values per customer (#1548), and OVHcloud joins as a DNS provider (#1446). A `*` record
+belongs to its domain's DNS section (#1555), White Label is Branding (#1547), and the preview switch is gone (#1546).
+Fixed: a 403 in the file manager (#1562), restores that ended at a web conf or an IDN domain (#1553, #1559).
 
 ## v0.43 (2026-12-08)
 
-Own logos and an accent color, NameSilo as a DNS provider, updates start from v0.35.
-
-- **Added:** logos and an accent color per box (#1536, #1538); NameSilo without DNS-01 (#1448).
-- **Changed:** brand tokens are `--brand-accent*`; a box below v0.35 is reinstalled (#1534).
-- **Removed:** the light-green theme, `h-update-white-label-logo`, the PNG/ICO logo names (#1536).
-- **Fixed:** no certificate for `www` plus a wildcard alias (#1540); webmail ran any `.php` called directly (#1532).
+Own logos and an accent color per box (#1536, #1538), and NameSilo as a DNS provider without DNS-01 (#1448). The
+light-green theme is gone. Fixed: no certificate for `www` plus a wildcard alias (#1540); webmail ran any `.php` called
+directly (#1532).
 
 ## v0.42 (2026-12-05)
 

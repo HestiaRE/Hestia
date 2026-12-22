@@ -2037,15 +2037,6 @@ docker_slice_clear() {
 	return 0
 }
 
-# Customers with a companion account, one per line.
-companion_users() {
-	local name
-	while IFS=: read -r name _; do
-		[ "${name%-docker}" != "$name" ] && [ -f "$CONF_DIR/users/${name%-docker}/user.conf" ] && echo "${name%-docker}"
-	done < <(getent passwd)
-	return 0
-}
-
 # companion_map_ok USER: 1 when the companion's lines in /etc/subuid and /etc/subgid are out of the order newuidmap
 # maps, or a running daemon does not map 1000 to the customer. useradd sorts both files when it hands out a range.
 companion_map_ok() {
@@ -2060,47 +2051,5 @@ companion_map_ok() {
 		[ -z "$pid" ] || [ "$(awk '$1 == 1000 { print $2 ":" $3 }' "/proc/$pid/${f}_map" 2> /dev/null)" = "$id:1" ] \
 			|| return 1
 	done
-	return 0
-}
-
-# companion_subid_order USER: the companion's three lines back in newuidmap's order, at the end of each file. 1 when
-# they are not the three h-add-user-docker writes; only a re-run of it knows the values then.
-companion_subid_order() {
-	local companion f tmp rc=0
-	companion="$(companion_name "$1")"
-	for f in /etc/subuid /etc/subgid; do
-		tmp="$(mktemp)" || return 1
-		if awk -F: -v c="$companion" '
-			$1 != c { print; next }
-			$3 == 999 && a == "" { a = $0; next }
-			$3 == 1 && b == "" { b = $0; next }
-			$3 == 64536 && r == "" { r = $0; next }
-			{ bad = 1 }
-			END { if (bad || a == "" || b == "" || r == "") exit 1; print a; print b; print r }' "$f" > "$tmp"; then
-			cat "$tmp" > "$f" || rc=1
-		else
-			rc=1
-		fi
-		rm -f "$tmp"
-	done
-	return "$rc"
-}
-
-# Update entry: every companion's lines back in order, and a daemon running on the wrong map restarted through
-# h-add-user-docker, which brings its containers back. A suspended customer's daemon is stopped and stays so.
-docker_companion_map_apply() {
-	local u
-	while IFS= read -r u; do
-		[ -n "$u" ] || continue
-		companion_map_ok "$u" && continue
-		if ! companion_subid_order "$u"; then
-			echo "Warning: the subordinate ids of $(companion_name "$u") are not as h-add-user-docker writes them," \
-				"run h-add-user-docker $u" >&2
-			continue
-		fi
-		companion_map_ok "$u" && continue
-		echo "restarting the docker daemon of $u on the corrected id map"
-		"$BIN/h-add-user-docker" "$u" > /dev/null 2>&1 || echo "Warning: h-add-user-docker $u failed, run it by hand" >&2
-	done <<< "$(companion_users)"
 	return 0
 }

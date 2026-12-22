@@ -2542,17 +2542,6 @@ backup_drop_exempt() {
 		| sed -n "s/^BACKUP='\([^']*\)'.*/\1/p") || true
 }
 
-# backup_export_protect_apply: an export written as ADOPTED becomes PROTECTED and holds a slot like the others.
-backup_export_protect_apply() {
-	local f
-	for f in "$CONF_DIR"/users/*/backup.conf; do
-		[ -e "$f" ] || continue
-		sed -i "/^BACKUP='[^']*' .* MODE='export' /s/ ADOPTED='yes'/ PROTECTED='yes'/" "$f" \
-			|| echo "[ ! ] $f: exports not moved to PROTECTED, the next update retries"
-	done
-	return 0
-}
-
 # The unit is the SET: one full plus the diffs naming it. "Taking a full takes its diffs" is the wrong way round.
 backup_set_removals() {
 	local _conf="$1" _target="$2" _base="${3:-}"

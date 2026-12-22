@@ -15,6 +15,9 @@ the releases of the command audit, into another.
 
 ### Changed
 
+- **Updates start from v0.40** (#1622). A box below it is reinstalled. The manifests `0.36.json` to `0.40.json`, their
+  patches and the 13 update functions only they named are gone with it; a box that already has the old files keeps
+  them unread.
 - **The update shows errors in red and warnings in yellow** (#1620), so they stand out when scrolling back. The smoke
   test colours its failures. Only on a terminal; logs and pipes stay plain, and `NO_COLOR` turns it off.
 - **`include/` holds 18 shell files instead of 36** (#1590). The small libraries went into the large ones by topic,

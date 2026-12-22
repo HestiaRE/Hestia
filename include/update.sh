@@ -97,40 +97,6 @@ upd_cond_language_unlisted() {
 	[ -n "$out" ]
 }
 
-# True while a docker companion's subordinate ids are out of the order newuidmap maps, or its daemon runs on such a map.
-upd_cond_docker_map_drift() {
-	local u
-	if ! declare -F companion_map_ok > /dev/null; then
-		# shellcheck source=/usr/local/hestia/include/domain.sh
-		declare -F docker_companion_map_apply > /dev/null 2>&1 || source "$UPDATE_ROOT/include/domain.sh" || return 2
-	fi
-	while IFS= read -r u; do
-		[ -n "$u" ] || continue
-		companion_map_ok "$u" || return 0
-	done <<< "$(companion_users)"
-	return 1
-}
-
-# True while an export still carries ADOPTED, which kept it out of the protected slots and its file on delete.
-upd_cond_backup_export_adopted() {
-	local f
-	for f in "$CONF_DIR"/users/*/backup.conf; do
-		[ -e "$f" ] || continue
-		grep -qE "^BACKUP='[^']*' .* MODE='export' .*ADOPTED='yes'" "$f" && return 0
-	done
-	return 1
-}
-
-# True while a MySQL database of a record still has a grant whose name acts as a pattern, or its host is unreadable.
-upd_cond_mysql_wildcard_grants() {
-	[ -s "$UPDATE_ROOT/conf/mysql.conf" ] || return 1
-	if ! declare -F mysql_wildcard_grants > /dev/null; then
-		# shellcheck source=/usr/local/hestia/include/db.sh
-		source "$UPDATE_ROOT/include/db.sh" || return 2
-	fi
-	[ -n "$(mysql_wildcard_grants)" ]
-}
-
 # True while the web config is behind the tenant isolation of 0.41: a PHP profile under TPL_OWN as 0.40 shipped it, an
 # apache vhost without the catch-all worker, or a pool without sys_temp_dir whose profile has it. An edited profile does
 # not keep it true, web_isolation_apply names it.
@@ -598,13 +564,9 @@ upd_action_reversible() {
 # a tree file, so no condition could go false after it; the smoke reports its drift.
 UPDATE_CALLABLE=(proc_hardening_apply customer_php_limit_apply panel_session_cleanup_apply tachyon_pin_apply
 	system_repair_cron_write php_modules_apply ioncube_pin_apply language_fallback_apply panel_locale_apply
-	filemanager_refresh_apply ptr_check_cron_apply crowdsec_whitelist_apply sieve_reject_off_apply pgsql_hba_local_password
-	quota_dracut_apply templates_etc_apply login_defs_guard docker_companion_map_apply
-	exim_authresults_apply mysql_grants_escape_apply filemanager_route_apply
-	nginx_early_data_off_apply exim_null_sender_domain_apply dovecot_mail_compress_apply
-	php_meta_off_apply backup_export_protect_apply opcache_isolation_apply web_isolation_apply fpm_per_customer_apply
-	apache_cgi_off_apply apache_nocgi_apply apache_dotfiles_apply docker_vhost_dotfiles_apply exim_local_delivery_off_apply
-	sieve_lda_conf_apply light_green_theme_off_apply
+	filemanager_refresh_apply filemanager_route_apply opcache_isolation_apply web_isolation_apply
+	fpm_per_customer_apply apache_cgi_off_apply apache_nocgi_apply apache_dotfiles_apply
+	docker_vhost_dotfiles_apply exim_local_delivery_off_apply sieve_lda_conf_apply light_green_theme_off_apply
 	panel_logo_csp_apply pma_accent_apply customer_fpm_unit_apply suspended_user_lock_apply mail_conf_perms_apply
 	exim_local_submission_apply suspend_vhost_apply nginx_limits_apply firewall_render_apply
 	exim_relay_source_apply mail_relay_pin_apply exim_sieve_forward_direct_apply)
@@ -718,7 +680,7 @@ upd_condition() {
 		language_unlisted | locale_missing | file_group_differs | file_owner_differs | path_not_link)
 			"upd_cond_$t" "$@"
 			;;
-		docker_map_drift | mysql_wildcard_grants | backup_export_adopted | web_isolation_behind | php_ini_missing)
+		web_isolation_behind | php_ini_missing)
 			"upd_cond_$t" "$@"
 			;;
 		fpm_per_customer_behind | apache_cgi_present | customer_fpm_unit_behind | suspended_user_open)
@@ -1195,43 +1157,6 @@ upd_manifest_check() {
 	upd_scan "$UPD_VERSION_MAX" || return 2
 	upd_check_entries || return 2
 	printf '%s\n' "${#UPD_ENTRIES[@]}"
-	return 0
-}
-
-# templates_etc_apply: the template trees move to /etc/hestia/templates. A file as a release shipped it is dropped, the
-# seed brings the current copy; anything else is the operator's and moves as it is, what has no place goes to unplaced/.
-# On a failure the old tree stays, so the entry runs again with the next update.
-templates_etc_apply() {
-	local known="$HESTIA/share/updates/patches/0.37/templates-shipped.sha256" f rel to
-	if [ ! -f "$known" ] || ! mkdir -p "$TPL_OWN"; then
-		echo "Warning: templates not moved to $TPL_OWN: $known or the directory is missing" >&2
-		return 0
-	fi
-	while IFS= read -r f; do
-		[ -n "$f" ] || continue
-		rel=${f#"$HESTIA"/}
-		grep -qxF "$(sha256sum < "$f" | cut -d ' ' -f 1)  $rel" "$known" && continue
-		# Generated per PHP version before the version became a field of its own: nothing to keep.
-		[[ "$rel" == templates/php/PHP-* ]] && continue
-		case $rel in
-			templates/nginx/* | templates/php/* | templates/email/*) to=${rel#templates/} ;;
-			share/web/nginx/*) to=proxy/${rel#share/web/nginx/} ;;
-			*) to=unplaced/$rel ;;
-		esac
-		if ! { mkdir -p "$TPL_OWN/${to%/*}" && cp -pP "$f" "$TPL_OWN/$to"; }; then
-			echo "Warning: templates not moved, $rel could not be copied to $TPL_OWN/$to" >&2
-			return 0
-		fi
-		echo "kept as the operator's: $rel -> $TPL_OWN/$to"
-	done <<< "$(find "$HESTIA/templates" "$HESTIA/share/web/nginx" "$HESTIA/share/web/apache2" \( -type f -o -type l \) \
-		! -path "$HESTIA/share/web/nginx/proxy_ip.tpl" 2> /dev/null | sort)"
-	if ! f=$(tpl_seed); then
-		echo "Warning: templates not moved, the shipped ones could not all be copied to $TPL_OWN" >&2
-		return 0
-	fi
-	[ -z "$f" ] || sed 's/^/copied: /' <<< "$f"
-	find "$HESTIA/share/web/nginx" -mindepth 1 ! -name proxy_ip.tpl -exec rm -rf -- {} + 2> /dev/null
-	rm -rf "${HESTIA:?}/templates" "${HESTIA:?}/share/web/apache2"
 	return 0
 }
 

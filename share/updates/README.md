@@ -84,7 +84,7 @@ Conditions: `key_empty`, `key_is`, `key_has_token`, `path_exists`, `command_exis
 `path_absent`, `package_installed`, `file_differs`, `file_contains`, `file_lacks`,
 `pin_differs`, `php_ext_missing`, `dir_has_secret_value`, `file_patch_pending`,
 `file_mode_wider`, `file_group_differs`, `file_owner_differs`, `language_unlisted`, `locale_missing`, `path_not_link`,
-`docker_map_drift`, `mysql_wildcard_grants`, `backup_export_adopted`, `php_ini_missing`, `web_isolation_behind`,
+`php_ini_missing`, `web_isolation_behind`,
 `fpm_per_customer_behind`, `apache_cgi_present`, `customer_fpm_unit_behind`, `suspended_user_open`,
 `docker_vhost_dotfiles_open`, `mail_conf_open`, `suspend_vhost_behind`, `mail_relay_pin_missing`. Actions:
 `key_set`, `key_clear`, `token_add`, `token_remove`, `file_copy`, `path_delete`, `dir_clear`,
@@ -181,10 +181,6 @@ file belongs to another group: a file left root:root has a correct mode and only
 that `web/locale/languages.json` does not list. It reads the list and not the catalog directories: the
 overlay has already replaced the list when the plan is derived, while a dropped catalog is still on
 disk until its own entry deletes it.
-`docker_map_drift` takes no field and is true while a docker companion's lines in `/etc/subuid` or `/etc/subgid`
-are out of the order `newuidmap` maps them, or its running daemon maps container 1000 to someone else than the customer.
-`mysql_wildcard_grants` takes no field and is true while a MySQL database of a record still has a grant for its
-slot users under the bare name, where `_` and `%` act as wildcards, or while its database host cannot be read.
 `php_ini_missing` takes a `source` (a tree-relative ini) and is true while a version `h-list-sys-php` names lacks an
 identical copy in its FPM `conf.d`: the drop-in is ours alone, so the copy is the state.
 `web_isolation_behind` takes no field and is true while a PHP profile under `/etc/hestia/templates/php` is still byte

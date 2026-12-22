@@ -940,6 +940,13 @@ exim_relay_source_apply() {
 	return 0
 }
 
+# A relay like SES refuses a forward for its foreign From, so forwards from Sieve go out directly.
+exim_sieve_forward_direct_apply() {
+	exim_template_patch 0.46/exim-sieve-forward-direct.patch \
+		|| echo '[ ! ] /etc/exim4/exim4.conf.template did not take the router for forwards'
+	return 0
+}
+
 # Same line as share/panel-caddy/hestia.conf, after the header block.
 panel_logo_csp_apply() {
 	local l='    header /images/custom/* Content-Security-Policy "default-src '"'none'; style-src 'unsafe-inline'; sandbox"'"'

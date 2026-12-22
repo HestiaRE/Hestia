@@ -5,7 +5,7 @@
 # example: h-add-mail-domain-smtp-relay user domain.tld srv.smtprelay.tld uname123 pass12345
 #
 # Sends the domain's outgoing mail through HOST. PASSWORD may name a file under /tmp holding it; an empty one next
-# to the stored USERNAME keeps the stored password.
+# to the stored USERNAME keeps the stored password. A mailbox forward goes out directly, past the relay.
 
 user=$1
 domain=$2

@@ -53,9 +53,8 @@ restore_passwd_read() {
 	restore_quiet is_user_format_valid "$old_user" 'user'
 }
 
-# restore_alias DIR: the archived secondary user (DIR/alias.conf, DIR/alias-keys) of old_user, renamed onto $user as
-# the FTP accounts are, once $user's account exists. Every field is checked, the archive is hostile input; a name
-# taken here leaves out only this part.
+# restore_alias DIR: the archived secondary user of old_user, renamed onto $user, once $user's account exists. The
+# archive is hostile input, so every field is checked; a name taken here leaves out only this part.
 restore_alias() {
 	local dir="$1" line name md5 twofa qr d t k n=0 skipped=0
 	local qr_re='^data:image/svg\+xml;base64,[A-Za-z0-9+/=]+$'
@@ -201,12 +200,10 @@ web_conftest() {
 	return $rc
 }
 
-# restore_web_own_confs DOMAIN FILE...: FILEs are what the archive brought into DOMAIN's conf dir. One that needs what
-# only the old box had (a map, an include) fails the configtest box-wide, and the restart after the web part would end
-# the whole restore. Fails when it parked any: those are in $USER_DATA/web-restored/DOMAIN, named in RESTORE_PARKED,
-# one line per file with the server's complaint in RESTORE_CONFTEST. Decided by the test, not by name: the archive also
-# carries fragments HestiaRE wrote (a redirect) that no rebuild brings back, so each file goes back unless it breaks the
-# test. Nothing is parked when the test fails without them as well; then they are not the cause.
+# restore_web_own_confs DOMAIN FILE...: put back what the archive brought into DOMAIN's conf dir, except what breaks the
+# configtest, or the next restart would end the whole restore. By the test, not by name: the archive also carries
+# fragments HestiaRE wrote that no rebuild brings back. rc 1 when it parked any, named in RESTORE_PARKED with the
+# server's complaint in RESTORE_CONFTEST; none is parked when the test fails without them too.
 restore_web_own_confs() {
 	local domain=$1 dir="$HOMEDIR/$user/conf/web/$1" park="$USER_DATA/web-restored/$1" f m more
 	local -a files=() left=()
@@ -270,9 +267,8 @@ restore_web_own_confs_report() {
 	$BIN/h-log-action "$user" "Warning" "Backup" "Own web server confs of $1 parked in web-restored: $RESTORE_PARKED."
 }
 
-# restore_web_fields_check RECVAR: switch off what an archived web record names outside the bounds the add commands
-# set, both in the record line RECVAR and in the parsed variables. Prints one line per switched-off part.
-# Needs $user and default_proxy_ext (include/domain.sh).
+# restore_web_fields_check RECVAR: switch off what an archived web record names outside the bounds of the add commands,
+# in RECVAR and in the parsed variables, one printed line per part. Needs $user and default_proxy_ext (domain.sh).
 restore_web_fields_check() {
 	local _wf_name="$1" _wf_line
 	_wf_line=${!_wf_name}
@@ -342,9 +338,9 @@ restore_record_name() {
 	echo "line $3 (no usable name)"
 }
 
-# restore_records_filter SRC DST TYPE: write the lines of SRC that pass. A key this host does not use is removed and
-# the line kept; a line with a field outside its rule is dropped. Both are named on stderr, and the dropped entries
-# are left in RESTORE_DROPPED for the caller's failure report. An empty result is valid: no jobs, no accounts.
+# restore_records_filter SRC DST TYPE: the lines of SRC that pass. An unknown key is removed, a line with a field
+# outside its rule is dropped; both are named on stderr, the dropped ones also in RESTORE_DROPPED. An empty result is
+# valid.
 restore_records_filter() {
 	local _src="$1" _dst="$2" _t="$3" _allow _line _orig _k _v _n=0 _tmp _unknown=''
 	RESTORE_DROPPED=''
@@ -397,15 +393,13 @@ BACKUP_NAME_RE='^[A-Za-z0-9][A-Za-z0-9._-]*\.tar$'
 # The one container directory an archive carries its records in. Vesta's './vesta' is refused, not threaded through.
 BACKUP_CONTAINER='hestia'
 
-# BACKUP_USER_DATA_CORE: data-dir entries that travel in NEITHER direction, rebuilt per object
-# (web|mail|db|cron.conf, mail), box-local (backup.conf, dns-move.conf, notes-restored.conf, php-restored,
-# web-restored, mail-parked), gone (dns), or secret (restic.conf, auth.log).
+# Data-dir entries that travel in NEITHER direction: rebuilt per object, box-local, gone (dns) or secret (restic.conf,
+# auth.log).
 BACKUP_USER_DATA_CORE='web.conf mail.conf db.conf cron.conf mail backup.conf dns-move.conf notes-restored.conf dns.conf dns
 restic.conf auth.log php-restored web-restored mail-parked'
 BACKUP_USER_DATA_CORE=${BACKUP_USER_DATA_CORE//$'\n'/ }
-# user_php_ini_copy SRC DEST: the admin's PHP ini of a customer (the record dir's php/), regular *.ini files only, at
-# the top or in a version dir. DEST is replaced, but left alone without SRC: an older snapshot has none. rc 1 when a
-# file could not be copied.
+# user_php_ini_copy SRC DEST: the admin's PHP ini of a customer, regular *.ini files only, at the top or in a version
+# dir. DEST is replaced, but left alone without SRC: an older snapshot has none. rc 1 when a file could not be copied.
 user_php_ini_copy() {
 	local src="$1" dest="$2" f rel d
 	[ -d "$src" ] && [ ! -L "$src" ] || return 0
@@ -420,9 +414,8 @@ user_php_ini_copy() {
 	return 0
 }
 
-# What the container says about the ARCHIVE rather than about the customer: written into hestia/ by
-# the backup side, read by probe and restore, never copied into $USER_DATA. .gitea/tools/check-tree.sh
-# holds this against what the writers actually emit, because a hand-kept list is how the last two leaked.
+# What the container says about the ARCHIVE, not the customer: read by probe and restore, never copied into $USER_DATA.
+# check-tree.sh holds this list against what the writers emit.
 BACKUP_CONTAINER_META='web-system origin export-map backup.map backup.base backup.members'
 
 # The text identifying a queued job: command plus the arguments that tell it apart. One per
@@ -479,9 +472,8 @@ backup_decompress() {
 	esac
 }
 
-# backup_dump_complete FILE: does the dump carry its engine's completion marker? The pipeline's status
-# is the compressor's, so a dump that died halfway looks fine. pg_dump puts a \unrestrict line behind
-# its marker, hence a window wider than two.
+# backup_dump_complete FILE: does the dump carry its engine's completion marker? The pipeline's status is the
+# compressor's, so a dump that died halfway looks fine. pg_dump puts a line behind its marker, hence the wider window.
 backup_dump_complete() {
 	[ -s "$1" ] || return 1
 	backup_decompress "$1" 2> /dev/null | tail -n 12 \
@@ -521,8 +513,8 @@ backup_member_write() {
 	[ "${_st[0]}" -eq 0 ] && [ "${_st[1]}" -eq 0 ]
 }
 
-# backup_members ARCHIVE: the member list names are read from. C.UTF-8, because in C tar escapes every byte above ASCII
-# and an IDN then matches nothing unpacked; the default quoting stays, as it keeps a newline from splitting a name in two.
+# backup_members ARCHIVE: the member names. C.UTF-8, because in C tar escapes every byte above ASCII and an IDN then
+# matches nothing unpacked; the default quoting stays, or a newline splits a name in two.
 backup_members() { LC_ALL=C.UTF-8 tar -tf "$1"; }
 
 # backup_probe ARCHIVE WORKDIR: describe an archive. Sets PROBE_* and extracts the record members
@@ -981,9 +973,8 @@ restore_consent_ask() {
 	return 1
 }
 
-# backup_php_missing DOMAIN-LIST: one derivation, two readers, so the list is a parameter. Globals,
-# not stdout: in a $() subshell the unreadable register would not reach the caller. BACKUP_PHP_MOVES holds one
-# "DOMAIN VERSION" line per domain that would leave its version.
+# backup_php_missing DOMAIN-LIST: one derivation for report and gate. Globals, not stdout, which a $() would lose.
+# BACKUP_PHP_MOVES holds one "DOMAIN VERSION" line per domain that would leave its version.
 backup_php_missing() {
 	local _list="$1" _dom _rec _ver _missing='' _installed _file
 	BACKUP_PHP_UNREADABLE=''
@@ -1049,8 +1040,8 @@ backup_leftovers_plan() {
 	unset -f _lo
 }
 
-# devices_drop_here: remove the device nodes below the current directory except the overlay whiteout (character 0,0), the
-# only one a rootless container makes; prints how many went. Called through home_run, which enters the directory.
+# devices_drop_here: remove the device nodes below the current directory, except the overlay whiteout (character 0,0),
+# the only one a rootless container makes; prints how many went. Called through home_run.
 devices_drop_here() {
 	local f n=0
 	while IFS= read -r -d '' f; do
@@ -1060,9 +1051,9 @@ devices_drop_here() {
 	echo "$n"
 }
 
-# backup_leftovers_export ARCHIVE OWNER STAMP: hand over what the plan named, into ~OWNER/leftovers/STAMP, 0700, never
-# under web/: these are database dumps and mail spools. The home is the customer's, so root fills a directory of its own
-# it entered through home_cd and gives it away only at the end; a planted link would take the chown elsewhere.
+# backup_leftovers_export ARCHIVE OWNER STAMP: what the plan named, into ~OWNER/leftovers/STAMP, 0700 and never under
+# web/, as these are dumps and mail spools. Root fills a directory of its own and gives it away only at the end; a
+# planted link would take the chown elsewhere.
 backup_leftovers_export() {
 	local _arc="$1" _owner="$2" _rel="leftovers/$3" _mode _pat _why _before _after _i=0 _special
 	LEFTOVERS_DONE=''
@@ -1198,8 +1189,8 @@ server_component_items() {
 	done
 }
 
-# restore_pair_conflict WEB_DOMAINS MAIL_DOMAINS: the reason, if a web name (domain or alias, read from the records under
-# PROBE_RECORDS) mail.<d> or webmail.<d> meets the mail domain <d>, in the backup or on the box. Run before writing.
+# restore_pair_conflict WEB_DOMAINS MAIL_DOMAINS: the reason, if a web name mail.<d> or webmail.<d> (from the records
+# under PROBE_RECORDS) meets the mail domain <d>, in the backup or on the box. Run before writing.
 restore_pair_conflict() {
 	local _w _names _n _r _m _rec _a
 	while IFS= read -r _w; do
@@ -1379,10 +1370,8 @@ backup_remote_fail() {
 	errorcode="$1"
 }
 
-# backup_remote_ship TYPE CODE: rotation, a base the target lacks, then this run's archive; the same steps for every
-# remote target, the conf loaded. Rotation first, as local_backup: the new archive is not in the records yet, so
-# backup_set_removals keeps one set less, and an archive already listed would cost the target one set. rc CODE when an
-# upload did not arrive.
+# backup_remote_ship TYPE CODE: rotation, a base the target lacks, then this run's archive. Rotation first:
+# backup_set_removals keeps one set less for the archive not listed yet. rc CODE when an upload did not arrive.
 backup_remote_ship() {
 	local t="$1" code="$2" list keep b arc="$user.$backup_new_date.tar"
 	list=$(backup_remote_list "$t" | grep -E "^${user//./\\.}\.[0-9]{4}-.+\.tar$" | sort)
@@ -1434,10 +1423,9 @@ backup_download_norm() {
 	return 0
 }
 
-# Ubuntu 26.04 confines /usr/bin/tnftp: no dac_override for root and no path outside the home. ftpc runs it as hestia,
-# the owner of the archives and of $BACKUP/<user>, and this lets the profile reach $BACKUP: all of it, which hestia may
-# write anyway. Real path: AppArmor resolves links. Lazy and idempotent, so a moved BACKUP and a profile that arrives
-# later are covered alike; a profile the operator disabled stays disabled. rc 2: the path cannot go into a rule.
+# Ubuntu 26.04 confines /usr/bin/tnftp to the home, without dac_override. ftpc runs it as hestia, and this opens all of
+# $BACKUP, which hestia may write anyway. By the real path, as AppArmor resolves links. A profile the operator disabled
+# stays disabled. rc 2: the path cannot go into a rule.
 ftp_apparmor_allow() {
 	local profile=/etc/apparmor.d/tnftp rules=/etc/apparmor.d/local/tnftp dir size=0
 	[ -f "$profile" ] || return 0
@@ -1464,10 +1452,8 @@ ftp_apparmor_error() {
 	fi
 }
 
-# /usr/bin/ftp exits 0 even when it cannot connect, so failure is read from the output.
-# Host and port are separate arguments, so a v6 goes in BARE: with brackets the client looks up "[:".
-# restic composes nothing from $HOST: its repository string is configured whole.
-# As hestia, not root: the client parses what a remote server sends.
+# /usr/bin/ftp exits 0 even when it cannot connect, so failure is read from the output. A v6 host goes in BARE: with
+# brackets the client looks up "[:". As hestia, because the client parses what a remote server sends.
 ftpc() {
 	runuser -u hestia -- /usr/bin/ftp -np $HOST $PORT << EOF
     quote USER $USERNAME
@@ -1573,9 +1559,8 @@ ftp_delete() {
 	backup_remote_del ftp "$1"
 }
 
-# restic_exclude_entry BASE ENTRY web|mail: domain[:part...] as paths under BASE, read the way h-backup-user reads it.
-# web: each part is a path in the domain, mail: each part is an account, and a star in one means every account. A
-# domain * stands for every domain in both, as in the archive.
+# restic_exclude_entry BASE ENTRY web|mail: domain[:part...] as paths under BASE, read as h-backup-user reads it. A part
+# is a path in the domain for web and an account for mail, where a star means all; a domain * is every domain.
 restic_exclude_entry() {
 	local _base="$1" _d="${2%%:*}" _p
 	local -a _parts
@@ -1641,8 +1626,8 @@ restic_excludes() {
 	return 0
 }
 
-# What the dumps really weigh, measured with the command that writes them: a probe with its own
-# command line drifts. Bytes; a failed dump returns 1 and no number.
+# What the dumps weigh in bytes, measured with the command that writes them, or the probe drifts. A failed dump returns
+# 1 and no number.
 restic_dump_size_measured() {
 	local _u="$1" _line _db _type _sum=0 _bytes _rc _scratch _pack=(cat)
 	local database TYPE HOST USER PASSWORD PORT mycnf host_str
@@ -1712,8 +1697,8 @@ space_budget_refused() {
 	for _spec in "$@"; do
 		_path="${_spec%:*}"
 		_need="${_spec##*:}"
-		# Every argument must mean something. A path that should be there and is not used to be
-		# skipped in silence, which dropped its whole demand and let the barrier say yes.
+		# Every argument must mean something: a path skipped in silence would drop its demand and let the barrier say
+		# yes.
 		case "$_need" in '' | *[!0-9]*) return 2 ;; esac
 		[ -d "$_path" ] || return 2
 		[ "$_need" -gt 0 ] || continue
@@ -1770,10 +1755,9 @@ restic_meta_unpack() {
 	tar --no-wildcards -xzf "$_pkg" -C "$_dest" "$@" 2> /dev/null
 }
 
-# Derived, never an argument: the stager removes both as root.
-# One stage per run, root's 700, removed when the run ends: meta/ becomes the package, dumps/ the snapshot's second path.
-# Outside the home, where the customer could swap a directory before restic reads it, for a dump the restore imports
-# with the admin account.
+# Derived, never an argument: the stager removes it as root. One stage per run, root's 700: meta/ becomes the package,
+# dumps/ the snapshot's second path. Outside the home, where the customer could swap a dump that the restore imports as
+# the database admin.
 restic_stage_dir() { echo "${BACKUP_TEMP:-$BACKUP}/restic-stage.$1"; }
 restic_meta_dir() { echo "$(restic_stage_dir "$1")/meta"; }
 restic_dump_dir() { echo "$(restic_stage_dir "$1")/dumps"; }
@@ -1793,11 +1777,10 @@ restic_snapshot_dump_dir() {
 	[ -n "$p" ] && echo "$p"
 }
 
-# restic_restore_home USER SNAPSHOT REL [--exclude PATH]...: /home/USER/REL from SNAPSHOT, REL empty for the whole home.
-# restic writes as root into a stage beside the homes, where the customer swaps nothing; the customer then hardlinks it
-# into place, so nothing is stored twice. A copy only where a link is refused. ~/.companion is the companion's: root
-# merges it from inside, where the customer has no write bit. The stage takes the home's project id: ext4 refuses a link
-# across two. The stage carries the customer's name, so their next restore clears what an abort left behind.
+# restic_restore_home USER SNAPSHOT REL [--exclude PATH]...: restic writes as root into a stage beside the homes, where
+# the customer swaps nothing; the customer then hardlinks it into place, a copy only where a link is refused. Root
+# merges ~/.companion itself. The stage takes the home's project id, or ext4 refuses the link, and carries the
+# customer's name, so the next restore clears what an abort left.
 restic_restore_home() {
 	local user=$1 snapshot=$2 rel=$3 stage src dest p part pid flags rc=0
 	local -a opts=() parts=() above=()
@@ -2062,8 +2045,8 @@ backup_map_taropt() {
 	esac
 }
 
-# The start points are mail account names the customer can create, so they reach find through a file: a name
-# starting with - is a path there, never an expression. find prints them as given, so the hasher needs -- as well.
+# The start points are mail account names, which a customer can create, so they reach find through a file: a leading
+# dash makes no expression there. The hasher needs -- as well.
 backup_map_find() {
 	[ $# -gt 0 ] || set -- .
 	printf '%s\0' "$@" | find -files0-from - -type f -printf '%p\0%s.%T@\0' 2> /dev/null
@@ -2191,9 +2174,8 @@ backup_map_member() {
 			}'
 }
 
-# backup_map_write TMPDIR MAPFILE TBLDIR: the map for everything this archive diffs against: web and mail.
-# The other members are always written whole, so they have nothing to compare. Whole names only, on
-# purpose: this runs BEFORE backup_diff_build, so no member has been renamed to a diff yet.
+# backup_map_write TMPDIR MAPFILE TBLDIR: the map for what an archive diffs, web and mail; other members are always
+# whole. Runs BEFORE backup_diff_build, so no member carries a diff name yet.
 backup_map_write() {
 	local _tmp="$1" _out="$2" _tbldir="$3" _d _arc _n
 	: > "$_out"
@@ -2243,9 +2225,8 @@ backup_map_prune() {
 	done
 }
 
-# The map is always the FULL one: a diff without a complete map cannot express a deletion. Members are built
-# whole, measured, then rebuilt as diffs: decide after building, never by guessing.
-# RS="\0" walking is verified on mawk as well as gawk.
+# The map is always the FULL one: without it a diff cannot express a deletion. Members are built whole, measured, then
+# rebuilt as diffs. RS="\0" works on mawk as well as gawk.
 BACKUP_MAP_FIELDS=5
 
 # backup_map_changed BASEMAP CURMAP PREFIX: new or differing in-member paths, NUL-list. Compared
@@ -2264,7 +2245,7 @@ backup_map_changed() {
 				if (FILENAME == base) { B[p] = v; BH[p] = h; next }
 				if (index(p, pre) != 1) next
 				inpath = substr(p, length(pre) + 1)
-				# "-" is changed even against itself - a twice-raced file must not read as covered.
+				# "-" is changed even against itself: a file that raced twice must not read as covered.
 				if (!(p in B) || B[p] != v || h == "-" || BH[p] == "-") print inpath "\0"
 			}
 		}' "$1" "$2"
@@ -2359,9 +2340,8 @@ backup_diff_base_too_old() {
 	[ $(($(date +%s) - _t)) -gt $((BACKUP_DIFF_MAX_AGE * 86400)) ]
 }
 
-# backup_diff_build TMPDIR BASEMAP CURMAP BASE: rebuild what is worth rebuilding, record what each member ended up as.
-# Rebuilt FROM the full member, never from the live tree. Candidates first, decided per run, then committed: rc 3 when
-# the diff members would not save enough, and then every member is still full and nothing names a base.
+# backup_diff_build TMPDIR BASEMAP CURMAP BASE: rebuild what is worth it, FROM the full member, never from the live
+# tree. rc 3 when the diffs would not save enough; every member is still full then and nothing names a base.
 backup_diff_build() {
 	local _tmp="$1" _bm="$2" _cur="$3" _base="$4"
 	local _d _pre _arc _opt _list _work _sz_full _sz_diff _basehits _i
@@ -2605,7 +2585,7 @@ backup_set_removals() {
 			if (!(id in seen)) { seen[id] = 1; sets[++s] = id }
 		}
 		END {
-			# newest sets first - the timestamp in the archive name sorts chronologically
+			# newest sets first; the timestamp in the archive name sorts chronologically
 			for (i = 1; i <= s; i++)
 				for (j = i + 1; j <= s; j++)
 					if (sets[j] > sets[i]) { t = sets[i]; sets[i] = sets[j]; sets[j] = t }
@@ -2616,9 +2596,8 @@ backup_set_removals() {
 		}'
 }
 
-# An archived record is hostile input, so only registry-known keys reach the instance. Catches what
-# the floors above cannot: names legitimate in another file (ROOT_USER in hestia.conf, REPO in
-# restic.conf). A filter that keeps nothing fails rather than install an empty record.
+# An archived record is hostile input, so only registry-known keys reach the instance. Catches names legitimate in
+# another file (ROOT_USER, REPO), which the protected lists cannot. A filter that keeps nothing fails.
 copy_record_filtered() {
 	local _src="$1" _dst="$2" _type="$3" _allow _lhs _line _kept=0 _tmp
 	command -v syshealth_known_keys > /dev/null 2>&1 || return 1
@@ -2660,10 +2639,8 @@ copy_record_filtered() {
 	chmod 660 "$_tmp" && mv -f "$_tmp" "$_dst"
 }
 
-# Only an absolute path is a local repository. rclone:, sftp:, rest: and s3: are not paths, so a glob
-# over one stays literal and an rm -rf removes nothing while the caller believes it deleted; a
-# relative path resolves against whatever directory the command started in. Anything unrecognised
-# counts as remote, the safe direction to be wrong in for a destructive command.
+# Only an absolute path is a local repository. On rclone:, sftp:, rest: or s3: an rm -rf removes nothing while the
+# caller believes it deleted. Anything unrecognised counts as remote, the safe direction for a destructive command.
 restic_repo_is_local() {
 	case "$1" in /*) return 0 ;; esac
 	return 1

@@ -97,9 +97,8 @@ crowdsec_status_record() {
 	change_sys_value "CROWDSEC_SYSTEM" "$m"
 }
 
-# SSH detection only when fail2ban is absent, or the two double up. Per scenario, not collection: crowdsecurity/linux
-# would re-pull sshd, while dropping the two scenarios keeps its parsers. fail2ban is read from the FILE because the
-# installer shell never sees the key it just wrote.
+# SSH detection only without fail2ban, or the two double up. Per scenario, as the collection would re-pull sshd.
+# fail2ban is read from the FILE: the installer's shell never sees the key it just wrote.
 CS_BF_SCENARIOS="crowdsecurity/ssh-bf crowdsecurity/ssh-slow-bf"
 crowdsec_gate_bruteforce() {
 	command -v cscli > /dev/null 2>&1 || return 0
@@ -129,9 +128,8 @@ crowdsec_l7_capable() {
 	dpkg-query -W -f='${Provides}' nginx 2> /dev/null | grep -q 'nginx-abi-'
 }
 
-# Install and wire CrowdSec detection and the nginx Layer-A bouncer. Safe to re-run.
-# Usage: crowdsec_apply [MODE]   MODE = capi (default) | local | mesh
-# The caller passes the mode: only it knows whether the recipe (installer) or the box (a command) is the truth.
+# crowdsec_apply [capi|local|mesh]: detection and the nginx Layer-A bouncer, safe to re-run. The caller passes the mode:
+# only it knows whether the recipe (installer) or the box (a command) is the truth.
 crowdsec_apply() {
 	local share="$HESTIA/share/crowdsec" mode="${1:-capi}"
 
@@ -355,11 +353,9 @@ crowdsec_render_all_fragments() {
 CS_WHITELIST=/etc/crowdsec/parsers/s02-enrich/hestia-whitelist.yaml
 CS_WHITELIST_REFUSED=""
 
-# What CrowdSec must not count: the firewall whitelist, which every other layer already exempts, and the logs of the
-# domains whose switch is off, so no ban arises from them at L7 or L3. The log paths come from our acquisition file,
-# so they are exactly what CrowdSec reads. Loopback always, so the file exists and parses even with nothing else in it.
-# A file the engine refuses goes back to the previous one: an unparsable parser stops all detection. A deleted domain's
-# paths stay until the next sync, harmless: its log is gone, and a domain added under that name syncs on its add.
+# What CrowdSec must not count: the firewall whitelist, and the logs of the domains whose switch is off. Loopback
+# always, so the file parses even with nothing else in it. A file the engine refuses goes back to the previous one, or
+# all detection stops. Paths of a deleted domain stay until the next sync, harmless.
 crowdsec_whitelist_sync() {
 	local excludes="$CONF_DIR/firewall/excludes.conf" acq=/etc/crowdsec/acquis.d/hestia-nginx.yaml
 	local dir tmp keep="${CS_WHITELIST%/*}/.hestia-whitelist.keep" a wc d ips=() cidrs=() srcs=()
@@ -459,9 +455,9 @@ crowdsec_decisions_release() { # IP_CIDR
 	esac
 }
 
-# NAME<TAB>on|off<TAB>DESCRIPTION per installed scenario an admin may switch. Off is CrowdSec's simulation, read from
-# its own simulation.yaml, so there is no second list: exclusions are the simulated ones, or with the global switch on
-# the ones that are not. The SSH pair belongs to the firewall model (crowdsec_gate_bruteforce) and is left out.
+# NAME<TAB>on|off<TAB>DESCRIPTION per scenario an admin may switch. Off is CrowdSec's own simulation.yaml, so there is
+# no second list: its exclusions are the simulated ones, or with the global switch on the others. Without the SSH pair,
+# which belongs to crowdsec_gate_bruteforce.
 crowdsec_scenarios() {
 	local f=/etc/crowdsec/simulation.yaml out global sim
 	command -v cscli > /dev/null 2>&1 || return 0
@@ -476,8 +472,8 @@ crowdsec_scenarios() {
 		| [$n, (if $simulated then "off" else "on" end), (.description // "")] | @tsv' <<< "$out"
 }
 
-# A domain without a choice gets the one a new domain gets. Before #1381 an empty field showed as off in the panel
-# while CrowdSec still read the domain's log; now off means not read, so empty would silently mean unwatched.
+# A domain without a choice gets the one a new domain gets: off means its log is not read, so empty would silently mean
+# unwatched.
 crowdsec_domain_default() {
 	local wc
 	for wc in "$CONF_DIR"/users/*/web.conf; do
@@ -510,9 +506,8 @@ crowdsec_remove_nginx() {
 	nginx_test > /dev/null 2>&1 && { systemctl reload nginx > /dev/null 2>&1 || true; }
 }
 
-# CrowdSec fleet mesh: each box serves its ban list at /mesh-decisions.php behind a per-peer token and pulls its
-# peers' over the panel port; the LAPI stays loopback. TLS is pinned by SPKI, as panel certs are usually self-signed.
-# curl reads tokens from a 0600 config; the panel hands its payload over in a 0600 file and sees only token hashes.
+# CrowdSec fleet mesh: each box serves its ban list at /mesh-decisions.php behind a per-peer token and pulls its peers'
+# over the panel port; the LAPI stays loopback. TLS is pinned by SPKI, as panel certs are usually self-signed.
 
 MESH_CONF_FILE="$CONF_DIR/crowdsec/mesh.conf"
 MESH_PEERS_CONF="$CONF_DIR/crowdsec/peers.conf"

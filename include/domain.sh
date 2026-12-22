@@ -6,14 +6,9 @@
 #                                                                           #
 #===========================================================================#
 
-#----------------------------------------------------------#
-#                        WEB                               #
-#----------------------------------------------------------#
-
-# One resolution for validator and renderer: if they disagree, a template is either rejected
-# though it would render, or passes and then writes an empty vhost. The ROLE picks the directory,
-# not the service name: nginx as the proxy and nginx as the web server each hold a default, and
-# they are not interchangeable. apache and docker have no operator directory.
+# One resolution for validator and renderer, or a template passes and then writes an empty vhost. The ROLE picks the
+# directory, not the service name: nginx as proxy and nginx as web server each hold a default. apache and docker have no
+# operator directory.
 web_template_file() {
 	local system="$1" name="$2" ext="$3"
 	if [ -n "$PROXY_SYSTEM" ] && [ "$system" = "$PROXY_SYSTEM" ]; then
@@ -30,24 +25,21 @@ web_docker_template_file() {
 	echo "$TPL_SHIP/docker/$1/$2.tpl"
 }
 
-# Echoes "<name> <side-effect>" and returns 0 only for a KNOWN legacy value: that distinction
-# lets a caller still reject a typo while accepting a value that merely aged out.
-# Side effects: cache = turn the proxy cache switch on, - = none.
+# Echoes "<name> <side-effect>", rc 0 only for a KNOWN legacy value, so a caller can still reject a typo. Side effects:
+# cache turns the proxy cache switch on, http3 the HTTP/3 one, a dash is none.
 map_legacy_template() {
 	case "$2" in
-		# caching only ever existed as a proxy template, so a value left by a model switch maps
-		# WITHOUT the effect - outside the proxy role it would promise a switch that needs a proxy
+		# only ever a proxy template, so outside the proxy role it maps without the effect
 		caching) [ "$1" = 'proxy' ] && echo "default cache" || echo "default -" ;;
-		# these differ from default only by mod_php-era behaviour that no longer exists
+		# these differed from default only by mod_php
 		hosting | phpcgi | phpfcgid | www-data) echo "default -" ;;
-		# suspension is driven by the SUSPENDED flag now, never by a template value
+		# the SUSPENDED flag drives suspension, never a template value
 		suspended) echo "default -" ;;
-		# a per-version FPM pool template whose version is no longer installed
+		# a per-version FPM pool template whose version is not installed
 		PHP-[0-9]_[0-9] | *-PHP-[0-9]_[0-9]) echo "default -" ;;
-		# no-php is a version now (PHP_VERSION='none'), not a template; the profile is just default
+		# no-php is a version (PHP_VERSION='none'), the profile is just default
 		no-php) echo "default -" ;;
-		# http3 is a per-domain switch now: map to the base template and signal the switch through
-		# the effect channel. Literal arms, not a suffix strip - the name is joined into a path.
+		# http3 is a per-domain switch, signalled through the effect. Literal arms, as the name is joined into a path.
 		wordpress-http3) echo "wordpress http3" ;;
 		wordpress-disable-xmlrpc-http3) echo "wordpress-disable-xmlrpc http3" ;;
 		wordpress_mu_subdir-http3) echo "wordpress_mu_subdir http3" ;;
@@ -55,13 +47,11 @@ map_legacy_template() {
 	esac
 }
 
-# Resolvable values pass through, the rest are mapped and reported on stderr - never silent,
-# a reset nobody sees is how a customer loses a feature. Echoes one line rather than setting a
-# global, so it stays usable inside $(), where the assignment would be lost.
+# Resolvable values pass, the rest are mapped and named on stderr, or a customer loses a feature unseen. One echoed
+# line, not a global, so it stays usable inside $().
 accept_web_template() {
 	local role="$1" value="$2" strict="$3" file mapped effect
-	# A role this model does not have carries no template - pass the stored value through
-	# untouched, the same gating the validators use
+	# A role this model does not have carries no template: the stored value passes untouched, as in the validators.
 	case "$role" in
 		web) [ -n "$WEB_SYSTEM" ] || {
 			echo "$value -"
@@ -81,9 +71,7 @@ accept_web_template() {
 		proxy) file=$(web_template_file "$PROXY_SYSTEM" "$value" 'tpl') ;;
 		backend) file=$(tpl_path php "$value.tpl") ;;
 	esac
-	# A template name from an archive is untrusted: it is joined into a path and cat'd into the
-	# vhost. A plain name only, so path segments cannot escape the template dir and read an
-	# arbitrary .tpl; anything else falls through to the mapping below.
+	# A name from an archive is joined into a path and its file goes into the vhost, so a plain name only.
 	if [ -n "$value" ] && [[ "$value" =~ ^[a-zA-Z0-9._-]+$ ]] && [ -f "$file" ]; then
 		echo "$value -"
 		return 0
@@ -159,9 +147,8 @@ is_web_domain_new() {
 	fi
 }
 
-# A web domain never reuses an alias, and any other type may not take one owned by a different
-# customer. The owner needs its own variable: reusing $user here compares the caller with itself,
-# which makes the foreign-owner half of the check dead.
+# A web domain never reuses an alias, any other type may not take one of a different customer. The owner needs its own
+# variable: with $user the caller would be compared with itself.
 is_web_alias_new() {
 	local alias_name="$1" alias_type="$2" conf alias_user aliases a line
 	for conf in "$CONF_DIR"/users/*/web.conf; do
@@ -184,14 +171,13 @@ is_web_alias_new() {
 	done
 }
 
-# The PHP version a domain actually runs, one source for migration and backup so they never
-# disagree. The socket the vhost points at decides, because that is what serves; the pool dir is
-# only the fallback, or a stray pool of an older version wins a find-order race.
+# The PHP version a domain actually runs, one source for migration and backup. The socket in the vhost decides, because
+# that is what serves; the pool dir is only the fallback, where a stray pool of an older version could win.
 web_domain_pool_version() {
 	# user is an explicit arg so a multi-user sweep reads the right home; depending on an ambient
 	# $user would silently drop through to the pool-dir find
 	local dom="$1" usr="${2:-$user}" ver='' dom_re
-	# the domain is scoped to its own conf dir, but its dots are still regex here - escape them
+	# the dots of the domain are regex here, so escape them
 	dom_re=$(sed 's/[.]/\\./g' <<< "$dom")
 	ver=$(grep -rhoE "php[0-9]+\.[0-9]+-fpm-${dom_re}\.sock" "$HOMEDIR/$usr/conf/web/$dom/" 2> /dev/null \
 		| head -1 | grep -oE '[0-9]+\.[0-9]+')
@@ -314,9 +300,8 @@ prepare_web_domain_values() {
 		docroot="$HOMEDIR/$user/web/$domain/public_html"
 	fi
 
-	# Rendered from share/ because the selectable tree has no apache variant. Admin suspension
-	# outranks the customer switch, and unsuspending returns to the customer's offline state - an
-	# admin action must not clear a choice. Reset per domain, or the NEXT one renders suspended too.
+	# From share/, as the selectable tree has no apache variant. Admin suspension outranks the customer's offline switch
+	# and must not clear it. Reset per domain, or the NEXT one renders suspended too.
 	WEBTPL_OVERRIDE=''
 	if [ "$SUSPENDED" = 'yes' ]; then
 		docroot="$SHARETPL/suspend/pages/admin"
@@ -331,8 +316,8 @@ prepare_web_domain_values() {
 	fi
 }
 
-# All families for one apache VirtualHost tag: the tag is structural, deletion would
-# orphan </VirtualHost>, so it resolves - apache takes several addresses in one tag.
+# All families for one apache VirtualHost tag: deleting the tag would orphan </VirtualHost>, and apache takes several
+# addresses in one.
 web_vhost_addrs() {
 	local out=''
 	[ -n "$local_ip" ] && out="$local_ip:$1"
@@ -340,8 +325,8 @@ web_vhost_addrs() {
 	echo "$out"
 }
 
-# nginx->backend hop: v4 when present, else bracketed v6 - a bare family token here
-# would fall to the deletion rule on a single-family box.
+# nginx to backend: v4 when present, else bracketed v6; a bare family token would delete the line on a single-family
+# box.
 web_backend_addr() {
 	if [ -n "$local_ip" ]; then
 		echo "$local_ip"
@@ -473,15 +458,10 @@ web_htpasswd_drop() { # FILE NAME
 	printf '%s\n' "$rest" | sed '/^$/d' > "$1"
 }
 
-# The ONE substitution engine (#890): stdin template in, rendered text out. Divergent
-# values arrive in _r_* (webmail renders %domain% as the alias, %web_system% as the
-# front). Removing or renaming a token breaks every custom template that uses it.
-# A repeatable line whose family placeholder has no value is deleted before substitution;
-# structural lines carry resolved tokens (%vhost%, %backend_addr%) and are never deleted.
-# %ip6% substitutes RAW - brackets are template text at the use site.
-# Custom-template contract: %ip% and %ip6% never on one line (deleted once EITHER family
-# is absent); an %ip%-only template on a v6-only box renders a listen-less server block,
-# which nginx answers by silently binding the wildcard.
+# The one substitution engine, stdin to stdout; divergent values arrive in _r_*. Renaming a token breaks every custom
+# template that uses it. A line whose family placeholder has no value is deleted, so %ip% and %ip6% never share one, and
+# lines that must stay carry %vhost% or %backend_addr%. %ip6% is raw, brackets are template text. An %ip%-only template
+# on a v6-only box renders no listen, and nginx then binds the wildcard.
 web_render_template() {
 	local _del=''
 	[ -z "$_r_ip" ] && _del="/%ip%/d; "
@@ -528,20 +508,16 @@ web_render_template() {
 		-e "s|%ssl_ca%|$ssl_ca|g"
 }
 
-# conf_link_owner <path>: the customer a generated config belongs to, empty when the path is not
-# under a customer home. Read from the path deliberately. The generated files are root-owned and
-# carry no per-customer bit, while $HOMEDIR/<user>/conf/... is a contract HestiaCP compatibility
-# keeps permanent, and it is the same segment the backup and the delete path key on.
+# conf_link_owner PATH: the customer a generated config belongs to, empty when it is not under a customer home. From the
+# path: the files are root-owned, and $HOMEDIR/<user>/conf/... is a permanent HestiaCP contract.
 conf_link_owner() {
 	local _p="${1#"$HOMEDIR/"}"
 	[ "$_p" = "$1" ] && return 0
 	echo "${_p%%/*}"
 }
 
-# conf_link_drop <conf.d link> <customer>: the same rule for the removal side. Measured while
-# building the setter guard: h-rebuild-web-domain deletes the conf.d links BEFORE it renders, so a
-# guard that only sits at the setter sees no link at all and waves the hijack through. Guarding the
-# removal is what makes the bottleneck real (#956).
+# conf_link_drop LINK CUSTOMER: the rule of conf_link_set for removal. h-rebuild-web-domain deletes the links BEFORE it
+# renders, so a guard at the setter alone would see no link and wave a hijack through.
 conf_link_drop() {
 	local _link="$1" _user="$2" _cur _own_cur
 	if [ -L "$_link" ]; then
@@ -557,13 +533,9 @@ conf_link_drop() {
 	rm -f "$_link"
 }
 
-# conf_link_set <generated conf> <conf.d link>: never take a link away from another customer.
-# Every web-config writer funnels through add_web_config, so this is the last place a domain that
-# belongs to someone else can still be caught after is_domain_new refused it at the front (#956,
-# the damage this produced is #925). A missing link, a dangling one, or one already pointing into
-# the same home is replaced exactly as before; only a live link into a DIFFERENT home refuses, and
-# the message names both customers. h-change-domain-owner, the one command that moves a domain between
-# customers, removes the old links before its rebuild.
+# conf_link_set CONF LINK: never take a link away from another customer. Every web-config writer goes through
+# add_web_config, so this is the last place to catch it. Only a live link into a DIFFERENT home refuses;
+# h-change-domain-owner, which moves a domain, removes the old links first.
 conf_link_set() {
 	local _conf="$1" _link="$2" _cur _own_new _own_cur
 	if [ -L "$_link" ]; then
@@ -598,8 +570,8 @@ add_web_config() {
 	# Docker domain: the front renders from the docker templates, a backend vhost would only shadow
 	# the container. TPL/PROXY stay untouched so a model switch survives; suspend override wins.
 	if [ -n "$DOCKER" ] && [ -z "$WEBTPL_OVERRIDE" ]; then
-		# DOCKER without DOCKER_IP renders "http://:PORT", and nginx and apache refuse their WHOLE
-		# configuration over such an upstream - one record would take the box's web front down.
+		# DOCKER without DOCKER_IP renders "http://:PORT", and nginx and apache refuse their WHOLE configuration over
+		# it.
 		if ! docker_ip_valid "$(get_user_value '$DOCKER_IP')"; then
 			echo "Error: $domain is a docker domain but $user has no valid DOCKER_IP - $1 vhost not written" >&2
 			web_config_skipped=$((${web_config_skipped:-0} + 1))
@@ -631,7 +603,7 @@ add_web_config() {
 	# skip, not check_result: an exit would abort a rebuild loop over one broken record.
 	if [ ! -f "${WEBTPL_LOCATION}/$2" ]; then
 		echo "Error: web template ${WEBTPL_LOCATION}/$2 doesn't exist - $domain vhost not written" >&2
-		# Tallied for the rebuild summary - the stderr line alone drowns in a nightly run
+		# Tallied for the rebuild summary, as the stderr line alone drowns in a nightly run.
 		web_config_skipped=$((${web_config_skipped:-0} + 1))
 		return "$E_NOTEXIST"
 	fi
@@ -655,9 +627,8 @@ add_web_config() {
 		conf="$HOMEDIR/$user/conf/web/$domain/$1.ssl.conf"
 	fi
 
-	# Family twin of local_ip, derived from the record because ~15 re-render commands never
-	# resolve addresses. A caller that SET it - even empty - wins. The variable is
-	# process-wide by contract, so a DERIVED value is unset again at the end.
+	# Family twin of local_ip, from the record, because many re-render commands never resolve addresses. A caller that
+	# SET it, even empty, wins; a DERIVED value is unset at the end, as the variable is process-wide.
 	local _derived_ip6=0
 	if [ -z "${local_ip6+x}" ]; then
 		_derived_ip6=1
@@ -688,11 +659,8 @@ add_web_config() {
 
 	process_http2_directive "$conf"
 
-	# DIR_LIST lives only in the GENERATED vhost - the template hardcodes -Indexes - so every
-	# regeneration drops it while the record keeps saying yes. rebuild_web_domain_conf re-applies it;
-	# the eleven commands that regenerate directly did not, and h-add-web-domain-ssl was merely the
-	# one a roundtrip happened to hit (#831). Here rather than in each of them, so a twelfth cannot
-	# forget. Not while suspended: that template hardcodes -Indexes on purpose.
+	# DIR_LIST lives only in the GENERATED vhost, since the template hardcodes -Indexes. Here and not in each command
+	# that re-renders, so none can forget it. Not while suspended: that template hardcodes it on purpose.
 	if [ "$DIR_LIST" = 'yes' ] && [ -z "$WEBTPL_OVERRIDE" ]; then
 		sed -i "s/-Index/+Index/g" "$conf"
 	fi
@@ -701,13 +669,8 @@ add_web_config() {
 	chmod 640 $conf
 
 	if [ "$web_tpl_merged" = 1 ]; then
-		# One vhost file holds both server blocks, so a separate .ssl.conf symlink is stale. The
-		# custom-config migration the pair branches run is skipped: it predates the per-domain
-		# conf dir, which a box carrying a merged template already has.
-		# Through the guard, not a bare rm: stale describes the FORM, not the owner. A merged
-		# template has no .ssl.conf source file, so the guarded removal in h-rebuild-web-domain
-		# never runs for it, and this line was the one place where a live link of another customer
-		# could still be deleted without a word (measured on the default template, which is merged).
+		# One vhost file holds both server blocks, so a separate .ssl.conf symlink is stale. Through the guard, not a
+		# bare rm: stale describes the FORM, and the link can be another customer's.
 		conf_link_drop "/etc/$1/conf.d/domains/$domain.ssl.conf" "$user"
 		conf_link_set "$conf" "/etc/$1/conf.d/domains/$domain.conf"
 	elif [[ "$2" =~ stpl$ ]]; then
@@ -757,9 +720,8 @@ add_web_config() {
 }
 
 replace_web_config() {
-	# Only an IP change calls this: both server blocks live in one .conf and carry the same IP, so
-	# one value-replace covers them. Anything that must tell the two blocks apart re-renders
-	# instead - a value-replace cannot, once their values coincide.
+	# Only for an IP change: both server blocks carry the same IP, so one value-replace covers them. Anything that must
+	# tell the two apart re-renders instead.
 	conf="$HOMEDIR/$user/conf/web/$domain/$1.conf"
 
 	if [ -e "$conf" ]; then
@@ -769,9 +731,8 @@ replace_web_config() {
 }
 
 del_web_config() {
-	# A .stpl call clears only the SSL vhost; a .tpl call clears both, because a merged template
-	# keeps both server blocks in one .conf. For a pair the SSL file has its own .stpl call, so
-	# clearing it here as well is harmless.
+	# A .tpl call clears both, because a merged template keeps both server blocks in one .conf; for a pair that is
+	# harmless.
 	local confnames="$domain.conf $domain.ssl.conf"
 	local conf="$HOMEDIR/$user/conf/web/$domain/$1.conf"
 	if [[ "$2" =~ stpl$ ]]; then
@@ -806,9 +767,8 @@ del_web_config() {
 	done
 }
 
-# http3 rides on a quic listen in an include fragment that every merged template already globs, so
-# it works on any template without a renderer change. Needs an nginx front whose build carries
-# http_v3, which the deb12 and ub24 OS packages do not.
+# http3 is a quic listen in an include fragment every merged template globs. Needs an nginx front built with http_v3,
+# which the deb12 and ub24 packages are not.
 nginx_has_http3() {
 	command -v nginx > /dev/null 2>&1 && nginx -V 2>&1 | grep -q -- '--with-http_v3_module'
 }
@@ -818,9 +778,8 @@ web_http3_front_ssl_port() {
 	if [ "$PROXY_SYSTEM" = 'nginx' ]; then echo "$PROXY_SSL_PORT"; else echo "$WEB_SSL_PORT"; fi
 }
 
-# write the quic fragment for the current domain; $1 is the resolved front IP (get_real_ip)
-# The static-offload list nginx serves in front of apache. Shared with the restore, which needs the
-# target's default when a proxy-less archive lands on a box that has a proxy.
+# The static files nginx serves in front of apache. The restore needs it too, when a proxy-less archive lands on a box
+# with a proxy.
 default_proxy_ext() {
 	local ext
 	# Code
@@ -868,9 +827,8 @@ del_web_http3_config() {
 	rm -f "$HOMEDIR/$user/conf/web/$domain/nginx.ssl.conf_http3"
 }
 
-# The field is intent and survives a restore or host move; the fragment is intent AND capability.
-# A domain landing on a box without http_v3 therefore keeps HTTP3='yes' but grows no listen, and
-# picks it up again on a capable box. Silent, so a batch rebuild cannot error per unsupported domain.
+# The field is intent, the fragment is intent AND capability: on a box without http_v3 HTTP3='yes' stays without a
+# listen. Silent, so a batch rebuild does not error per domain.
 apply_web_http3_config() {
 	if [ "$HTTP3" = 'yes' ] \
 		&& { [ "$PROXY_SYSTEM" = 'nginx' ] || [ "$WEB_SYSTEM" = 'nginx' ]; } \
@@ -926,9 +884,8 @@ is_web_domain_cert_valid() {
 	fi
 }
 
-# web_httpauth_fragments USER DOMAIN [remove]: the basic auth fragment of every server that answers for the domain.
-# In both, apache gets its own as well, because it serves every local process on its port without asking nginx.
-# Returns 0 when a fragment changed.
+# web_httpauth_fragments USER DOMAIN [remove]: the basic auth fragment of every server that answers for the domain. In
+# both, apache gets its own, as it serves every local process on its port. Returns 0 when a fragment changed.
 web_httpauth_fragments() {
 	local dir="$HOMEDIR/$1/conf/web/$2" srv f sf want changed=1
 	for srv in nginx apache2; do
@@ -1086,9 +1043,6 @@ web_ssl_replace() {
 		add_web_config "$PROXY_SYSTEM" "$PROXY.tpl"
 	fi
 }
-#----------------------------------------------------------#
-#                       MAIL                               #
-#----------------------------------------------------------#
 
 is_mail_domain_new() {
 	mail=$(ls $CONF_DIR/users/*/mail/$1.conf 2> /dev/null)
@@ -1131,8 +1085,8 @@ is_mail_new() {
 	done < "$USER_DATA/mail/$domain.conf"
 }
 
-# A catch-all is an account of its own domain: exim forwarded an external one, and a refusal there bounced to the
-# sender, forged in most spam (#1337).
+# A catch-all is an account of its own domain: a refusal of an external one would bounce to the sender, forged in most
+# spam.
 mail_catchall_local() { # DOMAIN EMAIL
 	local dom="${2##*@}" acc="${2%@*}" idn line
 	idn=$(name_idn "$1")
@@ -1167,9 +1121,8 @@ mail_catchall_restore_check() { # DOMAIN
 	restore_notes+=$'\n'"  mail domain $1: catch-all $c dropped, only an account of the domain can be one"
 }
 
-# Modes of a mail domain's certificate files: exim reads them through the mail group, dovecot as root, nobody else.
-# Only this domain's SNI links: chmod on a glob over $MAIL_SNI_DIR followed every link and set the keys of every
-# domain on the box to 644, and chown -h handed all links to the current user (#1135).
+# Modes of a mail domain's certificate files: exim reads them through the mail group, dovecot as root, nobody else. Only
+# this domain's SNI links: a chmod on a glob over $MAIL_SNI_DIR follows every link on the box.
 mail_ssl_modes() { # USER DOMAIN
 	local d="$HOMEDIR/$1/conf/mail/$2/ssl" f sni
 	sni=$(mail_sni_name "$2")
@@ -1187,8 +1140,7 @@ mail_ssl_modes() { # USER DOMAIN
 }
 
 # SMTP relay credentials, in clear text for exim, so never with a world bit: box-wide 640 root:Debian-exim, per domain
-# 640 Debian-exim:mail, the modes mail_conf_dir_secure gives every data file of conf/mail/<domain>. cat > under the
-# umask left both 644 (#1142).
+# 640 Debian-exim:mail as in mail_conf_dir_secure.
 smtp_relay_write() { # FILE OWNER MODE HOST PORT USER PASS
 	local tmp
 	tmp=$(mktemp "$1.XXXXXX") || return 1
@@ -1200,9 +1152,9 @@ smtp_relay_write() { # FILE OWNER MODE HOST PORT USER PASS
 	return 1
 }
 
-# mail_conf_dir_secure USER DOMAIN: only root adds files to conf/mail/DOMAIN. nginx and apache include its nginx.* and
-# apache2.* as root, and dovecot gives every mail process the group mail, which could write here; exim and dovecot only
-# read. Such a file root does not own is never ours and is parked; any other file goes to exim. ssl/ is mail_ssl_modes'.
+# mail_conf_dir_secure USER DOMAIN: only root adds files to conf/mail/DOMAIN, as nginx and apache include its nginx.*
+# and apache2.* as root. One of those that root does not own is parked; any other file goes to exim. ssl/ is
+# mail_ssl_modes'.
 mail_conf_dir_secure() {
 	local park="$CONF_DIR/users/$1/mail-parked/$2" mail_user="${MAIL_USER:-Debian-exim}" f
 	local -a incl=(\( -name 'nginx.*' -o -name 'apache2.*' \)) owners=(-user root)
@@ -1249,7 +1201,7 @@ mail_outgoing_ip_write() { # USER DOMAIN
 	return 0
 }
 
-# The name a client sends as SNI and dovecot's local_name: punycode for an IDN domain, while files keep the record's name.
+# The name a client sends as SNI and dovecot's local_name: punycode for an IDN domain. Files keep the record's name.
 mail_sni_name() { # DOMAIN
 	name_idn "$1"
 }
@@ -1352,8 +1304,8 @@ mail_dkim_keys_write() { # DOMAIN SIZE
 	return 1
 }
 
-# The file exim reads the selector from, in the lsearch form HestiaCP writes. No selector removes it, exim then signs as mail.
-# Renamed into place, so no message in between signs as mail.
+# The file exim reads the selector from; without one it is removed and exim signs as mail. Renamed into place, so no
+# message in between signs as mail.
 mail_dkim_selector_write() { # USER DOMAIN [SELECTOR]
 	local f="$HOMEDIR/$1/conf/mail/$2/selector" t
 	[ -n "$3" ] || {
@@ -1452,18 +1404,15 @@ add_webmail_config() {
 	chmod 640 $conf
 
 	if [[ "$2" =~ stpl$ ]]; then
-		# guard on $1 - the system whose conf.d receives the link - not on the front:
-		# today they coincide in every model that reaches this line, but that is a
-		# coincidence, not a meaning
+		# guard on $1, the system whose conf.d receives the link, not on the front
 		if [ -n "$1" ]; then
 			conf_link_set "$conf" "/etc/$1/conf.d/domains/$WEBMAIL_ALIAS.$domain.ssl.conf"
 		fi
 		# no proxy link block here: it re-linked the same path, and the proxy side gets
 		# its own add_webmail_config call with $1=$PROXY_SYSTEM at every call site
 
-		# The forcessl file carries ITS OWN owner, independent of $1: the templates
-		# include it by the name %web_system% renders to - the proxy where one
-		# exists, the front otherwise. Empty owner = no file, not ".forcessl.conf".
+		# The forcessl file has ITS OWN owner: the templates include it by the name %web_system% renders to, the proxy
+		# where one exists, the front otherwise. Empty owner is no file, not ".forcessl.conf".
 		local fs_owner="${PROXY_SYSTEM:-$front}"
 		if [ -n "$fs_owner" ]; then
 			forcessl="$HOMEDIR/$user/conf/mail/$domain/$fs_owner.forcessl.conf"
@@ -1583,12 +1532,8 @@ web_dir_trusted() {
 	(home_cd "$1" web root && [ ! -L "$2" ])
 }
 
-#----------------------------------------------------------#
-#                        CMN                               #
-#----------------------------------------------------------#
-
-# web_dns_move USER DOMAIN OLD NEW: SYNC_DNS of h-change-web-domain-ip(6), the records of the domain and its mail
-# domain on OLD moved to NEW at the providers. The box change stands whatever a provider answers, so a failure is a warning, never the rc.
+# web_dns_move USER DOMAIN OLD NEW: SYNC_DNS of h-change-web-domain-ip(6), the records of the domain and its mail domain
+# on OLD moved to NEW. The box change stands whatever a provider answers, so a failure is a warning, never the rc.
 web_dns_move() {
 	local out
 	[ -n "$3" ] && [ -n "$4" ] && [ "$3" != "$4" ] || return 0
@@ -1662,10 +1607,6 @@ get_domain_values() {
 	record_load "_domain_keys_$1" "$(grep -F "DOMAIN='$domain'" $USER_DATA/$1.conf)"
 }
 
-#----------------------------------------------------------#
-# 2 Char domain name detection                             #
-#----------------------------------------------------------#
-
 # The public suffix list, fetched once and refreshed weekly; a failed refresh keeps the old copy. The local time
 # stamps the copy: with the server's, a list unchanged for a week would be fetched on every call.
 psl_ensure() {
@@ -1728,8 +1669,8 @@ is_base_domain_owner() {
 		get_base_domain "$object"
 		web=$(grep -F -H -h "DOMAIN='$basedomain'" "$CONF_DIR"/users/*/web.conf)
 		if [ -n "$web" ]; then
-			# Subshell: this is the PARENT's record - parsed in place, its keys (SSL, ...)
-			# leaked into the caller's vhost rendering. Only ALLOW_USERS leaves this line.
+			# In a subshell: this is the PARENT's record, whose keys (SSL, ...) would leak into the caller's vhost
+			# rendering.
 			allow_users=$(
 				ALLOW_USERS=''
 				parse_object_kv_list "$web" 2> /dev/null
@@ -1746,22 +1687,16 @@ is_base_domain_owner() {
 	done
 }
 
-#----------------------------------------------------------#
-#           Process "http2" directive for NGINX            #
-#----------------------------------------------------------#
-
-# Rewrites by line number, never by matching the line's own text: a listen line contains
-# [::] for IPv6, which is a character class in a sed pattern, so the line never matched
-# itself and IPv6 vhosts silently kept the deprecated per-listener http2.
+# Rewrites by line number, never by the line's own text: [::] in a listen line is a character class in a sed pattern, so
+# an IPv6 vhost would never match itself.
 process_http2_directive() {
 	if [ -e /etc/nginx/conf.d/http2-directive.conf ]; then
 		while IFS= read -r lnr; do
 			sed -i "${lnr}s/[[:space:]]http2//" "$1"
 		done < <(grep -nE "listen.*(\bssl\b(\s|.+){1,}\bhttp2\b|\bhttp2\b(\s|.+){1,}\bssl\b).*;" "$1" | cut -f1 -d:)
 	else
-		# Fails closed: without the binary `nginx -v` prints an error carrying no '/', so cut
-		# passes it through whole and sort -V ranks it above every real version - an apache-only
-		# box would read as new nginx and write the marker into an /etc/nginx it does not have.
+		# Fails closed: without the binary, cut passes the error through whole and sort -V ranks it above every version,
+		# so an apache-only box would write into an /etc/nginx it does not have.
 		local nginx_ver
 		nginx_ver=$(nginx -v 2>&1 | cut -d'/' -f2)
 		[[ "$nginx_ver" =~ ^[0-9]+\.[0-9]+ ]] || return 0
@@ -1850,8 +1785,8 @@ botpolicy_render_nginx() {
 	chmod 644 "$out"
 }
 
-# Debian 12's mod_qos wants pcre symbols its apache no longer exports, and enabled it stops apache. Loaded on its own
-# first; the package enables it on install, so a module that does not load is switched off again.
+# Debian 12's mod_qos wants pcre symbols its apache does not export, and enabled it stops apache. So it is loaded on its
+# own first; the package enables it, so one that does not load is switched off again.
 botpolicy_qos_enable() {
 	local conf rc
 	conf=$(mktemp) || return 1
@@ -2006,21 +1941,16 @@ botpolicy_purge_family() {
 	done
 }
 
-# Shared companion lifecycle. The rootless daemon runs as its own account under
-# user@<uid>.service with linger, so stopping it is more than one command and the
-# order matters - callers that get it wrong leave processes holding the home.
-# Every function here takes the CUSTOMER, never the companion account: the naming
-# convention lives in companion_name and nowhere else.
+# Companion lifecycle: the rootless daemon runs as its own account under user@<uid>.service with linger, so the order of
+# a stop matters. Every function takes the CUSTOMER; the naming lives in companion_name alone.
 
 # Usage: companion_name <user>   ->  the customer's companion account name
 companion_name() {
 	echo "${1}-docker"
 }
 
-# Stop a customer's companion and wait for its processes to go.
-# Usage: companion_stop <user>  ->  1 if anything is still running, so a caller that is
-# about to write into the companion home can refuse. Linger is NOT touched: that is an
-# autostart property, not part of stopping, and only the delete path wants it gone.
+# companion_stop USER: stop the companion and wait for its processes; 1 if any still runs, so a caller about to write
+# into its home can refuse. Linger is NOT touched, only the delete path wants it gone.
 companion_stop() {
 	local companion companion_uid _
 	companion="$(companion_name "$1")"
@@ -2039,8 +1969,7 @@ companion_stop() {
 	done
 	pkill -KILL -u "$companion_uid" > /dev/null 2>&1
 	sleep 1
-	# A KILL does not clear an uninterruptible process, and "stopped" has to mean stopped -
-	# the whole point of the caller stopping first is that nothing writes to the home.
+	# A KILL does not clear an uninterruptible process, and "stopped" has to mean that nothing writes to the home.
 	if pgrep -u "$companion_uid" > /dev/null 2>&1; then
 		echo "ERROR: companion $companion still has processes ($(pgrep -u "$companion_uid" | tr '\n' ' '))" >&2
 		return 1
@@ -2055,10 +1984,8 @@ companion_disable_linger() {
 	return 0
 }
 
-# Preset -> systemd properties for a companion slice. Percentages are native systemd syntax
-# (of physical RAM, and 100% CPUQuota is one core), so a package value maps 1:1 with no maths.
-# Usage: docker_slice_properties <unlimited|low|medium|high>  ->  1 on an unknown preset,
-# which must not read as "no cap": a typo would silently uncap the customer.
+# docker_slice_properties unlimited|low|medium|high: the systemd properties of a companion slice, percentages in native
+# syntax. 1 on an unknown preset, or a typo would silently uncap the customer.
 docker_slice_properties() {
 	case "$1" in
 		unlimited | '') echo "" ;;
@@ -2069,10 +1996,8 @@ docker_slice_properties() {
 	esac
 }
 
-# Cap the companion slice, which is where the daemon AND every container of that customer live -
-# their own user slice never sees them. Enforced against the customer's own daemon, so no compose
-# file can talk its way out. A missing companion is not an error: docker is simply not enabled.
-# Usage: docker_slice_apply <user> <preset>
+# docker_slice_apply USER PRESET: cap the companion slice, where the daemon AND every container of the customer live, so
+# no compose file can talk its way out. A missing companion is no error: docker is not enabled.
 docker_slice_apply() {
 	local user="$1" preset="${2:-unlimited}" companion_uid slice props prop name shown
 	companion_uid="$(id -u "$(companion_name "$user")" 2> /dev/null)" || return 0
@@ -2101,9 +2026,7 @@ docker_slice_apply() {
 	return 0
 }
 
-# Drop a companion's cap and the drop-in systemd persisted for it. The uid is reused by a later
-# customer's companion, and an inherited limit with no visible cause is worse than no limit.
-# Usage: docker_slice_clear <user>
+# docker_slice_clear USER: drop the cap and its drop-in. A later companion reuses the uid and would inherit the limit.
 docker_slice_clear() {
 	local companion_uid
 	companion_uid="$(id -u "$(companion_name "$1")" 2> /dev/null)" || return 0
@@ -2123,10 +2046,8 @@ companion_users() {
 	return 0
 }
 
-# The companion's lines in /etc/subuid and /etc/subgid in the order newuidmap maps them (helper ids for 1-999, the
-# customer at 1000, the rest after), and a running daemon mapping 1000 to the customer. useradd sorts both files
-# when it hands out a range of its own, and the next daemon start then maps the customer at 1.
-# Usage: companion_map_ok <user>  ->  1 on drift
+# companion_map_ok USER: 1 when the companion's lines in /etc/subuid and /etc/subgid are out of the order newuidmap
+# maps, or a running daemon does not map 1000 to the customer. useradd sorts both files when it hands out a range.
 companion_map_ok() {
 	local companion f id lines pid
 	companion="$(companion_name "$1")"
@@ -2142,9 +2063,8 @@ companion_map_ok() {
 	return 0
 }
 
-# The companion's three lines back in the order newuidmap needs, at the end of each file. 1 when they are not the
-# three h-add-user-docker writes: only a re-run of it knows the values then.
-# Usage: companion_subid_order <user>
+# companion_subid_order USER: the companion's three lines back in newuidmap's order, at the end of each file. 1 when
+# they are not the three h-add-user-docker writes; only a re-run of it knows the values then.
 companion_subid_order() {
 	local companion f tmp rc=0
 	companion="$(companion_name "$1")"

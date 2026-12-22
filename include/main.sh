@@ -6,8 +6,8 @@
 # #
 #===========================================================================#
 
-# A floor, not a ceiling: the panel (sudo) and cron already run under 022, a root shell under 077 built accounts that
-# could not be served and restores that lost their data (#1134). A command that writes tighter sets its own after this.
+# A floor, not a ceiling: under a root shell's 077, accounts could not be served and restores lost their data. A command
+# that writes tighter sets its own after this.
 umask 022
 
 # A range like [a-z] follows the collation: under de_DE/en_US.UTF-8 it matches ä in bash regexes, grep and sed, so
@@ -17,10 +17,9 @@ case "${LC_ALL:-${LC_COLLATE:-$LANG}}" in
 	*) export LC_ALL=C.UTF-8 ;;
 esac
 
-# First, so a lone --help is answered before anything below runs.
-# Command help from the header of the running command ($0): main.sh sources it, the few commands that
-# load nothing else source it for --help only. POSIX and dependency-free, because hestia-php-refresh
-# is /bin/sh and h-learn-mail-message runs as the customer.
+# Before anything else runs: the help from the header of the running command ($0). POSIX and dependency-free, since the
+# few commands that load nothing else source it for --help: hestia-php-refresh is /bin/sh, h-learn-mail-message the
+# customer.
 
 # Every value of "# KEY:" in the header, which ends at the first line that is not a comment.
 cmd_header() {
@@ -42,9 +41,8 @@ cmd_usage() {
 	fi
 }
 
-# Only a lone -h/--help, and it exits before anything runs. A caller's value handed through as the
-# only argument is therefore a no-op, and every check a login rests on takes two arguments or more.
-# Only commands: update.sh sourcing main.sh keeps its own arguments.
+# Only a lone -h/--help, so a caller's value handed through as the only argument is a no-op; every check a login rests
+# on takes two arguments or more. Only commands: update.sh sourcing main.sh keeps its own arguments.
 case "${0##*/}" in
 	h-* | hestia-*)
 		if [ "$#" -eq 1 ] && { [ "$1" = '--help' ] || [ "$1" = '-h' ]; }; then
@@ -54,9 +52,8 @@ case "${0##*/}" in
 		;;
 esac
 
-# Names a record must never bind: values are validated everywhere, the NAME was not, so a restored
-# user.conf with PATH=/tmp/x rebound PATH in the root shell reading it. ROOT_USER, REPO, BACKUP and
-# BACKUP_TEMP are absent on purpose; each is a legitimate key somewhere.
+# Names a record must never bind: a restored user.conf with PATH=/tmp/x would rebind PATH in the root shell reading it.
+# ROOT_USER, REPO, BACKUP and BACKUP_TEMP are absent on purpose; each is a legitimate key somewhere.
 SOURCE_CONF_PROTECTED="PATH IFS ENV BASH_ENV BASHOPTS SHELLOPTS CDPATH GLOBIGNORE PROMPT_COMMAND
 PS1 PS2 PS3 PS4 LD_PRELOAD LD_LIBRARY_PATH LD_AUDIT HISTFILE BASH_XTRACEFD FUNCNAME
 HESTIA HESTIA_PHP BIN SBIN CONF_DIR HOMEDIR USER_DATA SENDMAIL SOURCE_CONF_PROTECTED OBJECT_ROWS
@@ -69,9 +66,8 @@ RECORD_ONLY_PROTECTED="ROOT_USER REPO BACKUP_TEMP user crontab"
 # cron_record_safe skips a stored line that sets any other key. Keep in step with the writers.
 CRON_RECORD_SCHEMA="JOB MIN HOUR DAY MONTH WDAY CMD SUSPENDED TIME DATE"
 
-# Storage encoding for record VALUES (record_line_valid refuses ' " ` and \ inside one). One encoder
-# and one decoder, or a fifth writer knows half the set.
-# Known limit: a value literally containing a placeholder decodes to the character it stands for.
+# The one encoding for record VALUES (record_line_valid refuses ' " ` and \ inside one). Known limit: a value that
+# literally contains a placeholder decodes to the character it stands for.
 record_value_encode() {
 	local _v="$1"
 	_v="${_v//\\/%backslash%}"
@@ -107,8 +103,7 @@ record_line_valid() {
 	_rest="${_line%"${_line##*[! ]}"}"
 	while [ -n "$_rest" ]; do
 		[[ "$_rest" =~ $_re ]] || return 1
-		# A repeated key is refused: the readers disagree about which wins - eval keeps the last,
-		# sed and grep -o the first - so one line would carry two truths, invisibly.
+		# A repeated key is refused: eval keeps the last, sed and grep -o the first, so one line would carry two truths.
 		[ -z "${_seen_key[${BASH_REMATCH[1]}]:-}" ] || return 1
 		_seen_key[${BASH_REMATCH[1]}]=1
 		_rest="${_rest#"${BASH_REMATCH[0]}"}"
@@ -146,10 +141,9 @@ record_field() {
 	return 1
 }
 
-# record_rewrite OUTVAR LINE set KEY VALUE | del KEY | insert KEY BEFORE: LINE with KEY set (appended when it is not
-# there), removed, or inserted empty in front of the field BEFORE. OUTVAR is left alone when the rc is not 0: 1 when
-# LINE is not KEY='VALUE' fields or names a key twice (which one counts is a guess), 2 when BEFORE is not a field,
-# 3 when insert finds KEY already there.
+# record_rewrite OUTVAR LINE set KEY VALUE | del KEY | insert KEY BEFORE: set appends a missing key, insert puts an
+# empty one before BEFORE. OUTVAR only changes on rc 0; 1 = LINE is no record or names a key twice, 2 = BEFORE is no
+# field, 3 = insert finds KEY already there.
 record_rewrite() {
 	local -n _rw_out="$1"
 	local _rest _new='' _hit='' _k
@@ -241,10 +235,9 @@ PACKAGE_KEYS="WEB_TEMPLATE BACKEND_TEMPLATE PROXY_TEMPLATE WEB_DOMAINS WEB_ALIAS
 DATABASES CRON_JOBS DISK_QUOTA DOCKER_LIMIT BANDWIDTH SHELL BACKUPS BACKUPS_MODE BACKUPS_STAGE"
 PACKAGE_KEYS=${PACKAGE_KEYS//$'\n'/ }
 
-# user_notes_install SRC DIR [ORIGIN]: the admin's notes from SRC as DIR/notes.txt, CR and trailing blank lines dropped;
-# empty removes them. rc 2 with the reason on stderr for more than 64 KiB, a control byte but tab and newline, or not
-# UTF-8. ORIGIN (a tar archive restored from) is noted in notes-restored.conf until an admin saves them again: a
-# customer can edit the notes in an archive they hold.
+# user_notes_install SRC DIR [ORIGIN]: the admin's notes as DIR/notes.txt, empty removes them. rc 2 with the reason on
+# stderr for over 64 KiB, a control byte or not UTF-8. ORIGIN (a restored archive) is noted in notes-restored.conf until
+# an admin saves again: a customer can edit the notes in an archive they hold.
 user_notes_install() {
 	local _src="$1" _dir="$2" _origin="${3-}" _tmp
 	if [ -d "$_dir/notes.txt" ] && [ ! -L "$_dir/notes.txt" ]; then
@@ -286,20 +279,16 @@ user_notes_install() {
 	fi
 }
 
-# System key registry readers (share/hestia/sys-keys.json). Loaded here because the panel's config
-# emitter and the repair both sit behind main.sh.
-# The system key registry (share/hestia/sys-keys.json): readers and the schema guard. jq only, no other
-# include, so the readers on a box and the CI guard on a checkout run the same code. A broken registry fails loudly,
-# never as an empty set: the login feeds its session from here.
+# The system key registry (share/hestia/sys-keys.json): readers and schema guard, jq only, so a box and the CI run the
+# same code. A broken registry fails loudly, never as an empty set: the login feeds its session from here.
 
 # $HESTIA on a box, the checkout otherwise; SYSREG_FILE overrides.
 sysreg_file() {
 	echo "${SYSREG_FILE:-${HESTIA:-.}/share/hestia/sys-keys.json}"
 }
 
-# Schema: name, class, default per class, token_fn wherever tokens is true, secret boolean, values
-# holding its own default. One line per defect, rc 1 on any. Duplicates textually, because a JSON
-# parser keeps the last of two silently.
+# The schema, one line per defect, rc 1 on any. Duplicates are looked for as text, a JSON parser keeps the last
+# silently.
 sysreg_check() {
 	local f="${1:-$(sysreg_file)}" bad=0 n names dups k class def fn sec tok vals _v _def _has_def _has_empty
 	[ -f "$f" ] || {
@@ -441,9 +430,8 @@ sysreg_secret_keys() {
 	jq -r '.keys | to_entries[] | select(.value.secret == true) | .key' "$(sysreg_file)"
 }
 
-# One per line; an allowed empty value is an empty line, so read with mapfile.
-# rc 1 unknown key, rc 2 deliberately open set: a caller that cannot tell them apart reads
-# "no contract" as "no such key".
+# One per line; an allowed empty value is an empty line, so read with mapfile. rc 1 unknown key, rc 2 deliberately open
+# set: a caller that cannot tell them apart reads "no contract" as "no such key".
 sysreg_values() {
 	_sysreg_ok || return 1
 	jq -e --arg k "$1" '.keys | has($k)' "$(sysreg_file)" > /dev/null || return 1
@@ -470,9 +458,8 @@ sysreg_token_fn() {
 source_conf() {
 	# A key is followed by "=", never a space alone, or a value holding a line break could bind a key of its own.
 	local line lhs rhs key_value='^ *([A-Za-z_][A-Za-z0-9_]*) *= *(.*)$' now
-	# main.sh read hestia.conf for ROOT_USER, and the command reads it again at its top: that second parse is skipped,
-	# once, only from the command's top level in the same process and on unchanged content. Nothing a command runs
-	# before its own read may rebind a key of it; a read from inside a function, a re-read after a write, always runs.
+	# main.sh has read hestia.conf already, so the command's own read is skipped: once, from its top level, in the same
+	# process and on unchanged content. Nothing it runs before that read may rebind a key.
 	if [ "${_HESTIA_CONF_PID:-}" = "$BASHPID" ] && [ "$1" = "$HESTIA/conf/hestia.conf" ] && [ "${FUNCNAME[1]:-}" = main ]; then
 		_HESTIA_CONF_PID=''
 		IFS= read -r -d '' now 2> /dev/null < "$1" || true
@@ -536,13 +523,9 @@ manifest_get() {
 	jq -r "$1" "$HESTIA/share/manifest.json" 2> /dev/null
 }
 
-# Two different states, and only one of them means "no user context". UNSET is a command that never
-# names a user (the installer, an h-list-sys-*), and that keeps the $ROOT_USER default. SET BUT EMPTY
-# is a caller that passed "" where a name belongs, and filling that in made 300+ commands act on
-# admin instead of refusing: check_args counts arguments, is_format_valid skips empty values by
-# design, so nothing downstream sees it. h-check-user-password then matched the empty name against
-# $CONF_DIR/users/admin and accepted admin's password. Refused here rather than in each command,
-# because the guard that catches it must not be one a caller can happen to lack.
+# UNSET is a command that never names a user and keeps the $ROOT_USER default. SET BUT EMPTY is a caller that passed ""
+# where a name belongs: is_format_valid skips empty values, so the command would act on admin. Refused here, because a
+# command can forget a guard of its own.
 if [ -z "${user+set}" ]; then
 	if [ -z "$ROOT_USER" ]; then
 		if [ -z "$HESTIA" ]; then
@@ -570,9 +553,7 @@ elif [ -z "$user" ]; then
 	exit 2
 fi
 
-# Internal variables. No operator key belongs here: the registry carries its default and the repair
-# writes it, so a copy would be a second home that answers silently. HOMEDIR is the opposite case
-# (no registry entry, no writer, refused by source_conf) and sits with the constants.
+# Internal variables. No operator key belongs here: the registry carries its default, and a copy would answer silently.
 BACKUP_DISK_LIMIT=95
 RRD_STEP=300
 HOMEDIR='/home'
@@ -597,11 +578,9 @@ MAIL_SNI_DIR="/etc/exim4/ssl"
 # CLI helpers run through the hestia-php wrapper (panel PHP version indirection)
 HESTIA_PHP="$SBIN/hestia-php"
 USER_DATA=$CONF_DIR/users/$user
-# Templates: shipped under TPL_SHIP, the operator's copies, own ones and overrides under TPL_OWN, by the same directory
-# names (nginx, proxy, php, email; apache and docker are shipped only). An update never writes TPL_OWN, except a PHP
-# profile still byte-equal to a shipped state a security fix replaces (0.41). SHARETPL holds what is rendered or copied
-# but never chosen (suspend, skel, awstats, proxy_ip); the webmail vhosts live per app under
-# $HESTIA/share/$WEB_SYSTEM/webmail/.
+# Shipped templates are under TPL_SHIP, the operator's under TPL_OWN, by the same directory names. An update never
+# writes TPL_OWN, except a PHP profile still equal to a shipped state that a security fix replaces. SHARETPL holds what
+# is rendered or copied but never chosen.
 TPL_OWN=$CONF_DIR/templates
 TPL_SHIP=$HESTIA/share/templates
 SHARETPL=$HESTIA/share/web
@@ -613,7 +592,6 @@ HESTIA_THEMES_CUSTOM="$HESTIA/web/css/src/themes/custom"
 SCRIPT="${0##*/}"
 CHECK_RESULT_CALLBACK=""
 
-# Return codes
 OK=0
 E_ARGS=1
 E_INVALID=2
@@ -637,14 +615,12 @@ E_UPDATE=19
 E_RESTART=20
 E_BACKUP=22
 
-# Generate time stamp
 new_timestamp() {
 	time_n_date=$(date +'%T %F')
 	time=$(echo "$time_n_date" | cut -f 1 -d \ )
 	date=$(echo "$time_n_date" | cut -f 2 -d \ )
 }
 
-# Event string for logger
 ARGS=("$@")
 for ((I = 1; I <= $#; I++)); do
 	if [[ "$HIDE" != "$I" ]]; then
@@ -654,7 +630,6 @@ for ((I = 1; I <= $#; I++)); do
 	fi
 done
 
-# Log event function
 log_event() {
 	if [ -z "$time" ]; then
 		LOG_TIME="$(date +'%F %T') $(basename $0)"
@@ -668,7 +643,6 @@ log_event() {
 	fi
 }
 
-# Result checker
 check_result() {
 	# An unusable code silently disarms the check below.
 	case "${1:-}" in
@@ -706,7 +680,6 @@ restart_after_delete() {
 	return 0
 }
 
-# Argument list checker
 check_args() {
 	if [ "$1" -gt "$2" ]; then
 		cmd_usage "$3"
@@ -714,19 +687,16 @@ check_args() {
 	fi
 }
 
-# Define version check function
 version_ge() { test "$(printf '%s\n' "$@" | sort -V | head -n 1)" != "$1" -o -n "$1" -a "$1" = "$2"; }
 
-# Subsystem checker
 is_system_enabled() {
 	if [ -z "$1" ] || [ "$1" = no ]; then
 		check_result "$E_DISABLED" "$2 is not enabled"
 	fi
 }
 
-# Customer web and the webmail front are separate concepts. On a mailfront box WEB_SYSTEM is empty
-# (customer web absent, and every web command's is_system_enabled guard keys on that) while nginx
-# still fronts the webmail vhosts via WEBMAIL_FRONT. On every other model the two are identical.
+# The webmail front is not customer web: on a mail-only box WEB_SYSTEM is empty, so every web command refuses, while
+# WEBMAIL_FRONT names the nginx in front of the webmail vhosts. Everywhere else the two are the same.
 webmail_front() { echo "${WEBMAIL_FRONT:-$WEB_SYSTEM}"; }
 
 # phpMyAdmin's proxy include for a customer web server whose tree exists. Ports are placeholders, so a moved panel
@@ -794,7 +764,6 @@ is_package_full() {
 	fi
 }
 
-# User owner for reseller plugin
 get_user_owner() {
 	if [ -z "$RESELLER_KEY" ]; then
 		owner="$ROOT_USER"
@@ -806,16 +775,12 @@ get_user_owner() {
 	fi
 }
 
-# github.com has no AAAA, so on a v6-only box the two upstream repos below are reachable only
-# through the mirror (assets under /wp-cli and /tachyon). Twin literal in install.sh, which runs
-# before this tree exists. Every caller verifies the payload against a manifest pin, which is what
-# makes a second host acceptable at all.
+# github.com has no AAAA, so a v6-only box gets the upstream assets only here. A second host is acceptable because every
+# caller verifies against a manifest pin. Same literal in install.sh, which runs before this tree exists.
 HESTIA_RELEASE_MIRROR="https://hestiare.com"
 
-# Bounded fetch, mirror as the second try. $1 = route below the mirror, $2 = github.com release URL,
-# $3 = destination. Bounded because wget defaults to 20 tries at a 900s read timeout, so a host that
-# drops SYNs costs ~45 minutes before the first error. wget -O leaves a 0-byte file on failure, which
-# a plain [ -f ] accepts.
+# fetch_release_asset ROUTE URL DEST: github.com first, then ROUTE at the mirror. Bounded, since wget's defaults cost
+# ~45 minutes on a host that drops SYNs. A failed wget -O leaves a 0-byte file, which a plain [ -f ] accepts.
 fetch_release_asset() {
 	local route="$1" url="$2" dest="$3" rest
 	if wget "$url" --timeout=30 --tries=3 --retry-connrefused --quiet -O "$dest" && [ -s "$dest" ]; then
@@ -857,15 +822,12 @@ ensure_panel_sqlite_driver() {
 	ls /etc/php/hestia/fpm/conf.d/*-pdo_sqlite.ini > /dev/null 2>&1
 }
 
-# The webmail clients this codebase ships, in ONE list: the write path reads it and the CI tree check
-# (.gitea/tools/check-tree.sh) asserts every shipped template appears here. A client added by template alone would otherwise have
-# its records normalized to 'disabled' while everything else works.
+# The webmail clients we ship, in one list; check-tree.sh asserts that every shipped template appears here. One missing
+# would have its records normalized to 'disabled' while everything else works.
 WEBMAIL_KNOWN_CLIENTS='roundcube tachyon'
 
-# The default matrix (A-Za-z0-9) is sed-replacement-safe (no /, &, \) and callers rely on that when
-# substituting into configs, so a custom matrix must keep the property. Draws are checked per class:
-# 16 characters out of A-Za-z0-9 carry no digit in about 6 % of draws, which a database password
-# policy then rejects. The filter can also return fewer characters than asked for.
+# Callers substitute the result into configs with sed, so a custom matrix must stay free of /, & and \. Draws are
+# checked per class: about 6 % of 16-character draws carry no digit, which a database password policy rejects.
 generate_password() {
 	local matrix="${1:-A-Za-z0-9}" length="${2:-16}" attempt=0 pass='' classes=0
 	[[ "$matrix" == *A-Z* ]] && classes=$((classes + 1))
@@ -925,14 +887,12 @@ package_users() {
 	done
 }
 
-# Validate system type
 is_type_valid() {
 	if [ -z "$(echo $1 | grep -w $2)" ]; then
 		check_result "$E_INVALID" "$2 type is invalid"
 	fi
 }
 
-# Check user backup settings
 is_backup_enabled() {
 	BACKUPS=$(grep "^BACKUPS=" $USER_DATA/user.conf | cut -f2 -d \')
 	if [ -z "$BACKUPS" ] || [[ "$BACKUPS" -le '0' ]]; then
@@ -981,10 +941,8 @@ _object_conf() {
 	esac
 }
 
-# Numbered record lines holding the field KEY='value' in $2, compared literally, so a dot matches only a dot. By
-# field, not by text: a key ending in the one asked for (X_DOMAIN for DOMAIN) never answers. A comment line is never
-# a record, and a shipped slot like #FAMILY='custom1' would otherwise answer for one. ENVIRON, not -v: awk -v would
-# unescape a backslash. LC_ALL=C: the match is bytewise anyway, and GNU awk is much slower in a UTF-8 locale.
+# Numbered record lines holding the field KEY='value' in $2, compared literally and by field, so DOMAIN never matches
+# X_DOMAIN; a comment line is never a record. ENVIRON, because awk -v unescapes a backslash. LC_ALL=C for speed.
 _object_match() { # NUMBERED OBJECT FIELD
 	F="$3" N="$1" LC_ALL=C awk '!/^[[:space:]]*#/ && index(" " $0, " " ENVIRON["F"]) {
 		print (ENVIRON["N"] ? NR ":" : "") $0 }' "$(_object_conf "$2")"
@@ -992,9 +950,8 @@ _object_match() { # NUMBERED OBJECT FIELD
 _object_rows() { _object_match 1 "$@"; }
 _object_lines() { _object_match '' "$@"; }
 
-# record_sed SCRIPT FILE: sed -i on a record. A record that is there but cannot be written (read-only /etc under a
-# sandboxed unit, a full disk) ends the command: going on would leave service files changed, the record not, rc 0.
-# A missing file stays the silent no-op it always was, so a half-built box at install time sees no change.
+# record_sed SCRIPT FILE: sed -i on a record. One that cannot be written ends the command, or the service files would
+# change without the record, at rc 0. A missing file stays a silent no-op for a half-built box at install time.
 record_sed() {
 	local rc
 	sed -i "$1" "$2" && return 0
@@ -1004,7 +961,6 @@ record_sed() {
 	check_result "$E_UPDATE" "record $2 not updated (sed rc $rc)"
 }
 
-# Check if object is new
 is_object_new() {
 	if [ $2 = 'USER' ]; then
 		if [ -d "$USER_DATA" ]; then
@@ -1018,7 +974,6 @@ is_object_new() {
 	fi
 }
 
-# Check if object is valid
 is_object_valid() {
 	if [ $2 = 'USER' ]; then
 		tstpath="$(readlink -f "$CONF_DIR/users/$3")"
@@ -1035,7 +990,6 @@ is_object_valid() {
 	fi
 }
 
-# Check if a object string with key values pairs has the correct format and load it afterwards
 parse_object_kv_list_non_eval() {
 	local str objkv obj_key obj_val out rc
 	local -a pairs=()
@@ -1065,10 +1019,9 @@ parse_object_kv_list_non_eval() {
 	done
 }
 
-# A record as our writers leave it, loaded without the PHP start a rebuild pays hundreds of times: ASCII, fields as
-# RECORD_FIELD_RE reads them, no key twice, none protected. Anything else returns 1 for object-parser.php, which has
-# the error messages. Split once at the quotes, so the time is linear in the record; and no regex: a caller's
-# BASH_REMATCH survives the parse, and bash 5.2 cannot make it local.
+# The fast path for a record as our writers leave it: ASCII, no key twice, none protected. Anything else returns 1 for
+# object-parser.php, which has the error messages. Split at the quotes, so linear, and no regex: a caller's BASH_REMATCH
+# has to survive, and bash 5.2 cannot make it local.
 _parse_object_kv_plain() {
 	local _p _i _k _n _f=() _seen=' ' _keys=() _vals=()
 	[[ $1 != *[![:ascii:]]* && $1 != *$'\n'* ]] || return 1
@@ -1104,7 +1057,6 @@ _parse_object_kv_plain() {
 	done
 }
 
-# Check if a object string with key values pairs has the correct format and load it afterwards
 _parse_object_kv_list() {
 	local str check_status validated_output
 	local IFS=$'\n'
@@ -1118,9 +1070,8 @@ _parse_object_kv_list() {
 	eval "$validated_output"
 }
 
-# The records on stdin, validated in one PHP start instead of one per record; object_row_load N then loads
-# row N as parse_object_kv_list would. All or nothing: a bad record aborts before the caller printed a line.
-# One global array: nothing inside a loop over OBJECT_ROWS may call parse_object_kv_rows again.
+# The records on stdin, validated in one PHP start; object_row_load N then loads row N. All or nothing: a bad record
+# aborts before the caller printed a line. One global array, so no nested call inside a loop over OBJECT_ROWS.
 parse_object_kv_rows() {
 	local input out check_status
 	OBJECT_ROWS=()
@@ -1145,15 +1096,12 @@ object_row_load() {
 	eval "${OBJECT_ROWS[$1]}"
 }
 
-# QUOTE THE ARGUMENT. Both parsers are safe on what they receive, but an unquoted `$(grep...)` is
-# split and GLOBBED before either sees a character: a record holding MIN='*' picks up any file named
-# MIN='...' in the working directory, reachable wherever a customer chooses the directory a h-* runs
-# in. Unquoted also collapses whitespace inside a value.
+# QUOTE THE ARGUMENT. An unquoted $(grep ...) is globbed before the parser sees it: MIN='*' picks up any file named
+# MIN='...' in the working directory, which a customer may have chosen.
 parse_object_kv_list() {
 	_parse_object_kv_list "$@"
 }
 
-# Check if object is suspended
 is_object_suspended() {
 	if [ "$2" = 'USER' ]; then
 		spnd=$(grep "^SUSPENDED='yes'" "$(_object_conf "$1")")
@@ -1165,7 +1113,6 @@ is_object_suspended() {
 	fi
 }
 
-# Check if object is unsuspended
 is_object_unsuspended() {
 	if [ $2 = 'USER' ]; then
 		spnd=$(grep "^SUSPENDED='yes'" "$(_object_conf "$1")")
@@ -1177,7 +1124,6 @@ is_object_unsuspended() {
 	fi
 }
 
-# Check if object value is empty
 is_object_value_empty() {
 	local varname="${4#\$}"
 	_record_key_clear "$varname"
@@ -1189,7 +1135,6 @@ is_object_value_empty() {
 	fi
 }
 
-# Check if object value is empty
 is_object_value_exist() {
 	local varname="${4#\$}"
 	_record_key_clear "$varname"
@@ -1201,11 +1146,9 @@ is_object_value_exist() {
 	fi
 }
 
-# Panel convention: a secret arrives as the PATH of a /tmp file so it never enters argv. Value and
-# path space overlap, so a password shaped like an existing /tmp path is read as that file. Only a
-# plain file root or the sudo caller wrote is read, anything else there is refused rather than taken
-# as the secret itself: /tmp is everyone's, and the first line of another's file is not a password.
-# Directly in /tmp only: a directory on the way could be anyone's link, and the checks see the last part.
+# A secret arrives as the PATH of a /tmp file, so it never enters argv. Only a plain file directly in /tmp that root or
+# the sudo caller wrote is read; anything else there is refused, since /tmp is everyone's and a directory on the way
+# could be anyone's link.
 secret_file_read() {
 	local -n _secret=$1
 	[[ "$_secret" == /tmp/* ]] || return 0
@@ -1229,23 +1172,20 @@ is_hash_valid() {
 	secret_file_read hash
 }
 
-# Check if directory is a symlink
 is_dir_symlink() {
 	if [[ -L "$1" ]]; then
 		check_result "$E_FORBIDEN" "$1 directory is a symlink"
 	fi
 }
 
-# The certificate's common name, from one place. Read out of `-text` it depends on how openssl spells
-# a DN, and 3.5 dropped the spaces around the `=` (deb13 and ub26 broke, deb12 and ub24 did not).
-# `-nameopt multiline` prints one attribute per line. Empty means no CN, which is a real state.
+# The certificate's common name; empty means it has none. Not from -text, where the spelling of a DN depends on the
+# openssl version; -nameopt multiline prints one attribute per line.
 cert_common_name() {
 	openssl x509 -noout -nameopt multiline -subject -in "$1" 2> /dev/null | sed -n 's/^ *commonName *= //p'
 }
 
-# Escape named variables IN PLACE for a JSON string literal, by name to avoid a subshell per field
-# (a 300-domain listing would fork twelve thousand times). Emitters only and only last, since it
-# destroys the raw value; emit with printf %s, or the shell splits and globs the escaped value.
+# Escape named variables IN PLACE for a JSON string, by name, since a subshell per field costs thousands of forks in a
+# long listing. Only last, as it destroys the raw value; emit with printf %s, or the shell splits and globs it.
 json_escape() {
 	local _n _v _c _out
 	for _n in "$@"; do
@@ -1279,7 +1219,6 @@ _record_key_clear() {
 	printf -v "$1" '%s' ''
 }
 
-# Get object value
 get_object_value() {
 	local varname="${4#\$}"
 	_record_key_clear "$varname"
@@ -1293,9 +1232,8 @@ get_object_values() {
 	parse_object_kv_list "$(_object_lines "$1" "$2='$3'")"
 }
 
-# record_load REG LINE: parse LINE after emptying the keys the record before it under REG set, so a loop that loads
-# record after record never keeps a key one of them lacks at the previous one's value. What the command set itself
-# before the first load stays. Name REG with a leading underscore: no record key can, so no record can rewrite it.
+# record_load REG LINE: parse LINE after emptying the keys the record before it under REG set, so none of them leaks
+# into one that lacks it. Name REG with a leading underscore: no record key can have one, so no record can rewrite it.
 record_load() {
 	local -n _rl_reg="$1"
 	local _rl_k IFS=$' \t\n'
@@ -1305,7 +1243,6 @@ record_load() {
 	_rl_reg=$(record_keys "$2")
 }
 
-# Update object value
 update_object_value() {
 	# all helpers local: the escaped $old must never leak into a caller's $old
 	local row lnr object varname old new
@@ -1326,7 +1263,6 @@ update_object_value() {
 	record_sed "$lnr s/${4//$/}='${old//\*/\\*}'/${4//$/}='${new//\*/\\*}'/g" "$(_object_conf "$1")"
 }
 
-# Add object key
 add_object_key() {
 	local row lnr object new
 	row=$(_object_rows "$1" "$2='$3'")
@@ -1357,9 +1293,8 @@ remove_pool_zone() {
 	mv -f "$conf.tmp" "$conf"
 }
 
-# Literal line removal for the account-keyed mail files; widening the localpart charset would
-# silently under-escape a sed pattern. Owner and mode are copied onto the rewrite, or a root:root
-# passwd (dovecot:mail) cuts dovecot off from auth.
+# Literal line removal for the mail files keyed by account; a sed pattern would need the localpart escaped. Owner and
+# mode are copied onto the rewrite, or a root:root passwd cuts dovecot off from auth.
 remove_line_by_prefix() {
 	local file="$1" prefix="$2"
 	[ -e "$file" ] || return 0
@@ -1410,9 +1345,8 @@ search_objects() {
 	IFS="$OLD_IFS"
 }
 
-# Get user value
-# The user's ftp sub-accounts: listed in a web record and sharing the user's uid. A name prefix would
-# also match a customer called <user>_x, and a restored record can name any account.
+# The user's ftp sub-accounts: listed in a web record AND sharing the user's uid. A name prefix would also match a
+# customer called <user>_x, and a restored record can name any account.
 user_ftp_accounts() {
 	local line n uid ftp_names
 	uid=$(id -u "$user" 2> /dev/null) || return 0
@@ -1504,7 +1438,6 @@ get_user_value() {
 	grep "^${1//$/}=" $USER_DATA/user.conf | head -1 | awk -F "'" '{print $2}'
 }
 
-# Update user value in user.conf
 update_user_value() {
 	key="${2//$/}"
 	# A line break ends the text of sed's c and runs the rest as sed commands, e among them; the others break the record.
@@ -1516,9 +1449,8 @@ update_user_value() {
 	esac
 	lnr=$(grep -m 1 -n "^$key='" $CONF_DIR/users/$1/user.conf | cut -f 1 -d ':')
 	if [ -n "$lnr" ]; then
-		# 'c' rewrites any line, the last included, and unlike 's' has no delimiter a value could
-		# contain. A delete+insert loses the last line: the file is then $lnr-1 long, so inserting
-		# before $lnr addresses past EOF and writes nothing.
+		# 'c' has no delimiter a value could contain, and it reaches the last line, where a delete+insert writes
+		# nothing.
 		record_sed "${lnr}c\\$key='${3}'" "$CONF_DIR/users/$1/user.conf"
 	else
 		# The key is not in the record: nothing was written, and the caller has to say so.
@@ -1534,7 +1466,7 @@ locale_present() {
 	locale -a 2> /dev/null | tr '[:upper:]' '[:lower:]' | grep -qxF "$want"
 }
 
-# Ubuntu's images ship without it: no locale.gen, no locale-gen, no update-locale (#1157).
+# Ubuntu's images ship without it: no locale.gen, no locale-gen, no update-locale.
 locales_install() {
 	[ -f /etc/locale.gen ] && command -v update-locale > /dev/null && return 0
 	dpkg --configure -a > /dev/null 2>&1
@@ -1556,9 +1488,8 @@ locale_generate() {
 	locale-gen > /dev/null 2>&1
 	locale_present "$name"
 }
-# rc 0 offered, 1 not, 2 the list is unusable: an empty reference set must not turn every account to en.
-# Asked of languages.json, not of the catalog directories: an update reads it after the overlay while
-# the catalogs of a dropped language are still on disk (#1160).
+# rc 0 offered, 1 not, 2 the list is unusable: an empty set must not turn every account to en. From languages.json, not
+# the catalog directories: during an update those of a dropped language are still on disk.
 language_offered() {
 	local list="$HESTIA/web/locale/languages.json"
 	[ "$1" = en ] && return 0
@@ -1583,7 +1514,7 @@ languages_unlisted() {
 	return 0
 }
 
-# Update building block (#1160): moves every account and the box default off a dropped language.
+# Update building block: moves every account and the box default off a dropped language.
 language_fallback_apply() {
 	local who lang out rc=0
 	out=$(languages_unlisted) || return 1
@@ -1598,7 +1529,6 @@ language_fallback_apply() {
 	return $rc
 }
 
-# Increase user counter
 increase_user_value() {
 	key="${2//$/}"
 	factor="${3-1}"
@@ -1610,7 +1540,6 @@ increase_user_value() {
 	record_sed "s/^$key='$old'/$key='$new'/" "$conf"
 }
 
-# Decrease user counter
 decrease_user_value() {
 	key="${2//$/}"
 	factor="${3-1}"
@@ -1622,7 +1551,6 @@ decrease_user_value() {
 	record_sed "s/^$key='$old'/$key='$new'/" "$conf"
 }
 
-# Notify user
 send_notice() {
 	topic=$1
 	notice=$2
@@ -1661,7 +1589,6 @@ send_notice() {
 	fi
 }
 
-# Recalculate U_DISK value
 recalc_user_disk_usage() {
 	u_usage=0
 	if [ -f "$USER_DATA/web.conf" ]; then
@@ -1690,20 +1617,17 @@ recalc_user_disk_usage() {
 	sed -i "s/U_DISK='$old'/U_DISK='$u_usage'/g" $USER_DATA/user.conf
 }
 
-# Recalculate U_BANDWIDTH value
 recalc_user_bandwidth_usage() {
 	usage=$(record_sum_field "$USER_DATA/web.conf" U_BANDWIDTH)
 	old=$(grep "U_BANDWIDTH='" $USER_DATA/user.conf | cut -f 2 -d \')
 	sed -i "s/U_BANDWIDTH='$old'/U_BANDWIDTH='$usage'/g" $USER_DATA/user.conf
 }
 
-# Sort cron jobs by id
 sort_cron_jobs() {
 	sort -n -k 2 -t \' $USER_DATA/cron.conf > $USER_DATA/cron.tmp
 	mv -f $USER_DATA/cron.tmp $USER_DATA/cron.conf
 }
 
-# Sync cronjobs with system cron
 sync_cron_jobs() {
 	# Captured before any record is read: the parser sets globals, and these steer root's chown.
 	local _user="$user" crontab line
@@ -1775,8 +1699,8 @@ system_crontab_write() {
 		echo "20 00 * * * sudo $HESTIA/bin/h-update-user-stats"
 		echo "*/5 * * * * sudo $HESTIA/bin/h-update-sys-rrd"
 		echo "$_min $_hour * * * sudo $HESTIA/bin/h-update-letsencrypt-ssl"
-		# Sets UPDATE_AVAILABLE for the panel once a day; downloads nothing. Through bin/, because
-		# the sudo grant ends there and a line pointing at update.sh itself is refused (#1091).
+		# Only sets UPDATE_AVAILABLE for the panel. Through bin/, where the sudo grant ends; update.sh itself is
+		# refused.
 		echo "$_min 04 * * * sudo $HESTIA/bin/h-check-sys-update"
 		echo "45 03 * * * sudo $HESTIA/bin/h-delete-mail-forward-bounces"
 		# Keep in step with ptr_check_cron_apply in include/helper.sh, which adds it on an update.
@@ -1791,9 +1715,8 @@ system_crontab_write() {
 	mv -f "$_tmp" "$_dst"
 }
 
-# The periodic repair, in /etc/cron.d and NOT in the hestia crontab: a deleted crontab would take the
-# line that restores it along with it. Daily at 04:40, where nothing else runs, because a week
-# without a crontab is a week without queue processing. Root directly; not reachable from the panel.
+# The periodic repair, in /etc/cron.d and NOT in the hestia crontab: a deleted crontab would take the line that restores
+# it along. Daily, because a week without a crontab is a week without queue processing.
 system_repair_cron_write() {
 	local _dst='/etc/cron.d/hestia-repair' _tmp
 	_tmp=$(mktemp "/etc/cron.d/.hestia-repair.XXXXXX") || return 1
@@ -1816,7 +1739,6 @@ system_repair_cron_write() {
 	mv -f "$_tmp" "$_dst"
 }
 
-# Validates Local part email and mail alias
 is_localpart_format_valid() {
 	if [ ${#1} -eq 1 ]; then
 		if ! [[ "$1" =~ ^[[:alnum:]]$ ]]; then
@@ -1825,12 +1747,10 @@ is_localpart_format_valid() {
 	else
 		if [ -n "$3" ]; then
 			maxlenght=$(($3 - 2))
-			# Allow leading and trailing special characters by adjusting the regex
 			if ! [[ "$1" =~ ^[[:alnum:]_.-][[:alnum:]_.-]{0,$maxlenght}[[:alnum:]_.-]$ ]]; then
 				check_result "$E_INVALID" "invalid $2 format :: $1"
 			fi
 		else
-			# Allow leading and trailing special characters by adjusting the regex
 			if ! [[ "$1" =~ ^[[:alnum:]_.-][[:alnum:]_.-]{0,28}[[:alnum:]_.-]$ ]]; then
 				check_result "$E_INVALID" "invalid $2 format :: $1"
 			fi
@@ -1845,7 +1765,6 @@ is_localpart_format_valid() {
 	fi
 }
 
-# Username / ftp username format validator
 is_user_format_valid() {
 	if [ ${#1} -eq 1 ]; then
 		if ! [[ "$1" =~ ^^[[:alnum:]]$ ]]; then
@@ -1896,7 +1815,6 @@ is_login_name_reserved() {
 	return 0
 }
 
-# Domain format validator
 is_domain_format_valid() {
 	object_name=${2-domain}
 	# ~ starts an nginx server_name regex, : is no part of a host name.
@@ -1944,7 +1862,6 @@ spam_list_write() { # FILE COMMA_LIST
 	chmod 660 "$1"
 }
 
-# Alias forman validator
 is_alias_format_valid() {
 	local object _list
 	IFS=, read -ra _list <<< "$1"
@@ -1966,9 +1883,8 @@ is_alias_format_valid() {
 	done
 }
 
-# Address family by CONTENT, never by path or field, so a rename cannot change the answer. Echoes
-# 4, 6, or nothing, and callers treat empty as "skip". Here rather than in ip.sh because the
-# web-model consumers need it without sourcing ip.sh.
+# Address family by CONTENT, never by path or field, so a rename cannot change the answer. Echoes 4, 6 or nothing, and
+# callers treat empty as "skip".
 ip_family() {
 	case "$1" in
 		*:*) echo 6 ;;
@@ -1985,7 +1901,6 @@ is_ip_format_valid() {
 	fi
 }
 
-# IPv6 format validator
 is_ipv6_format_valid() {
 	object_name=${2-ipv6}
 	valid=$($HESTIA_PHP -r '$ip=$argv[1]; echo (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) ? 0 : 1);' "$1")
@@ -2032,12 +1947,9 @@ is_ip46_format_valid() {
 	fi
 }
 
-# One parser for all three families, because three copies drifted: only the v4 one got the mask
-# hardened, and that is the one nothing calls. A mask is an unsigned integer in its family's range,
-# so ctype_digit does both bounds at once; "x/" carries no mask but is not the same as "x". No leading zero: nft reads
-# /08 as octal and refuses it, and takes /064 silently as /52.
-# filter_var alone decides the address; an extra pattern rejects nothing it accepts.
-# A guard accepts only the literal 0, so an error text from php refuses; a filter drops only on the literal 1.
+# filter_var decides the address, ctype_digit both bounds of the mask. "x/" is not the same as "x", and no leading zero:
+# nft reads /08 as octal and takes /064 silently as /52. A guard accepts only the literal 0, a filter drops only on the
+# literal 1, so an error text from php passes neither.
 _is_cidr_valid() {
 	$HESTIA_PHP -r '$p = explode("/", $argv[1]);
 		if (count($p) > 2) { echo 1; exit; }
@@ -2089,7 +2001,6 @@ is_extention_format_valid() {
 	fi
 }
 
-# Number format validator
 is_number_format_valid() {
 	object_name=${2-number}
 	if ! [[ "$1" =~ ^[0-9]+$ ]]; then
@@ -2110,21 +2021,18 @@ is_cache_duration_format_valid() {
 	[ "$n" -le 31536000 ] || check_result "$E_INVALID" "duration $1 exceeds a year"
 }
 
-# Autoreply format validator
 is_autoreply_format_valid() {
 	if [ 10240 -le ${#1} ]; then
 		check_result "$E_INVALID" "invalid autoreply format :: $1"
 	fi
 }
 
-# Boolean format validator
 is_boolean_format_valid() {
 	if [ "$1" != 'yes' ] && [ "$1" != 'no' ]; then
 		check_result "$E_INVALID" "invalid $2 format :: $1"
 	fi
 }
 
-# Refresh IPset format validator
 is_refresh_ipset_format_valid() {
 	if [ "$1" != 'load' ] && [ "$1" != 'yes' ] && [ "$1" != 'no' ]; then
 		check_result "$E_INVALID" "invalid $2 format :: $1"
@@ -2184,10 +2092,8 @@ is_no_new_line_format() {
 	fi
 }
 
-# A restore selector: empty, '*', 'no'/'yes', or a comma list of object names. CLOSED character set,
-# never a deny list, because the value is spliced into a queue line bash runs as root. Space is in
-# (a home entry can be "my documents"), TAB is not: tar prints it escaped in the listing the restore
-# matches against, so such a selector would silently select nothing.
+# A restore selector: empty, '*', 'no'/'yes', or a comma list of object names. A CLOSED set, because the value goes into
+# a queue line bash runs as root. No TAB: tar lists it escaped, so such a selector would silently select nothing.
 is_selector_format_valid() {
 	# In a variable: an unquoted space inside [[ =~ ]] would split the pattern into two words.
 	local _re='^[-._,* [:alnum:]]+$'
@@ -2232,7 +2138,6 @@ is_cron_command_valid_format() {
 	# (GHSA-5fpv). Semicolons stay legal; they are ordinary in cron commands.
 	is_no_new_line_format "$1"
 }
-# Database format validator
 is_database_format_valid() {
 	# Deny list: the `|` are literal members, not separators. Dropping them drops | too.
 	exclude="[!|@|#|$|^|&|*|(|)|+|=|{|}|:|,|<|>|?|/|\|\"|'|;|%|\`| ]"
@@ -2243,7 +2148,6 @@ is_database_format_valid() {
 	is_no_new_line_format "$1"
 }
 
-# Date format validator
 is_date_format_valid() {
 	if ! [[ "$1" =~ ^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]$ ]]; then
 		check_result "$E_INVALID" "invalid date format :: $1"
@@ -2277,7 +2181,6 @@ is_record_list_item() {
 	[[ "$1" =~ ^[[:alnum:]._+@~-]+$ ]] && [ "$1" = "${1//[^[:ascii:]]/}" ]
 }
 
-# Database user validator
 is_dbuser_format_valid() {
 	# Deny list: the `|` are literal members, not separators. Dropping them drops | too.
 	exclude="[!|@|#|$|^|&|*|(|)|+|=|{|}|:|,|<|>|?|/|\|\"|'|;|%|\`| ]"
@@ -2290,7 +2193,6 @@ is_dbuser_format_valid() {
 	is_no_new_line_format "$1"
 }
 
-# DNS record type validator
 is_dns_type_format_valid() {
 	is_valid=$(
 		$HESTIA_PHP -- "$1" << 'EOPHP'
@@ -2306,7 +2208,6 @@ EOPHP
 	fi
 }
 
-# Email format validator
 is_email_format_valid() {
 	if [[ ! "$1" =~ ^[A-Za-z0-9._%+-]+@[[:alnum:].-]+\.[A-Za-z]{2,63}$ ]]; then
 		if [[ ! "$1" =~ ^[A-Za-z0-9._%+-]+@[[:alnum:].-]+\.(xn--)[[:alnum:]]{2,63}$ ]]; then
@@ -2315,14 +2216,12 @@ is_email_format_valid() {
 	fi
 }
 
-# Firewall action validator
 is_fw_action_format_valid() {
 	if [ "$1" != "ACCEPT" ] && [ "$1" != 'DROP' ]; then
 		check_result "$E_INVALID" "invalid action format :: $1"
 	fi
 }
 
-# Firewall protocol validator
 is_fw_protocol_format_valid() {
 	if [ "$1" != "ICMP" ] && [ "$1" != 'UDP' ] && [ "$1" != 'TCP' ]; then
 		check_result "$E_INVALID" "invalid protocol format :: $1"
@@ -2352,21 +2251,18 @@ is_fw_port_format_valid() {
 	done
 }
 
-# DNS record id validator
 is_id_format_valid() {
 	if ! echo "$1" | grep -qE '^[1-9][0-9]{0,}$'; then
 		check_result "$E_INVALID" "invalid $2 format :: $1"
 	fi
 }
 
-# Integer validator
 is_int_format_valid() {
 	if ! [[ "$1" =~ ^[0-9]+$ ]]; then
 		check_result "$E_INVALID" "invalid $2 format :: $1"
 	fi
 }
 
-# Interface validator
 is_interface_format_valid() {
 	nic_names="$(ip -d -j link show | jq -r '.[] | if .link_type == "loopback" then empty else .ifname, if .altnames then .altnames[] else empty end end')"
 	# An empty value would match the one empty line of a box without a non-loopback interface.
@@ -2375,7 +2271,6 @@ is_interface_format_valid() {
 	fi
 }
 
-# IP status validator
 is_ip_status_format_valid() {
 	case "$1" in
 		shared | dedicated) ;;
@@ -2383,7 +2278,6 @@ is_ip_status_format_valid() {
 	esac
 }
 
-# Comment validator
 is_comment_format_valid() {
 	# A space, not [[:space:]]: a line break or a tab would end up in the record line.
 	if ! [[ "$1" =~ ^[[:alnum:]][[:alnum:]\ ._-]{0,64}[[:alnum:]]$ ]]; then
@@ -2391,9 +2285,8 @@ is_comment_format_valid() {
 	fi
 }
 
-# Cron validator
-# Cron tokens only, so a quote, a space or a key= never matches. Names only in wday and month, as
-# vixie cron has them; the arithmetic after the regex checks bounds and order of the numeric parts.
+# Cron tokens only, so a quote, a space or a key= never matches. Names only in wday and month, as vixie cron has them;
+# the arithmetic after the regex checks bounds and order of the numeric parts.
 cron_field_valid() {
 	local value="$1" field="$2" floor=0 limit=59 names='' part a b parts=()
 	case "$field" in
@@ -2434,7 +2327,6 @@ is_object_name_format_valid() {
 		check_result "$E_INVALID" "invalid $2 format :: $1"
 	fi
 }
-# Name validator
 is_name_format_valid() {
 	# Deny list: the `|` are literal members, not separators. Dropping them drops | too.
 	exclude="['|\"|<|>]"
@@ -2444,7 +2336,6 @@ is_name_format_valid() {
 	is_no_new_line_format "$1"
 }
 
-# Object validator
 is_object_format_valid() {
 	if ! [[ "$1" =~ ^[[:alnum:]][-._[:alnum:]]{0,64}[[:alnum:]]$ ]]; then
 		check_result "$E_INVALID" "invalid $2 format :: $1"
@@ -2476,27 +2367,23 @@ url_host() {
 	esac
 }
 
-# Role validator
 is_role_valid() {
 	if ! [[ "$1" =~ ^admin$|^user$ ]]; then
 		check_result "$E_INVALID" "invalid $2 format :: $1"
 	fi
 }
 
-# Password validator
 is_password_format_valid() {
 	if [ "${#1}" -lt '6' ]; then
 		check_result "$E_INVALID" "invalid password format :: shorter than 6 characters"
 	fi
 }
-# Curated login-shell allowlist, one source for the panel and the validator. rssh is gone from
-# Debian since bullseye and would select a missing binary that silently acts like nologin;
-# screen, tmux, dash and rbash are out too. Existing off-list shells are kept, not offered.
+# The login shells the panel and the validator offer. An existing shell off this list is kept, not offered; rssh is not
+# in Debian any more and would act like nologin.
 HESTIA_SHELL_ALLOWLIST="nologin jailbash bash sh"
 
-# The effective shells: allowlist as intersected with /etc/shells, one basename per line, ladder
-# order. nologin is emitted unconditionally, being every new user's default shell, so it stays
-# assignable even before /etc/shells is seeded.
+# The allowlist as /etc/shells has it, one basename per line. nologin always, being every new user's default, so it
+# stays assignable before /etc/shells is seeded.
 list_allowed_shells() {
 	local allow
 	for allow in $HESTIA_SHELL_ALLOWLIST; do
@@ -2540,7 +2427,6 @@ dkim_selector_ok() {
 	[[ "$1" =~ ^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$ ]]
 }
 
-# Service name validator
 is_service_format_valid() {
 	if ! [[ "$1" =~ ^[[:alnum:]][-._[:alnum:]]{0,64}$ ]]; then
 		check_result "$E_INVALID" "invalid $2 format :: $1"
@@ -2557,9 +2443,8 @@ is_key_algo_format_valid() {
 	[[ "$1" =~ ^(rsa|ecdsa-256|ecdsa-384)$ ]] || check_result "$E_INVALID" "invalid key_algo format :: $1"
 }
 
-# Validates by VARIABLE NAME: the name is both the type and the variable read via ${!name}, so a
-# rename changes which check runs and the name is part of the interface. An UNSET variable is a hard
-# error, or a typo silently disables a check; a declared-but-empty one stays a legitimate skip.
+# Validates by VARIABLE NAME: the name picks the check and is read via ${!name}, so it is part of the interface. UNSET
+# is a hard error, or a typo silently disables a check; declared but empty is a legitimate skip.
 is_format_valid() {
 	for arg_name in "$@"; do
 		if ! declare -p "$arg_name" > /dev/null 2>&1; then
@@ -2653,7 +2538,6 @@ is_format_valid() {
 				rule) is_int_format_valid "$arg" "rule id" ;;
 				service) is_service_format_valid "$arg" "$arg_name" ;;
 				soa) is_domain_format_valid "$arg" 'SOA' ;;
-				#missing command: is_format_valid_shell
 				shell) is_format_valid_shell "$arg" ;;
 				ssl_dir) is_folder_exists "$arg" "$arg_name" ;;
 				stats_pass) is_password_format_valid "$arg" ;;
@@ -2676,7 +2560,6 @@ is_folder_exists() {
 	fi
 }
 
-# Domain argument formatting
 format_domain() {
 	if [[ "$domain" = *[![:ascii:]]* ]]; then
 		if [[ "$domain" =~ [[:upper:]] ]]; then
@@ -2696,13 +2579,11 @@ format_domain() {
 	if [[ "$domain" =~ ^\. ]]; then
 		domain=$(echo "$domain" | sed -e "s/^[.]*//")
 	fi
-	# Remove white spaces
 	domain=$(echo "$domain" | sed 's/^[ \t]*//;s/[ \t]*$//')
 }
 
-# Always the twin of $domain as format_domain left it. Seeded unconditionally: a surviving raw
-# argument like `www.other.com` makes every duplicate guard check a name no record carries, while
-# record and vhost are created under the stripped name, another customer's.
+# Always the twin of $domain as format_domain left it: with a surviving raw argument like www.other.com, the duplicate
+# guards check a name no record carries, while the vhost is created under the stripped one, another customer's.
 format_domain_idn() {
 	domain_idn=$domain
 	if [[ "$domain_idn" = *[![:ascii:]]* ]]; then
@@ -2715,9 +2596,8 @@ format_domain_idn() {
 # Records are UTF-8 whatever locale the caller brings; under C idn2 cannot read them and prints nothing.
 idn2() { LC_ALL=C.UTF-8 command idn2 "$@"; }
 
-# public_resolvers: the servers to ask when the answer must be public DNS. systemd-resolved answers some names itself
-# (a name in /etc/hosts, the own hostname, an own address without a PTR), so behind its stub only its uplinks count.
-# Empty when none is known; callers then fall back to the system resolver or ask nothing.
+# The servers to ask for the public DNS answer. systemd-resolved answers some names itself (/etc/hosts, the own
+# hostname), so behind its stub only its uplinks count. Empty when none is known.
 public_resolvers() {
 	local f=/etc/resolv.conf
 	grep -qE '^nameserver[[:space:]]+127\.0\.0\.5[34]([[:space:]]|$)' "$f" 2> /dev/null \
@@ -2767,9 +2647,8 @@ format_aliases() {
 }
 
 is_restart_format_valid() {
-	# 'now' is the restart.pipe's own grammar: every h-restart-* queues itself as "$SCRIPT now" under
-	# SCHEDULED_RESTART, and the queue swallows errors, so rejecting it kills every queued restart
-	# silently. It means run immediately and do not requeue.
+	# 'now' means run at once and do not requeue: h-restart-* queue themselves as "$SCRIPT now", and the queue swallows
+	# errors, so refusing it would silently kill every queued restart.
 	if [ -n "$1" ]; then
 		if [ "$1" != 'yes' ] && [ "$1" != 'no' ] && [ "$1" != 'ssl' ] && [ "$1" != 'reload' ] && [ "$1" != 'updatessl' ] && [ "$1" != "scheduled" ] && [ "$1" != 'now' ]; then
 			check_result "$E_INVALID" "invalid $2 format :: $1"
@@ -2778,11 +2657,9 @@ is_restart_format_valid() {
 }
 
 check_backup_conditions() {
-	# Checking load average
 	local cores
 	cores=$(grep -c '^processor' /proc/cpuinfo)
 	la=$(awk -F'[. ]' '{print $1}' /proc/loadavg)
-	# i=0
 	while [ "$la" -ge "$cores" ]; do
 		echo -e "$(date "+%F %T") Load Average $la"
 		sleep 60
@@ -2827,9 +2704,8 @@ multiphp_default_version() {
 	echo "$sys_phpversion"
 }
 
-# php_ini_path [VERSION]: the ONE php.ini the panel edits, the fpm one of a customer version (default: the
-# system default); rc 1 and no output for anything else. A find over /etc/php took cli, cgi and the panel's
-# own pool as well, and a save copied one file over all of them (#1144).
+# php_ini_path [VERSION]: the ONE php.ini the panel edits, the fpm one of a customer version (default: the system's); rc
+# 1 and no output for anything else, so cli, cgi and the panel's own pool are never offered.
 php_ini_path() {
 	local v="${1:-$(multiphp_default_version)}"
 	printf '%s\n' "${SYS_CONFIG_PHP:-$("$BIN/h-list-sys-php" plain)}" | grep -qxF -- "$v" || return 1
@@ -2938,9 +2814,9 @@ docker_ip_valid() {
 	[[ "$1" =~ ^127\.20\.(0|[1-9][0-9]{0,2})\.1$ ]] && [ "${BASH_REMATCH[1]}" -le 254 ]
 }
 
-# home_cd USER REL [root]: enter ~USER/REL as root without following a link the customer planted on the way. A swap
-# during the walk shows in the physical cwd. With root the directory must be root's and closed to g/o writes, so a name
-# in it stays what it was; in a directory of the customer's act on `.` only. It moves the caller: call it in a subshell.
+# home_cd USER REL [root]: enter ~USER/REL as root without following a link the customer planted. With root the
+# directory must be root's and closed to g/o writes; in one of the customer's act on `.` only. It moves the caller: use
+# a subshell.
 home_cd() {
 	local want part m
 	local -a parts
@@ -3025,8 +2901,8 @@ path_within() {
 	return 1
 }
 
-# The customer's authorized_keys, read and replaced as the customer: root follows no link planted in ~/.ssh. With
-# AUTHKEY_ALIAS set, the secondary user's key file instead, root's alone, as the Match block of h-add-sys-sftp-jail names it.
+# authorized_keys, read and replaced as the customer: root follows no link planted in ~/.ssh. With AUTHKEY_ALIAS set,
+# the secondary user's key file, root's alone, as the Match block of h-add-sys-sftp-jail names it.
 USER_ALIAS_KEYS=/etc/ssh/hestia-alias-keys
 authkeys_base() { if [ -n "${AUTHKEY_ALIAS-}" ]; then echo "$USER_ALIAS_KEYS"; else echo "$HOMEDIR/$user/.ssh"; fi; }
 authkeys_file() { echo "$(authkeys_base)/${AUTHKEY_ALIAS:-authorized_keys}"; }
@@ -3096,14 +2972,11 @@ is_username_format_valid() {
 	fi
 }
 
-# The line is built and checked BEFORE the file is touched, then written whole through a temp file
-# and rename: a sed expands & and \ inside the value, so "Foo & Bar" glued the old value into the
-# new one and left the quotes unbalanced. A value that cannot form KEY='VALUE' is refused, not
-# written. Every matching line is replaced; the duplicate collapse stays with syshealth.
+# Built and checked first, then written whole through a rename: a sed would expand & and \ inside the value. One that
+# cannot form KEY='VALUE' is refused. Every matching line is replaced; collapsing duplicates stays with syshealth.
 change_sys_value() {
 	local _key="$1" _value="$2" _conf="$HESTIA/conf/hestia.conf" _tmp _prev_trap
-	# check_result exits; the returns behind it keep the write unreachable even where it does not
-	# The record grammar (record_line_valid), so the smoke cannot go red on a value written here (#1143).
+	# check_result exits; the returns behind it keep the write unreachable even where it does not.
 	case "$_value" in
 		*\'* | *\"* | *\\* | *\`* | *$'\n'*)
 			check_result "$E_INVALID" "invalid value for $_key: a quote, backslash, backtick or line break cannot be stored"
@@ -3153,10 +3026,8 @@ clear_sys_value() {
 	sed -i "/^$1=/d" "$HESTIA/conf/hestia.conf"
 }
 
-# One token in a comma-separated hestia.conf key, order kept, never doubled. Named as token_fn in the
-# registry, never a bare sed: an unanchored one rewrote DB_MARIADB_SYSTEM. On a success path the
-# caller fails the command with the rc; on an exit path it is dropped, so a write problem does not
-# turn "not installed" into a different error.
+# One token in a comma-separated hestia.conf key, order kept, never doubled. Named as token_fn in the registry. On a
+# success path the caller fails with the rc; on an exit path it drops it, or a write problem would hide the real error.
 sys_key_token_set() {
 	local key="$1" op="$2" tok="$3" cur out=() t
 	[ -n "$key" ] && [ -n "$tok" ] || return 1
@@ -3188,9 +3059,8 @@ sys_key_token_set() {
 	change_sys_value "$key" "$cur" && printf '%s\n' "$cur"
 }
 
-# From the installed package, never an argument: version from dpkg, source off the version string and
-# named in the recipe's own words so recipe and status agree. Not apt-cache policy, which describes
-# the repo configured NOW while the string travels with the package.
+# From the installed package, the source in the recipe's own words so recipe and status agree. Not apt-cache policy,
+# which describes the repo configured NOW.
 mariadb_status_record() {
 	local v src
 	v=$(dpkg-query -W -f='${Version}' mariadb-server 2> /dev/null) || v=''
@@ -3205,10 +3075,8 @@ mariadb_status_record() {
 	change_sys_value "DB_MARIADB_SYSTEM" "$src" && change_sys_value "DB_MARIADB_VERSION" "$v"
 }
 
-# The channel from the box: the upstream phar in /usr/local/bin shadows the OS package on PATH, so it
-# decides when both exist. In the recipe's own words (source_default: os_package | upstream_installer),
-# because that field IS the channel; same rule as DB_MARIADB_SYSTEM, opposite of PHP_SOURCE. The
-# vocabulary is contract from 1d on.
+# The upstream phar in /usr/local/bin shadows the OS package on PATH, so it decides when both exist. In the recipe's own
+# words (os_package | upstream_installer); the vocabulary is contract.
 composer_status_record() {
 	local src=''
 	if [ -x /usr/local/bin/composer ]; then
@@ -3227,10 +3095,9 @@ wpcli_status_record() {
 	change_sys_value "WPCLI_SYSTEM" "$v"
 }
 
-# ── Web-model maintenance freeze ──────────────────────────────────────
-# A live web-model switch holds an exclusive lock for the whole operation. Domain-config mutators
-# acquire it with a bounded wait so nothing changes web/mail state mid-flip; reload chokepoints
-# (h-restart-web/-proxy/-service, apache logrotate, LE renewal) defer while it is held.
+# A web-model switch holds an exclusive lock throughout. Domain-config mutators take it with a bounded wait, so nothing
+# changes mid-flip; the reload chokepoints (h-restart-web/-proxy/-service, logrotate, LE renewal) defer while it is
+# held.
 WEB_MODEL_LOCK="/run/hestia/web-model.lock"
 
 # True (0) while a switch holds the freeze, for reload chokepoints to defer. The owner and its
@@ -3238,17 +3105,15 @@ WEB_MODEL_LOCK="/run/hestia/web-model.lock"
 web_freeze_held() {
 	[ "${HESTIA_WEB_LOCK_HELD:-}" = "1" ] && return 1
 	[ -e "$WEB_MODEL_LOCK" ] || return 1
-	# On a descriptor, so the lock alone decides: the -c form ran $SHELL, and a user record carries SHELL='nologin',
-	# which then read as "held" and silently skipped every restart after it (#1172).
+	# On a descriptor, so the lock alone decides: the -c form runs $SHELL, and a user record carries SHELL='nologin'.
 	if flock -n -x 9 2> /dev/null 9< "$WEB_MODEL_LOCK"; then
 		return 1 # acquired freely -> nobody holds it
 	fi
 	return 0 # busy -> a switch holds it
 }
 
-# Reentrant (the owner and its children skip re-acquiring) and bounded, or a hung switch freezes
-# every domain op and cron forever. Held via WEB_LOCK_FD until the process exits or web_lock_release
-# runs; non-zero on timeout.
+# Reentrant for the owner and its children, and bounded, or a hung switch freezes every domain op and cron forever. Held
+# via WEB_LOCK_FD until the process exits or web_lock_release runs; non-zero on timeout.
 web_lock_acquire() {
 	[ "${HESTIA_WEB_LOCK_HELD:-}" = "1" ] && return 0
 	local timeout="${1:-300}"
@@ -3287,10 +3152,8 @@ delete_chroot_jail() {
 	gpasswd -d "$1" sftp-jailed > /dev/null 2>&1 || true
 }
 
-# The one sshd "Subsystem sftp" line, on the sftp-server binary so a jailbash user's sftp runs in
-# bwrap. /usr/lib/sftp-server is the compat symlink shipped on all four targets, and jailbash binds
-# /usr read-only, so it resolves inside the jail too. Prints "changed" so the caller restarts;
-# validating stays with the caller.
+# The one sshd "Subsystem sftp" line, on the sftp-server binary so a jailbash user's sftp runs in bwrap; the path is a
+# symlink all four targets ship. Prints "changed" so the caller restarts; validating stays with the caller.
 jail_sshd_subsystem_apply() {
 	local config='/etc/ssh/sshd_config' want='/usr/lib/sftp-server' _tmp _prev_trap
 	# Checked before anything is written: rebuilding a correct file moves the distro line to the
@@ -3300,19 +3163,15 @@ jail_sshd_subsystem_apply() {
 		$0 == w { ok = 1 }
 		END { exit (ok ? 0 : 1) }
 	' "$config" && return 0
-	# Temp file NEXT TO the target so the rename is atomic, mode and owner from the target because
-	# sshd refuses a config with wrong permissions and a truncated sshd_config is a box nobody logs
-	# into. A killed run leaves its temp behind, which sshd ignores but nobody would notice piling up.
-	# Our own prefix: a bare six-character suffix also matched an admin's sshd_config.backup.
+	# Temp file next to the target, so the rename is atomic: a truncated sshd_config is a box nobody logs into. A killed
+	# run leaves its temp behind. Our own prefix, or the pattern also matches an admin's sshd_config.backup.
 	rm -f "$config".hst-?????? 2> /dev/null || true
 	_tmp=$(mktemp "$config.hst-XXXXXX") || return 1
 	_prev_trap=$(trap -p EXIT)
 	# shellcheck disable=SC2064 # expand now on purpose: _tmp is local and gone when the trap fires
 	trap "rm -f '$_tmp'" EXIT
-	# The line must stand in the GLOBAL section: everything after the first Match belongs to that
-	# block, where sshd ignores a Subsystem and `sshd -t` stays quiet about it. So drop every such
-	# line and write one before the first Match, or before the marker comment, which belongs to the
-	# block it introduces.
+	# In the GLOBAL section: after the first Match sshd ignores a Subsystem, and `sshd -t` stays quiet about it. So
+	# every such line goes, and one is written before the first Match or the marker comment that introduces it.
 	awk -v line="Subsystem sftp $want" '
 		/^Subsystem[[:space:]]+sftp[[:space:]]/ { next }
 		!placed && (/^Match[[:space:]]/ || /^# Hestia SFTP Chroot$/) { print line; placed = 1 }
@@ -3340,19 +3199,15 @@ jail_sshd_subsystem_apply() {
 	echo changed
 }
 
-# Co-maintain the SSH AllowUsers allowlist. Opt-in: acts only if a line exists, the installer seeds
-# one commented. Touches only the $user token (base before @), so operator entries and the
-# commented/active state survive. sshd -t rollback, reload only when active, and it re-comments
-# rather than leave an active line empty.
+# Keeps $user in the sshd AllowUsers line, only if there is one (the installer seeds it commented). Operator entries and
+# the commented state survive; rollback through sshd -t, and an active line never ends up empty.
 manage_sshd_allowusers() {
 	local action=$1 user=$2
 	local config='/etc/ssh/sshd_config'
 	[ -f "$config" ] || return 0
 
-	# First managed AllowUsers line, commented or active; none means nothing to maintain. The '#'
-	# must sit DIRECTLY on the keyword, sshd's own commented-directive form. A prose line
-	# ("# AllowUsers is a login allowlist...") must not match, or the sentence gets tokenised and
-	# the user appended to it while the real directive stays untouched.
+	# The first AllowUsers line, commented or active. The '#' must sit DIRECTLY on the keyword, or a prose line ("#
+	# AllowUsers is a login allowlist...") takes the user while the directive stays untouched.
 	local lineno
 	lineno=$(grep -niE '^[[:space:]]*#?AllowUsers([[:space:]]|$)' "$config" \
 		| head -n1 | cut -d: -f1)
@@ -3361,7 +3216,6 @@ manage_sshd_allowusers() {
 	local line
 	line=$(sed -n "${lineno}p" "$config")
 
-	# commented if the first non-space char is '#'
 	local prefix=''
 	[[ "$line" =~ ^[[:space:]]*# ]] && prefix='#'
 
@@ -3448,27 +3302,9 @@ tpl_seed() {
 	done <<< "$(find "$TPL_SHIP/nginx" "$TPL_SHIP/php" "$TPL_SHIP/email" -type f 2> /dev/null | sort)"
 }
 
-#===========================================================================#
-#                                                                           #
-# HestiaRE - Panel user identity allocation                                 #
-#                                                                           #
-# Allocation, not derivation: the username hash only picks where to start   #
-# looking, and the first free slot is that user's uid from then on.         #
-#                                                                           #
-# Backups carry no authoritative identity; restores allocate fresh. What    #
-# makes that work is tar resolving ownership by NAME on extract - create    #
-# the account first, unpack second, and files land on the new uid by        #
-# themselves (measured: uid 5001 -> 5099 once the name maps there).         #
-#                                                                           #
-# Therefore: h-backup-user must NEVER gain --numeric-owner, which pins the  #
-# archived numbers and kills this. A restore under a different username has #
-# no local name to resolve to and is the one case still needing a chown.    #
-#                                                                           #
-# Layout: customers in the odd thousands (11000-41999), each companion in   #
-# the block below (10000-40999). Subordinate ranges are disjoint by         #
-# construction - overlap would let one customer own files that appear as    #
-# internal ids in another's containers.                                     #
-#===========================================================================#
+# Panel user identity: the username hash only picks where to start looking, the first free slot is the user's uid.
+# Restores allocate fresh and rely on tar resolving ownership by NAME, so h-backup-user must NEVER gain --numeric-owner.
+# Customers sit in the odd thousands, each docker companion in the block below; subordinate ranges must stay disjoint.
 
 IDENTITY_BAND_START=11000
 IDENTITY_BLOCK=1000
@@ -3497,9 +3333,8 @@ identity_uid_from_k() {
 
 identity_sub_base_from_k() { echo $((IDENTITY_SUB_START + $1 * IDENTITY_SUB_SIZE)); }
 
-# Inverse of identity_uid_from_k. Nothing stores the slot, so enabling Docker for an
-# existing customer recovers it from the uid to place the subordinate range. Empty when
-# the uid is not a customer slot (a companion uid lands in the gap and is rejected).
+# Inverse of identity_uid_from_k, to place the subordinate range when Docker is enabled later: nothing stores the slot.
+# Empty when the uid is not a customer slot.
 identity_k_from_uid() {
 	local uid="$1" d b r
 	[ "$uid" -ge "$IDENTITY_BAND_START" ] 2> /dev/null || return 1
@@ -3510,8 +3345,7 @@ identity_k_from_uid() {
 	echo $((b * IDENTITY_BLOCK + r))
 }
 
-# Both blocks: a free customer uid over an occupied companion block would only break
-# "enable Docker" later, when moving the account is no longer cheap.
+# Both blocks: over an occupied companion block, "enable Docker" would break once moving the account is no longer cheap.
 _identity_slot_free() {
 	local uid="$1"
 	getent passwd "$uid" > /dev/null 2>&1 && return 1
@@ -3537,10 +3371,8 @@ identity_allocate() {
 	return 1
 }
 
-# Where a release comes from, for anything that runs on an installed box. install.sh keeps its own
-# copy because it resolves a release before this tree exists; the smoke holds the two mirror literals
-# against each other.
-# RELEASE_BRANCH is `release` for the newest tag or a vX.Y pin. There are no channels.
+# Where a release comes from. install.sh keeps its own copy, as it runs before this tree exists; the smoke compares the
+# two mirror literals. RELEASE_BRANCH is `release` for the newest tag or a vX.Y pin; there are no channels.
 
 RELEASE_REPO="HestiaRE/Hestia"
 RELEASE_API="https://api.github.com/repos/$RELEASE_REPO"
@@ -3561,10 +3393,8 @@ release_get() {
 	curl -fsSL --connect-timeout 15 --max-time 600 "$@" "$mirror$path"
 }
 
-# The test override. One URL, taken as given, instead of resolving a tag against the release source.
-# It stops at the download: the tag functions below never consult it, so `--check` keeps asking the
-# real source and the panel flag keeps meaning what it says. The token goes into a header, never into
-# the URL, where a proxy log would keep it. Nothing writes it down, it lives in the environment only.
+# The test override: one URL, taken as given for the download only, so --check and the panel flag keep asking the real
+# source. The token goes into a header, never into the URL, where a proxy log would keep it.
 release_override_url() { printf '%s' "${HESTIA_RELEASE_URL:-}"; }
 
 # $1 = "" for the tarball or ".sha256" for its checksum, $2 = destination, $3 = the tag (ignored when

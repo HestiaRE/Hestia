@@ -2,7 +2,7 @@
 
 #===========================================================================#
 #                                                                           #
-# Hestia Control Panel - Domain Function Library                            #
+# Hestia Control Panel - Database Function Library                          #
 #                                                                           #
 #===========================================================================#
 
@@ -124,9 +124,9 @@ mysql_dump() {
 	rm -f "$err"
 }
 
-# psql_env HOST [TLS]: the connection settings every psql here shares. A remote host gets verify-full unless TLS=no,
-# else libpq falls back to plaintext unasked; the CA bundle as libpq 15 (Debian 12) lacks sslrootcert=system.
-# PGDATABASE: libpq would take the admin's name instead.
+# psql_env HOST [TLS]: the connection settings every psql here shares. A remote host gets verify-full unless TLS=no, or
+# libpq falls back to plaintext unasked. The CA bundle by path, as libpq 15 lacks sslrootcert=system. PGDATABASE, or
+# libpq takes the admin's name.
 psql_env() {
 	export PGDATABASE=postgres PGCONNECT_TIMEOUT=10
 	case "$1" in
@@ -194,9 +194,9 @@ psql_value() {
 	rm -f "$_tmp"
 }
 
-# psql_owner_apply DATABASE ROLE: hand every object to the role the record names; dumps carry no owner (-O) and
-# imports run as admin. Not REASSIGN OWNED BY, it would take the admin's extensions too; dependent objects follow.
-# NOT covered: extensions, event triggers, large objects, default privileges, grants to other roles (-x drops them).
+# psql_owner_apply DATABASE ROLE: hand every object to the role, as dumps carry no owner and imports run as admin. Not
+# REASSIGN OWNED BY, which takes the admin's extensions too. NOT covered: extensions, event triggers, large objects,
+# default privileges, grants to other roles.
 psql_owner_apply() {
 	local _db="$1" _role="$2" _tmp _err _rc
 	if [ -z "$_db" ] || [ -z "$_role" ]; then
@@ -573,9 +573,9 @@ db_record_field() {
 	[[ " $1" =~ \ $2=\'([^\']*)\' ]] && printf '%s' "${BASH_REMATCH[1]}"
 }
 
-# db_user_in_use DBUSER TYPE HOST [SELF_DB] [IGNORE_DBS]: does another record of this customer hold DBUSER in a
-# slot? TYPE/HOST '*' match any. rc 0 in use, 1 free, 2 cannot tell; callers drop a user only on 1, so a doubt keeps
-# it. SELF_DB must be seen: a file without the caller's own record is not the one it thinks it is reading.
+# db_user_in_use DBUSER TYPE HOST [SELF_DB] [IGNORE_DBS]: does another record of this customer hold DBUSER in a slot?
+# '*' matches any TYPE or HOST. rc 0 in use, 1 free, 2 cannot tell; callers drop a user only on 1. SELF_DB must be among
+# the records read, or it is the wrong file.
 db_user_in_use() {
 	local u="$1" type="$2" host="$3" self="${4:-}" ignore=" ${5:-} " line db seen='' found=''
 	[ -n "$u" ] && [ -r "$USER_DATA/db.conf" ] || return 2
@@ -626,9 +626,8 @@ db_user_foreign() {
 	return 1
 }
 
-# db_name_foreign DB USER: does another customer's record hold the database name DB? rc 2 when USER's own directory
-# was not among those read: a set without it is not the one this was asked about. Records only, the server's own
-# names are pgsql_object_exists' and mysql_user_exists' part.
+# db_name_foreign DB USER: does another customer's record hold the name DB? rc 2 when USER's own directory was not among
+# those read. Records only; the server's own names are pgsql_object_exists' and mysql_user_exists' part.
 db_name_foreign() {
 	local dir seen=''
 	for dir in "$CONF_DIR"/users/*/; do
@@ -644,9 +643,8 @@ db_name_foreign() {
 	return 1
 }
 
-# db_namespace_foreign NAME USER: is the pgsql NAME inside the name space of another customer? A name belongs to
-# the longest customer name that prefixes it with '_': a_b_x is customer a_b's, so customer a may not create it.
-# rc 2 as in db_name_foreign.
+# db_namespace_foreign NAME USER: is the pgsql NAME another customer's? It belongs to the longest customer name that
+# prefixes it with '_': a_b_x is customer a_b's, so customer a may not create it. rc 2 as in db_name_foreign.
 db_namespace_foreign() {
 	local dir other seen=''
 	for dir in "$CONF_DIR"/users/*/; do
@@ -758,9 +756,8 @@ mysql_db_privs() {
 	mysql_query "SHOW GRANTS FOR \`$1\`@\`$3\`" | sed -n "s/^GRANT \(.*\) ON \`$re\`\.\* TO .*/\1/p"
 }
 
-# mysql_grant_slot DBUSER DB RO: RO 'yes' read-only, else full rights. GRANT before REVOKE keeps SELECT through the
-# switch; rc 1 unless SHOW GRANTS reads back exactly that. Both hosts always run: a stop after the first would leave
-# the second's old grant standing.
+# mysql_grant_slot DBUSER DB RO: GRANT before REVOKE keeps SELECT through the switch; rc 1 unless SHOW GRANTS reads back
+# exactly that. Both hosts always run, or the second's old grant stays.
 mysql_grant_slot() {
 	local h p g rc=0 grant='ALL' want='ALL PRIVILEGES'
 	g=$(mysql_db_grant "$2")
@@ -1098,10 +1095,9 @@ delete_pgsql_user() {
 	psql_query "$query" > /dev/null
 }
 
-# The Debian default "local all all peer" compares the role with the OS user behind the socket, which a Hestia role
-# (<user>_<db>) never is, so a customer's container could not log in over the socket. A password instead, as over
-# TCP; "local all postgres peer" above it stays. Only the default line is replaced, a line changed by hand stays.
-# Runs at install and from the update, so it always returns 0.
+# Debian's "local all all peer" compares the role with the OS user behind the socket, so a customer's container could
+# not log in over it: a password instead, as over TCP. Only the default line is replaced, not one changed by hand. Runs
+# at install and from the update, so it always returns 0.
 pgsql_hba_local_password() {
 	local f keep ver cl rules line='local   all             all                                     peer'
 	for f in /etc/postgresql/*/*/pg_hba.conf; do

@@ -74,14 +74,9 @@ rebuild_user_conf() {
 		$CONF_DIR/packages/$PACKAGE.sh "$user" "$CONTACT" "$NAME"
 	fi
 
-	# Rebuild user. Every caller is a rebuild or restore path, so the account usually exists and
-	# useradd only fails - silently here, but it still writes a failure line to syslog per user.
-	# Creating for real (restore onto a fresh host) allocates a free slot in the panel
-	# band (#388). The archived uid is deliberately ignored: tar resolves ownership by
-	# name on extract, and this runs BEFORE the unpack, so the files land here by
-	# themselves. An existing account keeps its uid.
-	# From the record, never the caller's environment: SHELL is a registry key that
-	# sanitize_config_file unsets.
+	# Every caller is a rebuild or restore, so the account usually exists; a new one gets a free slot in the panel band.
+	# The archived uid is ignored: tar resolves ownership by name, and this runs BEFORE the unpack. SHELL from the
+	# record, never the environment: it is a registry key that sanitize_config_file unsets.
 	shell=$(resolve_login_shell "$(sed -n "s/^SHELL='\(.*\)'$/\1/p" "$USER_DATA/user.conf" | head -n1)")
 	if ! id "$user" > /dev/null 2>&1; then
 		local user_uid alias_name
@@ -121,9 +116,7 @@ rebuild_user_conf() {
 	# Update user shell
 	/usr/bin/chsh -s "$shell" "$user" &> /dev/null
 
-	# Keep the user on the SSH AllowUsers allowlist - restore/rebuild bypasses
-	# h-add-user, so without this a restored user is missing from an active AllowUsers
-	# line and silently locked out of SSH/SFTP after the restore (#412)
+	# A rebuild bypasses h-add-user, so without this a restored user is missing from an active AllowUsers line.
 	manage_sshd_allowusers add "$user"
 
 	# The record may come from an archive: only a crypt hash is set, anything else locks the account.
@@ -203,19 +196,15 @@ rebuild_user_conf() {
 		$HOMEDIR/$user/.npm \
 		$HOMEDIR/$user/.wp-cli
 
-	# project id BEFORE any restore unpacks: everything created below inherits;
-	# for a pre-arming tree this is the one-time migration (#211)
+	# project id BEFORE any restore unpacks: everything created below inherits it
 	# shellcheck source=/usr/local/hestia/include/quota.sh
 	declare -F quota_project_assign > /dev/null 2>&1 || source "$HESTIA/include/quota.sh"
 	quota_project_assign "$user"
 
 	$BIN/h-add-user-sftp-jail "$user"
 
-	# Rebuild the file manager pool + vhost if the user had it enabled (#419). Restore
-	# bypasses h-add-user-filemanager, so without this a restored user keeps the flag +
-	# panel menu but has no working FM - the same lockout class as AllowUsers above.
-	# Guarded on the secret so it is a no-op when the module is not installed here (a
-	# later h-add-sys-filemanager reactivates the saved flag).
+	# A restore bypasses h-add-user-filemanager, so without this the user keeps the flag but has no file manager. Keyed
+	# on the secret: a no-op when the module is not installed, and h-add-sys-filemanager reactivates the flag later.
 	if [ "$FILE_MANAGER" = "yes" ] && [ -s /etc/hestia/conf/.filemanager.key ]; then
 		$BIN/h-add-user-filemanager "$user" > /dev/null 2>&1 || true
 	fi
@@ -240,7 +229,7 @@ rebuild_user_conf() {
 		fi
 		mkdir -p $HOMEDIR/$user/conf/web/$domain
 		home_dir_own "$user" web "root:$user" 751 || return 1
-		# As h-add-user: only the user's own FPM pools use it, and 771 let every local user through (#1137).
+		# As h-add-user: only the user's own FPM pools use it, and 771 would let every local user through.
 		home_dir_own "$user" tmp "$user:$user" 700 || return 1
 		if [ "$create_user" = "yes" ]; then
 			$BIN/h-rebuild-web-domains $user $restart
@@ -305,8 +294,7 @@ rebuild_web_domain_conf() {
 		return 1
 	fi
 	is_ip_valid $IP
-	# v6 is SOFT here: empty IP6 adopts the default (auto-assign reaches existing domains
-	# through rebuild), a vanished object renders without v6 plus a warning - no abort.
+	# v6 is SOFT: an empty IP6 adopts the default, a vanished object renders without v6 and warns.
 	local_ip6="$IP6"
 	if [ "$local_ip6" = 'none' ]; then
 		local_ip6=''
@@ -389,8 +377,7 @@ rebuild_web_domain_conf() {
 		if [ ! -d "$ssl_file_dir" ]; then
 			mkdir -p $ssl_file_dir
 		fi
-		# SSL vhost comes from the merged template's SSL block, rendered by the .tpl call above
-		# when SSL='yes' (#593) - no separate .stpl render
+		# The .tpl call above rendered the SSL block of a merged template when SSL='yes', so no separate .stpl here.
 		cp -f $USER_DATA/ssl/$domain.crt \
 			$HOMEDIR/$user/conf/web/$domain/ssl/$domain.crt
 		cp -f $USER_DATA/ssl/$domain.key \
@@ -403,13 +390,9 @@ rebuild_web_domain_conf() {
 		fi
 	fi
 
-	# The switches below re-render their fragment by calling delete and then add. Every add half
-	# refuses on a suspended domain (is_object_unsuspended) while the delete half has ALREADY
-	# written 'no' into the record - so suspending a domain silently turned its forced HTTPS and
-	# its HSTS off, printed "is suspended", and unsuspending did not bring either back. A suspended
-	# domain renders the suspend template, which includes the fragments that are there unchanged
-	# (IncludeOptional .../forcessl.conf*), so the correct move is to leave them alone until the
-	# domain is unsuspended - the unsuspend rebuild re-renders them with the record intact.
+	# The switches re-render by delete then add, and every add refuses on a suspended domain once the delete has written
+	# 'no' into the record. The suspend template includes the fragments as they are, so they stay until the unsuspend
+	# rebuild.
 	if [ "$SUSPENDED" != 'yes' ]; then
 		# Refresh HTTPS redirection if previously enabled
 		if [ "$SSL_FORCE" = 'yes' ]; then
@@ -433,23 +416,14 @@ rebuild_web_domain_conf() {
 			$BIN/h-add-web-domain-cache $user $domain "$PROXY_CACHE_DURATION"
 		fi
 
-		# Re-apply directory listing (apache Options -Indexes flip lives only in the
-		# regenerated vhost, so without this the rebuild resets it to the template default).
-		# The suspend template hardcodes -Indexes, so there is nothing to re-apply there either.
+		# The flip lives only in the regenerated vhost, so without this the rebuild resets it to the template default.
 		if [ "$DIR_LIST" = 'yes' ]; then
 			$BIN/h-change-web-domain-dirlist $user $domain on no yes
 		fi
 	fi
 
-	# THREE writers run while suspended too, and they are outside the block above on purpose. What
-	# separates them from the switches inside it: each derives its fragment from the record and
-	# writes or removes it, so none can refuse and none can leave the record saying something the
-	# disk does not. http3 is additionally capability-gated (#613), which is why it reconciles here
-	# rather than through a delete+add of the loudly-refusing command.
-	#
-	# The suspend templates take part: they include the bot-limit and CrowdSec fragments and the
-	# forced-SSL one. The http3 fragment they do NOT include, so while suspended it is kept in step
-	# but unused, and the normal template picks it up again on unsuspend.
+	# These three run while suspended too, outside the block above on purpose: each writes or removes its fragment from
+	# the record, so none can refuse and leave the record wrong. The suspend templates include all but the http3 one.
 	apply_web_http3_config
 
 	# CrowdSec Layer A (ban -> 403, nginx-only) + the server-native Layer-B bot rate-limit
@@ -459,7 +433,7 @@ rebuild_web_domain_conf() {
 	type botpolicy_render_domain_fragment > /dev/null 2>&1 || source "$HESTIA/include/domain.sh"
 	botpolicy_render_domain_fragment "$user" "$domain"
 
-	# Adding proxy configuration (merged template renders both blocks into one .conf, #593)
+	# Adding proxy configuration (a merged template renders both blocks into one .conf)
 	if [ -n "$PROXY_SYSTEM" ] && [ -n "$PROXY" ]; then
 		conf="$HOMEDIR/$user/conf/web/$domain/$PROXY_SYSTEM.conf"
 		add_web_config "$PROXY_SYSTEM" "$PROXY.tpl"
@@ -499,11 +473,8 @@ rebuild_web_domain_conf() {
 	else
 		shell=$FTP_SHELL
 	fi
-	# Same delete-then-add shape as the switches above, and the same outcome while suspended:
-	# h-delete-web-domain-ftp strips the account from the record and h-add-web-domain-ftp then
-	# refuses, so a restored suspended domain came back with FTP_USER empty and no account. Skipped
-	# here, the record keeps the account and the unsuspend rebuild creates it (the loop fires on
-	# absence from /etc/passwd, which is exactly the state it is in).
+	# Delete then add as above, so skipped while suspended: the record keeps the account and the unsuspend rebuild
+	# creates it, since the loop fires on its absence from /etc/passwd.
 	local -a _ftp_user_list
 	local _ftp_i=0 _ftp_i_now _ftp_users="$FTP_USER" _ftp_md5s="$FTP_MD5" _ftp_paths="$FTP_PATH" _ftp_hash
 	IFS=: read -ra _ftp_user_list <<< "$_ftp_users"
@@ -552,8 +523,8 @@ rebuild_web_domain_conf() {
 			[ -n "$auth_user" ] || continue
 			position=$(tr ':' '\n' <<< "$AUTH_USER" | grep -nxF -- "$auth_user" | head -n1 | cut -d: -f1)
 			auth_hash=$(tr ':' '\n' <<< "$AUTH_HASH" | grep -n '' | grep "^$position:" | cut -f 2 -d :)
-			# The two lists are joined by position and can arrive out of step. A line with no hash
-			# never matches, and this file is the only source - writing it shuts the domain.
+			# The two lists are joined by position and can arrive out of step. A line with no hash never matches, and as
+			# this file is the only source, writing it shuts the domain.
 			if [ -z "$auth_hash" ]; then
 				auth_nohash="$auth_nohash $auth_user"
 				continue
@@ -563,8 +534,7 @@ rebuild_web_domain_conf() {
 		[ -n "$auth_nohash" ] \
 			&& echo "Warning!: $domain: the record names http auth account(s)$auth_nohash with no password hash - left out of the password file, which is otherwise kept as it is"
 
-		# Paths only, so it is safe to correct even when no account can be written - the archive
-		# delivers a usable password file at the right place.
+		# Paths only, so it is safe even when no account can be written: the archive delivers a usable password file.
 		web_httpauth_fragments "$user" "$domain" && restart_required='yes'
 		# Only where the record can fill it. Compared first, so an idle rebuild causes no restart.
 		if [ -n "$htpasswd_want" ] && [ "$htpasswd_want" != "$(cat "$htpasswd" 2> /dev/null)" ]; then
@@ -687,18 +657,9 @@ rebuild_mail_domain_conf() {
 			touch $HOMEDIR/$user/conf/mail/$domain/reject_spam
 		fi
 
-		# Adding dkim. The missing key is a NAMED failure, not a stderr line: the record says the
-		# domain signs, exim finds no dkim.pem and signs nothing, and the DNS TXT record - which
-		# lives on a nameserver we do not run and nobody edits during a restore - keeps announcing
-		# a key. Every message then fails DKIM instead of merely being unsigned. There is also no
-		# generating a replacement here: a new key would not match the published one either.
-		#
-		# check_result ENDS the calling script, so what this costs depends on the caller, measured:
-		# h-rebuild-mail-domain returns non-zero for that one domain; h-rebuild-mail-domains runs
-		# each domain as its own process, so the loop continues and only the broken one is skipped
-		# (that command now reports the failure instead of exiting 0); h-restore-user collects it
-		# and finishes the rest. Nothing aborts a run halfway - deliberately, because on a live box
-		# the drift is one domain and the other domains still need their rebuild.
+		# A missing key is a NAMED failure: the record and the published DNS say the domain signs, so every message
+		# would fail DKIM instead of being unsigned, and a new key would not match the published one. check_result ends
+		# the calling script, but the callers run each domain on its own, so only the broken one is skipped.
 		if [ "$DKIM" = 'yes' ]; then
 			if [ ! -f "$USER_DATA/mail/$domain.pem" ]; then
 				check_result "$E_NOTEXIST" "$domain has DKIM='yes' but no private key ($USER_DATA/mail/$domain.pem); the published TXT record would announce a key nothing signs with"
@@ -724,8 +685,7 @@ rebuild_mail_domain_conf() {
 				"$U_SMTP_RELAY_PORT" "$(record_value_decode "$U_SMTP_RELAY_USERNAME")" "$(record_value_decode "$U_SMTP_RELAY_PASSWORD")"
 		fi
 
-		# Rebuild SMTP relay exclude list (recipient domains delivered
-		# directly via DNS/MX - exim router bypass_smtp_relay)
+		# The recipient domains delivered directly by the exim router bypass_smtp_relay.
 		if [ -n "$U_SMTP_RELAY_EXCLUDE" ]; then
 			echo "$U_SMTP_RELAY_EXCLUDE" | tr ',' '\n' \
 				> $HOMEDIR/$user/conf/mail/$domain/smtp_relay_exclude
@@ -837,10 +797,8 @@ rebuild_mail_domain_conf() {
 		home_run "$user" "mail/$domain_idn" -- chmod 770 . && home_run "$user" "mail/$domain_idn" -- chown -h "$user:mail" .
 	fi
 
-	# Add missing SSL configuration flags to existing domains
-	# for per-domain SSL migration
-	# -F + full DOMAIN='..' anchor: a wildcard dot would find aXb.com's flags and skip its
-	# own, and an unanchored pattern could match inside another record's CATCHALL value
+	# Missing SSL flags on existing domains. -F and the full DOMAIN='..': a dot as wildcard would find aXb.com's flags,
+	# and an unanchored pattern could match inside another record's CATCHALL value.
 	sslcheck=$(grep -F "DOMAIN='$domain'" $USER_DATA/mail.conf | grep SSL)
 	if [ -z "$sslcheck" ]; then
 		sed -i "s|DOMAIN='${domain//./\\.}'|DOMAIN='$domain' SSL='no' LETSENCRYPT='no'|" $USER_DATA/mail.conf

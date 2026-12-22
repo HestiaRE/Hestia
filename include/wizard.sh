@@ -1,41 +1,26 @@
 #!/bin/bash
 
-# ======================================================== #
+# HestiaRE install wizard: manifest-driven whiptail (bash fallback) that writes the recipe $CONF_DIR/install.conf.
+# install.sh calls it; standalone it regenerates the recipe, then run h-install-hestia (or: hestia install).
 #
-# HestiaRE Installer - Interactive Configuration Wizard
-#
-# Manifest-driven whiptail (with bash fallback) Q&A that writes the install
-# recipe to $CONF_DIR/install.conf. Called by install.sh after the release
-# tarball is extracted, and also runnable standalone to regenerate the recipe:
-#
-#   bash /usr/local/hestia/include/wizard.sh                # full interactive
-#   bash /usr/local/hestia/include/wizard.sh --preset=standard   # fasttrack
-#   bash /usr/local/hestia/include/wizard.sh --preset=standard --auto --port=9443
-#   bash /usr/local/hestia/include/wizard.sh --preset=standard --auto --locale=en_US.UTF-8
+#   bash /usr/local/hestia/include/wizard.sh                        # full interactive
+#   bash /usr/local/hestia/include/wizard.sh --preset=standard      # fasttrack
+#   bash /usr/local/hestia/include/wizard.sh --preset=standard --auto --port=9443 --locale=en_US.UTF-8
 #   bash /usr/local/hestia/include/wizard.sh --os=debian-bookworm
-#
-# After it writes install.conf, run the installer:
-#   h-install-hestia      (or: hestia install)
-#
-# ======================================================== #
 
 set -euo pipefail
 
-# ── Constants ──────────────────────────────────────────────
-# The wizard runs standalone at install time, before hestia.env/main.sh exist,
-# so define the instance-config root here (main.sh carries the same fallback).
+# Runs before hestia.env and main.sh exist; main.sh carries the same fallback.
 CONF_DIR="${CONF_DIR:-/etc/hestia}"
 INSTALL_CONF="$CONF_DIR/install.conf"
 INSTALL_DIR="${HESTIA:-/usr/local/hestia}"
 MANIFEST="${INSTALL_DIR}/share/manifest.json"
 LOG_DIR="/var/log/hestia"
 
-# Shared install-time helpers (add_sury_repo, …). Sourcing only defines
-# functions - no side effects - so it is safe in the standalone wizard too.
+# Only defines functions, so it is safe in the standalone wizard too.
 # shellcheck source=include/helper.sh
 [ -f "${INSTALL_DIR}/include/helper.sh" ] && . "${INSTALL_DIR}/include/helper.sh"
 
-# ── State ──────────────────────────────────────────────────
 HAS_WHIPTAIL=false
 OS=""
 INSTALL_PROFILE=""
@@ -50,7 +35,6 @@ TOOLS_SELECTION=""
 FORCE=false
 declare -A COMP_VALUES
 
-# ── Argument parsing ───────────────────────────────────────
 for _arg in "$@"; do
 	case $_arg in
 		--os=*) OS="${_arg#*=}" ;;
@@ -64,7 +48,6 @@ for _arg in "$@"; do
 	esac
 done
 
-# ── NEWT_COLORS branding ───────────────────────────────────
 export NEWT_COLORS='
 root=,black
 window=white,black
@@ -81,7 +64,7 @@ compactbutton=black,green
 label=white,black
 '
 
-# ── OS detection (fallback when --os not given) ────────────
+# Fallback when --os is not given.
 fn_detect_os() {
 	[ -z "$OS" ] || return 0
 	[ -f /etc/os-release ] || {
@@ -103,10 +86,6 @@ fn_detect_os() {
 }
 
 mq() { jq -r "$@" "$MANIFEST"; }
-
-# ════════════════════════════════════════════════════════════
-# Manifest load + schema sanity check
-# ════════════════════════════════════════════════════════════
 
 fn_manifest_load() {
 	[ -f "$MANIFEST" ] || {
@@ -136,12 +115,7 @@ fn_manifest_load() {
 	}
 }
 
-# ════════════════════════════════════════════════════════════
-# TUI helpers - whiptail with bash fallback
-# ════════════════════════════════════════════════════════════
-
-# Box width follows the content: the fixed 72 columns simply cut off a longer "label - description",
-# and the text that vanished was the part explaining the option (#333).
+# Box width follows the content: a fixed one cuts off the end of a row, the part that explains the option.
 _wt_width() {
 	local stride="$1" text="$2"
 	shift 2
@@ -158,7 +132,7 @@ _wt_width() {
 	local cols="${COLUMNS:-}"
 	[[ "$cols" =~ ^[0-9]+$ ]] && [ "$cols" -gt 0 ] || cols=$(tput cols 2> /dev/null || echo 80)
 	local w=$((max + 14))
-	# 100 is a reading limit, not a terminal one - a very wide terminal should not stretch the text.
+	# 100 is a reading limit, not a terminal one.
 	[ "$w" -gt 100 ] && w=100
 	[ "$w" -gt $((cols - 4)) ] && w=$((cols - 4))
 	[ "$w" -lt 60 ] && w=60
@@ -267,9 +241,8 @@ _wt_checklist() {
 			echo "${defaults[*]:-}"
 			return 0
 		fi
-		# Map numbers back to tags, as _wt_radiolist already did. The raw line used to be passed on,
-		# and the group screens match by LABEL - so a numeric answer deselected the whole screen in
-		# silence (measured: "2 3" in the PHP list reached install.conf as the literal "2 3").
+		# Map numbers back to tags, as _wt_radiolist does: the group screens match by LABEL, so a raw number deselects
+		# the whole screen in silence.
 		local -a picked=() unknown=() toks=()
 		local tok t
 		read -ra toks <<< "$_i"
@@ -294,11 +267,7 @@ _wt_checklist() {
 	fi
 }
 
-# ════════════════════════════════════════════════════════════
-# Pre-questions (before preset, always asked)
-# ════════════════════════════════════════════════════════════
-
-# Refused HERE, before the first write: by installer time the box is already half built (#730).
+# Refused HERE, before the first write: by installer time the box is already half built.
 fn_check_panel_port() {
 	local port="$1" reason holder current=''
 	if ! declare -F panel_port_refusal > /dev/null; then
@@ -350,10 +319,8 @@ fn_pre_question_default() {
 	esac
 }
 
-# Driven by .pre_questions, where the id IS the install.conf key - fn_write_install_conf loops over
-# the same list, so a question added to the manifest is asked AND written. It used to be neither:
-# the array was validated for existence and then never read, while the four prompts, their order
-# and the port default stood a second time in this file (#886).
+# Driven by .pre_questions, where the id IS the install.conf key; fn_write_install_conf loops over the same list, so a
+# question added to the manifest is asked AND written.
 fn_ask_pre_questions() {
 	local -a pq=()
 	readarray -t pq < <(mq '.pre_questions[] | select(.stage == "pre_preset") | .id')
@@ -412,10 +379,6 @@ fn_ask_pre_questions() {
 	fn_check_panel_port "$HESTIA_PANEL_PORT"
 }
 
-# ════════════════════════════════════════════════════════════
-# Preset selection
-# ════════════════════════════════════════════════════════════
-
 fn_ask_preset() {
 	if [ -n "$FASTTRACK_PRESET" ]; then
 		INSTALL_PROFILE="$FASTTRACK_PRESET"
@@ -439,14 +402,8 @@ fn_ask_preset() {
 	}
 }
 
-# ════════════════════════════════════════════════════════════
-# Dynamic version discovery
-# ════════════════════════════════════════════════════════════
-
-# The offered set is the INTERSECTION of what Sury ships and what the release supports
-# (manifest php_supported - the same list h-add-web-php validates against). Sury publishes
-# pre-release builds (8.6 before GA), so availability alone offered versions the installer
-# then refused (#688). The manifest list doubles as the no-Sury fallback: one source.
+# What Sury ships AND the release supports (manifest php_supported, as in h-add-web-php): Sury also publishes
+# pre-release builds, which the installer refuses. The manifest list is the fallback without Sury.
 fn_php_supported_list() {
 	mq '.software_versions.php_supported[]' | sort -Vr | tr '\n' ' ' | sed 's/ $//'
 }
@@ -497,11 +454,8 @@ fn_discover_mariadb_version() {
 	echo "[ * ] OS MariaDB version: $OS_MARIADB_VERSION"
 }
 
-# Panel/reference PHP = the OS default (#191), derived via the shared
-# os_default_php (Sury-filtered). Hard errors instead of fallbacks: a wrong
-# reference here means the installer pins the panel to a version the OS never
-# shipped, and an unsupported one dies later in h-add-web-php anyway - say it
-# here, with the fix.
+# The panel PHP is the OS default (os_default_php). Hard errors instead of fallbacks: a wrong one pins the panel to a
+# version the OS never shipped.
 fn_derive_reference_php() {
 	REFERENCE_PHP=$(os_default_php)
 	if [ -z "$REFERENCE_PHP" ]; then
@@ -526,10 +480,6 @@ fn_pre_discovery() {
 	fn_discover_mariadb_version
 }
 
-# ════════════════════════════════════════════════════════════
-# default_rule - PHP version selection
-# ════════════════════════════════════════════════════════════
-
 fn_apply_default_rule() {
 	local rule="$1"
 	local -a versions
@@ -545,10 +495,6 @@ fn_apply_default_rule() {
 	fi
 	echo "${result[*]:-}"
 }
-
-# ════════════════════════════════════════════════════════════
-# Component helpers
-# ════════════════════════════════════════════════════════════
 
 fn_component_default() {
 	local id="$1" preset="$2"
@@ -582,8 +528,6 @@ fn_eval_condition() {
 	esac
 }
 
-# ── Shared value helpers ────────────────────────────────────
-
 fn_normalize_list() {
 	local raw="${1//\"/}"
 	local -a parts=()
@@ -606,11 +550,9 @@ fn_tools_default_for_preset() {
 	TOOLS_SELECTION=$(fn_normalize_list "${defs[*]:-}")
 }
 
-# ── Question dispatchers ────────────────────────────────────
-
 _ask_radio() {
 	local id="$1" question="$2" default_val="$3"
-	# options: plain strings or { value, label, description }; store .value, show "label - description"
+	# options: plain strings or { value, label, description }; stored is .value, shown "label, description"
 	local -a items=()
 	local value text
 	while IFS=$'\t' read -r value text; do
@@ -665,7 +607,7 @@ _ask_checklist() {
 			[ -n "$selected" ] && read -ra default_opts <<< "$selected"
 		fi
 	else
-		# options: plain strings or { value, label, description } - the same contract as radio
+		# the same option contract as radio
 		local opt_value opt_text
 		while IFS=$'\t' read -r opt_value opt_text; do
 			all_opts+=("$opt_value")
@@ -682,7 +624,7 @@ _ask_checklist() {
 			readarray -t default_opts < <(echo "$default_val" | jq -r '.[]?' 2> /dev/null || echo "$default_val" | tr ' ' '\n')
 		fi
 	fi
-	# reference PHP is always installed by the installer - keep it out of the checklist, show a note
+	# the reference PHP is always installed, so it is a note and not a row
 	local text="$question"
 	if [ "$dynamic_source" = "sury_repo_metadata" ]; then
 		local ref="$REFERENCE_PHP"
@@ -729,9 +671,8 @@ _ask_version_select() {
 	while IFS=$'\x1f' read -r value source label_tmpl descr; do
 		local display_val display_label state="OFF"
 		if [ "$value" = "__os__" ]; then
-			# show the resolved OS version as the tag (+ "(OS default)" suffix to
-			# avoid collision with an external option of the same number); mapped
-			# back to the __os__ sentinel after selection so the source survives
+			# the resolved OS version as the tag, with a suffix against an external option of the same number; mapped
+			# back to the __os__ sentinel after selection
 			has_os=1
 			display_val="${label_tmpl/\{version\}/$OS_MARIADB_VERSION}"
 			display_label="${descr:-distribution package}"
@@ -778,8 +719,6 @@ _ask_tools_selection() {
 	_sel=$(_wt_checklist "HestiaRE - Tools" "$question" "${items[@]}")
 	TOOLS_SELECTION=$(fn_normalize_list "$_sel")
 }
-
-# ── Fasttrack value derivation (no prompts) ─────────────────
 
 fn_fasttrack_value() {
 	local id="$1" type="$2"
@@ -834,8 +773,6 @@ fn_fasttrack_value() {
 	if [ -n "$followup" ] && [ "${COMP_VALUES[$id]:-}" = "true" ]; then fn_tools_default_for_preset; fi
 }
 
-# ── Main component loop ─────────────────────────────────────
-
 # Render all checkbox components of a group as ONE multi-select screen, set each.
 fn_ask_group_checklist() {
 	local group="$1"
@@ -845,9 +782,8 @@ fn_ask_group_checklist() {
 	local -A lbl2id=()
 	local id
 	for id in "${cb_ids[@]}"; do
-		# has()-based, not `[$p] // empty`: jq's // treats a boolean false as absent, so a
-		# fixed_no_prompt value of false (e.g. ADDON_CROWDSEC on mailonly) would fall through and the
-		# row would still be offered. has() keys off presence, so false is honoured and the row hidden.
+		# has(), not `[$p] // empty`: jq's // takes a boolean false as absent, and a fixed_no_prompt of false would
+		# still be offered.
 		local fnp
 		fnp=$(mq --arg id "$id" --arg p "$INSTALL_PROFILE" '(.components[$id].fixed_no_prompt // {}) as $f | if ($f | has($p)) then ($f[$p] | tostring) else "" end')
 		if [ -n "$fnp" ]; then
@@ -857,10 +793,8 @@ fn_ask_group_checklist() {
 		local vis
 		vis=$(mq --arg id "$id" '.components[$id].visible_if // empty')
 		if [ -n "$vis" ]; then
-			# This screen sets every row's value at once, so a visible_if naming another row of the
-			# SAME screen can never be true - the row would just silently vanish from the wizard and
-			# land empty in install.conf (that is how the CrowdSec mesh question went missing). An authoring error,
-			# not a user one: refuse before anything is installed instead of skipping quietly.
+			# This screen sets every row at once, so a visible_if naming a row of the SAME screen is never true and the
+			# row would vanish silently. An authoring error: refuse before anything is installed.
 			local vis_key sib
 			read -r vis_key _ _ <<< "$vis"
 			for sib in "${cb_ids[@]}"; do
@@ -915,9 +849,8 @@ fn_ask_components() {
 			continue
 		fi
 
-		# derived: value mirrors another component (no prompt). Source precedes it.
-		# A preset may opt out (phpMyAdmin on mailonly). has()-based like the two sites above: jq's
-		# // reads a boolean false as absent, and every opt-out here IS false.
+		# derived: mirrors another component, which precedes it, without a prompt. A preset may opt out, always with
+		# false, hence has() again.
 		if [ "$type" = "derived" ]; then
 			local dfnp
 			dfnp=$(mq --arg id "$id" --arg p "$INSTALL_PROFILE" '(.components[$id].fixed_no_prompt // {}) as $f | if ($f | has($p)) then ($f[$p] | tostring) else "" end')
@@ -991,10 +924,6 @@ fn_ask_components() {
 	done
 }
 
-# ════════════════════════════════════════════════════════════
-# Write install.conf
-# ════════════════════════════════════════════════════════════
-
 fn_write_install_conf() {
 	mkdir -p "$(dirname "$INSTALL_CONF")"
 	chmod 700 "$(dirname "$INSTALL_CONF")"
@@ -1006,8 +935,7 @@ fn_write_install_conf() {
 		echo "# Written by include/wizard.sh - do not edit manually."
 		echo "# Re-run the wizard to change parameters."
 		echo "#"
-		# The rule below is a promise to every future reader and it has to travel with the box, because
-		# the box is the only place it can be checked. Decided at Halt 1d (#945).
+		# A promise to every future reader, so it travels with the box.
 		echo "# No update ever rewrites this file: it is the recipe, the answers given at install time."
 		echo "# So a box keeps the exact key set it was installed with, forever. A reader must therefore"
 		echo "# tolerate BOTH directions: a key it does not know (an older recipe carried keys we have"
@@ -1018,15 +946,12 @@ fn_write_install_conf() {
 		for _pq in "${pq_ids[@]}"; do echo "${_pq}=\"${!_pq}\""; done
 		echo "INSTALL_OS=\"${OS}\""
 		echo "INSTALL_PROFILE=\"${INSTALL_PROFILE}\""
-		# panel/reference PHP, derived from the OS default (#191); the installer
-		# reads this instead of a manifest pin and re-derives when hand-omitted
+		# derived from the OS default; the installer re-derives it when omitted by hand
 		echo "PHP_REFERENCE_VERSION=\"${REFERENCE_PHP}\""
 		echo ""
 		echo "# Components"
-		# A `fixed` component is not a choice, so writing a line for it only invited a reader to gate on
-		# something that is always the same (#945). They lose their line; PANEL_EXIM is the exception and
-		# says so itself with `recipe_line`, because the installer really does read it to skip the local
-		# MTA for a relay-only box. The exception lives in the manifest, not in a second list here.
+		# A `fixed` component is no choice, and a line for it would invite a reader to gate on it. The manifest names
+		# the exception with `recipe_line`: PANEL_EXIM, which the installer reads for a relay-only box.
 		local _fixed
 		for id in "${ids[@]}"; do
 			_fixed=$(mq --arg id "$id" '.components[$id] | select(.type == "fixed") | select((.recipe_line // false) | not) | "skip"')
@@ -1044,14 +969,8 @@ fn_write_install_conf() {
 		echo "# Selected utilities (from tools checklist)"
 		echo "TOOLS_SELECTION=\"${TOOLS_SELECTION:-}\""
 		echo ""
-		# Stamped here, with the rest of the file, and nowhere else. The installer used to append these two
-		# at the very END of its run, after all eight stage markers were written, and since a marker IS the
-		# sha256 of this file, appending to it invalidated every one of them. Measured on all four presets:
-		# 0 of 8 markers matched a finished install, so a re-run repeated every stage (#945).
-		# The date shifts meaning with the move and that is the honest reading: it is the date these ANSWERS
-		# were given, not the date of the first install. The installer kept the older date on a re-stamp;
-		# keeping it here would mean reading the file we are replacing, which is the one thing the wizard
-		# must not do. Nothing in the tree reads either key.
+		# Stamped here and nowhere else: a stage marker IS the sha256 of this file, so appending later invalidates them
+		# all. The date is that of the ANSWERS, not of the first install; nothing reads either key.
 		echo "# Written by the wizard, with the answers above: this file is complete when it is written."
 		echo "INSTALL_DATE=\"$(date +%F)\""
 		echo "INSTALL_VERSION=\"$(cat "${INSTALL_DIR}/VERSION" 2> /dev/null || echo dev)\""
@@ -1059,11 +978,9 @@ fn_write_install_conf() {
 	chmod 600 "$INSTALL_CONF"
 }
 
-# An installed box is not the wizard's normal ground. fn_write_install_conf REPLACES the recipe and never
-# reads the old one, so every answer not given again is gone; and because the stage markers are the sha256
-# of that file, a rewrite invalidates all eight and the next `hestia install` re-runs every stage. Keyed on
-# the STATUS version, not on the recipe: install.conf exists from the first wizard run onwards, while
-# VERSION in hestia.conf appears only once an install has actually finished (#945, E22).
+# fn_write_install_conf REPLACES the recipe, so on an installed box every answer not given again is gone and the next
+# `hestia install` re-runs every stage. Keyed on VERSION in hestia.conf, which appears only once an install has
+# finished; install.conf exists from the first wizard run on.
 fn_refuse_on_installed_box() {
 	[ "$FORCE" = true ] && return 0
 	local conf="$CONF_DIR/conf/hestia.conf" ver=''
@@ -1079,10 +996,6 @@ ERROR: this box is already installed (VERSION='$ver' in $conf).
 EOF
 	exit 1
 }
-
-# ════════════════════════════════════════════════════════════
-# Wizard entry point
-# ════════════════════════════════════════════════════════════
 
 wizard_main() {
 	[ "$(id -u)" = "0" ] || {

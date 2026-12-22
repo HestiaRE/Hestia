@@ -323,7 +323,7 @@ fw_set_src() {
 	esac
 }
 
-# The fed sets that have a cache file: CrowdSec's two and every list a rule matches. The jail sets load from banlist.conf.
+# The fed sets with a cache file: CrowdSec's two and every list a rule matches. The jail sets load from banlist.conf.
 fw_cache_sets() {
 	echo crowdsec-blacklists
 	echo crowdsec6-blacklists
@@ -515,9 +515,8 @@ fw_restrict_docker_nets() {
 	done
 }
 
-# A rule's IP_VERSION as stored, on two lines: the source, then v4, v6 or empty for both. Only a rule for any source
-# carries one, and its source literal follows it, so the record reads right; a CIDR or a list fixes its own family, so
-# a contradicting value is refused and a matching one dropped.
+# A rule's IP_VERSION as stored, on two lines: the source, then v4, v6 or empty for both. Only a rule for any source has
+# one; a CIDR or a list fixes its own family, so a contradicting value is refused and a matching one dropped.
 fw_rule_family() {
 	local src="$1" ver="$2" proto="${3:-}" fam
 	case "$ver" in
@@ -716,9 +715,9 @@ fw_set_chain_destroy() {
 	return 0
 }
 
-# The /64 of a global v6 address as hestia-mail-grace prints it, which is one spelling per network but not RFC 5952;
-# rc 1 where the address stands for itself (ULA, link-local, NAT64, Teredo, mapped). The rule of the mail grace and the
-# session pin, so a network means the same everywhere. For comparing; a record takes fw_ban6_net.
+# The /64 of a global v6 address as hestia-mail-grace prints it, so mail grace and session pin mean the same network; rc
+# 1 where the address stands for itself (ULA, link-local, NAT64, Teredo, mapped). For comparing only, a record takes
+# fw_ban6_net.
 fw_ban6_key() {
 	local net
 	net=$("$HESTIA/sbin/hestia-mail-grace" net "$1") || return 1
@@ -788,7 +787,7 @@ fw_ban_add() {
 	return 0
 }
 
-# Declared on demand, since a banlist row can name a chain that chains.conf no longer has.
+# Declared on demand, since a banlist row can name a chain that chains.conf does not have.
 fw_ban_emit() {
 	local set kind
 	# The tests of fw_jail_set_for without its substitutions: the replay emits every row, and each one is a fork.
@@ -958,12 +957,6 @@ fw_legacy_teardown() {
 	rm -f /etc/iptables.rules
 	return 0
 }
-
-#===========================================================================#
-#                                                                           #
-# Hestia Control Panel - fail2ban Function Library                          #
-#                                                                           #
-#===========================================================================#
 
 # One "configured fail2ban", shared by the installer and the addon commands. fail2ban is a CLIENT of the
 # hestia firewall: action.d/hestia.conf maps its actions onto h-*-firewall-*, so bans survive a rebuild.

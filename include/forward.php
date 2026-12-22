@@ -1,6 +1,6 @@
 <?php
 
-// The panel's forward in a mailbox's active Sieve script (#1337), in the format of the webmail that owns it, as
+// The panel's forward in a mailbox's active Sieve script, in the format of the webmail that owns it, as
 // vacation.php does for the out-of-office: Roundcube's one rule "Forward" with a redirect per target, or one Tachyon
 // forward filter per target, since its action takes one address. Only those are touched; every other byte of the
 // script is carried over. Each redirect sits under a test that keeps exim's bounce about a target in the mailbox:
@@ -36,8 +36,6 @@ function is_target(string $a): bool
 {
 	return (bool) preg_match('/^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.([A-Za-z]{2,63}|xn--[A-Za-z0-9]{2,63})$/D', $a);
 }
-
-// ---------------------------------------------------------------- Roundcube
 
 function rc_forward_rules(array $rules): array
 {
@@ -218,8 +216,6 @@ function rc_copy_require(string $pre, string $body): string
 	return $pre . $body;
 }
 
-// ---------------------------------------------------------------- Tachyon
-
 function tx_forward_blocks(array $blocks): array
 {
 	return array_keys(array_filter($blocks, fn ($b) => ($b['json']['Name'] ?? null) === RULE_NAME
@@ -374,8 +370,6 @@ function tx_forward_clear(string $s): string
 	[$head, $blocks, $tail] = tx_split($s);
 	return tx_forward_write($head, tx_forward_splice($blocks, []), $tail);
 }
-
-// ---------------------------------------------------------------- dispatch
 
 // none: no forward rule. ours: one this file writes. changed: a "Forward" rule or filter changed beyond its targets
 // and keep, or two rules of that name. Changed is still the forward in Sieve, which exim must not send a second time;

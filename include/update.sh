@@ -1,11 +1,7 @@
 #!/bin/bash
-# Update building blocks: conditions and actions behind one dispatcher, so a manifest entry is data.
-# Boundary: a guard reports, an action writes. No upd_act_* in the smoke.
-# One root, $HESTIA. The release is unpacked over the install tree before any of this runs.
-#
-# Trust: a manifest ships in the release tarball and is reviewed like any other file here, so an
-# entry may name any path. path_delete and file_copy are therefore checked for shape, never for
-# location. A deny list would read as protection it cannot give: the next path is one line away.
+# Update building blocks: conditions and actions behind one dispatcher, so a manifest entry is data. A guard reports, an
+# action writes; no upd_act_* in the smoke. A manifest is reviewed like any other file in the tarball, so path_delete
+# and file_copy are checked for shape, never for location: a deny list would only look like protection.
 
 UPDATE_ROOT="${HESTIA:-/usr/local/hestia}"
 # Higher than any version this project will carry: "every manifest, whatever the box runs".
@@ -14,16 +10,11 @@ UPD_VERSION_MAX=99999
 # shellcheck source=/usr/local/hestia/include/main.sh
 source "$UPDATE_ROOT/include/main.sh"
 
-#----------------------------------------------------------#
-# Conditions #
-#----------------------------------------------------------#
-# rc 0 true, rc 1 false, rc 2 entry is wrong. True and false silent: most are legitimately false.
-# Box decides the value, tree decides the name. Unknown in hestia.conf is a box fact, unknown in the
-# registry is a typo.
+# Conditions: rc 0 true, 1 false, 2 the entry is wrong. True and false are silent. The box decides the value, the tree
+# the name: unknown in hestia.conf is a box fact, unknown in the registry is a typo.
 
-# Anchored, never sourced: key names are prefixes of each other, and a config is not a script.
-# $1 goes into the expression unquoted on purpose: every caller passes a name the registry validated,
-# or the literal VERSION. A name that is not in the registry never reaches here.
+# Anchored, never sourced: key names are prefixes of each other, and a config is not a script. $1 is unquoted in the
+# expression, as every caller passes a name the registry validated, or the literal VERSION.
 upd_key_value() {
 	local conf="$UPDATE_ROOT/conf/hestia.conf"
 	[ -f "$conf" ] || return 1
@@ -95,8 +86,8 @@ upd_cond_path_not_link() {
 	[ -e "$1" ] && [ ! -L "$1" ]
 }
 
-# True while an account or the box default names a language the panel no longer ships (#1160). Read
-# from languages.json, which the overlay has replaced, so it holds before the dropped catalogs are deleted.
+# True while an account or the box default names a language the panel does not ship. From languages.json, which the
+# overlay has replaced, so it holds before the dropped catalogs are deleted.
 upd_cond_language_unlisted() {
 	local out
 	out=$(languages_unlisted) || {
@@ -140,9 +131,9 @@ upd_cond_mysql_wildcard_grants() {
 	[ -n "$(mysql_wildcard_grants)" ]
 }
 
-# True while the web config is behind the tenant isolation of 0.41: a PHP profile under TPL_OWN still as 0.40 shipped it,
-# an apache vhost on a customer docroot without the catch-all worker, or a pool without sys_temp_dir whose profile has
-# it. A profile the operator edited does not keep it true; web_isolation_apply names it instead.
+# True while the web config is behind the tenant isolation of 0.41: a PHP profile under TPL_OWN as 0.40 shipped it, an
+# apache vhost without the catch-all worker, or a pool without sys_temp_dir whose profile has it. An edited profile does
+# not keep it true, web_isolation_apply names it.
 upd_cond_web_isolation_behind() {
 	local known="$UPDATE_ROOT/share/updates/patches/0.41/php-templates-shipped.sha256" f u rec dom be p
 	[ -f "$known" ] || {
@@ -184,7 +175,7 @@ upd_cond_web_isolation_behind() {
 	return 1
 }
 
-# Nothing in HestiaRE runs CGI: mod_fcgid ran any executable .fcgi in a docroot as www-data, past every customer boundary.
+# Nothing in HestiaRE runs CGI, and mod_fcgid would run any executable .fcgi in a docroot as www-data.
 upd_cond_apache_cgi_present() {
 	local m
 	for m in fcgid suexec actions; do
@@ -210,9 +201,9 @@ upd_cond_customer_fpm_unit_behind() {
 	return 1
 }
 
-# docker_vhost_dotfiles_open: an apache vhost of a customer who is not suspended, rendered from the docker template
-# without the dot path exemption, so ProxyPass hands a .env to the container before hestia-dotfiles.conf sees it. Found
-# by content in the homes; a suspended customer takes it when h-unsuspend-user renders anew.
+# docker_vhost_dotfiles_open: an apache vhost from the docker template without the dot path exemption, so ProxyPass
+# hands a .env to the container before hestia-dotfiles.conf sees it. A suspended customer is left out, unsuspending
+# renders anew.
 upd_cond_docker_vhost_dotfiles_open() {
 	[ -n "$(_upd_docker_vhosts_open)" ]
 }
@@ -245,10 +236,9 @@ upd_cond_suspended_user_open() {
 	return 1
 }
 
-# mail_conf_open: a mail domain's conf/mail directory that is not root's 751, holds a file others than root may write,
-# an nginx.* or apache2.* root does not own, or another file neither root, exim nor dovecot owns. Found from the
-# directories, so a domain without a record counts as well; a home whose name is no account does not, as
-# mail_conf_perms_apply leaves it. Not covered: ssl/ (mail_ssl_modes) and a domain directory that is a link.
+# mail_conf_open: a conf/mail directory that is not root's 751, holds a file others may write, an nginx.* or apache2.*
+# root does not own, or another file of a stranger. From the directories, so one without a record counts; a home whose
+# name is no account does not. Not covered: ssl/ and a domain directory that is a link.
 upd_cond_mail_conf_open() {
 	local d u f
 	local -a incl=(\( -name 'nginx.*' -o -name 'apache2.*' \)) mine=(-user root)
@@ -314,10 +304,9 @@ upd_cond_suspend_vhost_behind() {
 	[ -n "$(_upd_suspend_vhosts_behind)" ]
 }
 
-# fpm_per_customer_behind: a domain or file manager pool of a customer still in a version master's pool.d, an installed
-# version without the customer master unit, or a customer's pool dir whose master is not enabled. Pools are found from
-# the records, so an operator's own pool in pool.d stays where it is and keeps none of this true. Not covered: a master
-# that is enabled but fails to start (the smoke names it).
+# fpm_per_customer_behind: a customer's pool still in a version master's pool.d, a version without the customer master
+# unit, or a pool dir whose master is not enabled. Pools come from the records, so an operator's own one does not count.
+# Not covered: an enabled master that fails to start, the smoke names it.
 upd_cond_fpm_per_customer_behind() {
 	local out v f u dom
 	out=$("$UPDATE_ROOT/bin/h-list-sys-php" plain 2> /dev/null) || {
@@ -411,10 +400,8 @@ upd_cond_file_differs() {
 	! cmp -s "$src" "$2"
 }
 
-# A shipped file the operator may edit (every target of h-change-sys-service-config, and the exim
-# template the addons set macros in). Copying the tree version over it destroys their work, so a
-# change arrives as a patch. Three-way on purpose: rc 0 to do, rc 1 done, rc 2 the context is gone.
-# That last one must not read as "done": it is the case where someone edited exactly this block.
+# A shipped file the operator may edit, so a change arrives as a patch: a copy would destroy their work. rc 0 to do, 1
+# done, 2 the context is gone, which must not read as "done": someone edited exactly this block.
 upd_cond_file_patch_pending() {
 	local pf="$UPDATE_ROOT/$1" tgt="$2"
 	[ -n "$1" ] && [ -n "$2" ] || {
@@ -429,9 +416,8 @@ upd_cond_file_patch_pending() {
 		echo "update: patch(1) is missing, so no patch entry can decide anything" >&2
 		return 2
 	}
-	# Not rc 1, and not file_differs' rc 0 either: a patch cannot create the file the way a copy
-	# can, so an absent target is a state this cannot decide, not one it can repair or dismiss.
-	# An entry for an optional component gates that with its own condition instead.
+	# rc 2: a patch cannot create the file as a copy can. An entry for an optional component gates that with its own
+	# condition.
 	[ -f "$tgt" ] || {
 		echo "update: $tgt does not exist, so $1 can neither apply nor be shown to have applied" >&2
 		return 2
@@ -491,9 +477,8 @@ upd_cond_file_owner_differs() {
 	return 1
 }
 
-# For a file the box generates: no tree source to compare against, so the marker is what the OLD
-# version wrote. That is what makes this false once the file has been rewritten. The path may be a
-# pattern, for a file that sits once per PHP version; true when one of the matches carries the marker.
+# For a file the box generates: the marker is what the OLD version wrote, so this is false once it has been rewritten.
+# The path may be a pattern, for a file that sits once per PHP version; true when one match carries the marker.
 upd_cond_file_contains() {
 	local f
 	[ -n "$1" ] && [ -n "$2" ] || {
@@ -569,10 +554,9 @@ upd_cond_php_ext_missing() {
 	return 1
 }
 
-# True when a file in the directory still carries a registry-secret with a real value. The mask and an
-# empty value do not count, so a store the masking emitter filled reads as clean and the entry stops
-# firing on a box that has nothing to purge. Key names come from the registry, never a list here; an
-# unreadable registry is rc 2, because "found no secret" must not stand in for "could not look".
+# True when a file in the directory carries a registry secret with a real value; the mask and an empty value do not
+# count. Key names come from the registry, and an unreadable one is rc 2: "found no secret" must not stand in for "could
+# not look".
 upd_cond_dir_has_secret_value() {
 	local k keys
 	[ -n "$1" ] || {
@@ -597,12 +581,9 @@ upd_cond_dir_has_secret_value() {
 	return 1
 }
 
-#----------------------------------------------------------#
-# Actions #
-#----------------------------------------------------------#
-# rc 0 done or already so, rc 1 could not. Validated once by upd_action; a failure stops.
-# Already right means do not write: a needless rewrite restarts a service and moves an mtime a guard reads.
-# Abort-safe: temp beside the target then rename; `dpkg --configure -a` first.
+# Actions: rc 0 done or already so, 1 could not. Validated once by upd_action; a failure stops. Already right means do
+# not write: a rewrite restarts a service and moves an mtime a guard reads. Abort-safe: temp beside the target, then
+# rename.
 
 # Can this be taken back by putting files back. "no" is where rollback becomes "restore the tarball".
 upd_action_reversible() {
@@ -614,9 +595,8 @@ upd_action_reversible() {
 	esac
 }
 
-# The line between a vocabulary and arbitrary code. deploy_hestia_sudoers is deliberately absent (#948): its target
-# is not a copy of a tree file, so no condition could go false after it. The smoke reports its drift and names the
-# command instead. login_defs_guard is here for an entry whose file_lacks names a line it writes.
+# The line between a vocabulary and arbitrary code. deploy_hestia_sudoers is absent on purpose: its target is no copy of
+# a tree file, so no condition could go false after it; the smoke reports its drift.
 UPDATE_CALLABLE=(proc_hardening_apply customer_php_limit_apply panel_session_cleanup_apply tachyon_pin_apply
 	system_repair_cron_write php_modules_apply ioncube_pin_apply language_fallback_apply panel_locale_apply
 	filemanager_refresh_apply ptr_check_cron_apply crowdsec_whitelist_apply sieve_reject_off_apply pgsql_hba_local_password
@@ -717,10 +697,7 @@ upd_act_service_restart() {
 	systemctl restart "$1" > /dev/null 2>&1
 }
 
-#----------------------------------------------------------#
-# Dispatcher #
-#----------------------------------------------------------#
-# Unknown type is an error, never a skip: a skip is indistinguishable from a false condition.
+# Unknown type is an error, never a skip: a skip looks like a false condition.
 
 # rc 0 true, rc 1 false, rc 2 the entry is wrong.
 upd_condition() {
@@ -870,13 +847,9 @@ upd_action_check() {
 	esac
 }
 
-#----------------------------------------------------------#
-# Manifests #
-#----------------------------------------------------------#
-# An entry carries exactly ONE action, so its reversibility IS its action's. "Erst A, dann B" are two
-# entries with `after`; a bundle would drag a reversible part behind the line for its irreversible half.
-# An entry may declare itself less reversible than its action, never more: only the upper bound is a lie.
-# Identity is version/id. Nothing here writes: the derivation reads the tree and the box.
+# An entry carries exactly ONE action, so its reversibility is its action's; two steps are two entries with `after`. It
+# may declare itself less reversible than its action, never more. Identity is version/id. Nothing below writes until
+# upd_action.
 
 UPDATE_DIR="$UPDATE_ROOT/share/updates"
 
@@ -895,11 +868,8 @@ upd_version_le() {
 	[ "$(printf '%s\n%s\n' "$a" "$b" | LC_ALL=C sort -V | head -1)" = "$a" ]
 }
 
-# No directory means no manifests. That is the state until the first release ships one, not an error.
-# A name that is not a version is refused, never skipped: sort -V would quietly sort it out of range
-# and the file would be missing from every plan without a word.
-# The bound is read from update.sh and not repeated here: it travels in the tarball, so the tree
-# being derived from is the one whose bound decides, and two literals would drift.
+# No directory means no manifests, not an error. A name that is not a version is refused, never skipped, or the file is
+# missing from every plan without a word. The bound is read from update.sh: two literals would drift.
 upd_min_version() {
 	local b
 	b=$(sed -n 's/^UPDATE_MIN_VERSION=//p' "$UPDATE_ROOT/update.sh" 2> /dev/null | head -1 | tr -d "\"'")
@@ -924,9 +894,8 @@ upd_manifest_files() {
 			return 2
 			;;
 		esac
-		# At or below the bound it can never apply, because no box below the bound is accepted. Not
-		# read at all, so a copy left on a box by an earlier release cannot reach the plan either:
-		# the overlay of an update never deletes, and this discovery is a glob (#1093).
+		# At or below the bound it can never apply, and the overlay never deletes, so an old copy may still lie on a
+		# box.
 		upd_version_le "$v" "$bound" && continue
 		upd_version_le "$v" "$target" && out="$out$v	$f"$'\n'
 	done
@@ -956,8 +925,6 @@ def argv(t):
 argv(.type // "")[]
 '
 
-# Evaluating a condition is read-only, and every rc 2 in one comes from the tree (unknown key, value
-# outside the vocabulary), never from the box. So this one call serves the CI tree check and the derivation.
 # The argv a building block takes, one per line. $2 is a jq selector from our own code, never data.
 upd_argv() { jq -r "$2 | $UPD_ARGS_JQ" <<< "$1"; }
 
@@ -999,9 +966,8 @@ upd_entry_check() {
 		echo "update: $ident: needs at least one condition, so a second run can see it is done" >&2
 		return 2
 	}
-	# Stops at the first false one, as upd_entry_applies does: a gate (key_is MAIL_SYSTEM) is what keeps a
-	# patch condition off a box where the file is not ours, the stock exim template of a nomail box (#1132).
-	# Not covered: a condition behind a false gate is checked only on the boxes where the gate holds.
+	# Stops at the first false one, as upd_entry_applies does: a gate (key_is MAIL_SYSTEM) keeps a patch condition off a
+	# box where the file is not ours. Not covered: what is behind a gate that is false here.
 	for ((i = 0; i < n; i++)); do
 		t=$(jq -r ".conditions[$i].type // \"\"" <<< "$entry")
 		mapfile -t _argv < <(upd_argv "$entry" ".conditions[$i]")
@@ -1131,10 +1097,9 @@ upd_entry_applies() {
 	return 0
 }
 
-# Reversible first so the line falls as late as it can, then dependencies, then version, then id.
-# A dependency outside this run counts as met: it either ran in an earlier update, or its condition
-# says it is unnecessary. The list is derived once, before the run, so an entry whose condition only
-# becomes true through another entry is not in it at all; that is an authoring error, see the README.
+# Reversible first, so the line falls as late as it can, then dependencies, version, id. A dependency outside this run
+# counts as met. The list is derived once, so an entry whose condition only another entry makes true is not in it: an
+# authoring error, see the README.
 upd_order() {
 	local pending=("$@") next=() open="" done_=" " pick e ident dep cand
 	while [ "${#pending[@]}" -gt 0 ]; do
@@ -1199,11 +1164,9 @@ upd_manifest_check() {
 	return 0
 }
 
-# templates_etc_apply: the template tree under $HESTIA/templates and the both-model proxy templates in share/web/nginx
-# move to /etc/hestia/templates (#1411). A file as a release since the lower bound shipped it is dropped: the seed
-# brings the current copy, default and panel stay shipped. Anything else is the operator's and moves as it is, an
-# edited default or panel as an override; what has no place any more (docker, apache) goes to unplaced/. On a failure
-# the old tree stays, so the entry stays open and runs again with the next update.
+# templates_etc_apply: the template trees move to /etc/hestia/templates. A file as a release shipped it is dropped, the
+# seed brings the current copy; anything else is the operator's and moves as it is, what has no place goes to unplaced/.
+# On a failure the old tree stays, so the entry runs again with the next update.
 templates_etc_apply() {
 	local known="$HESTIA/share/updates/patches/0.37/templates-shipped.sha256" f rel to
 	if [ ! -f "$known" ] || ! mkdir -p "$TPL_OWN"; then
@@ -1238,9 +1201,9 @@ templates_etc_apply() {
 	return 0
 }
 
-# web_isolation_apply: a PHP profile under TPL_OWN that is still as 0.40 shipped it takes the new one; an edited one with
-# /tmp in its open_basedir is named and stays as it is. Then every customer's web domains are rendered again, for the
-# catch-all worker in the apache vhosts and the pools without /tmp. apache and nginx reload only after their config test.
+# web_isolation_apply: a PHP profile under TPL_OWN as 0.40 shipped it takes the new one; an edited one with /tmp in its
+# open_basedir is named and stays. Then every customer's web domains are rendered again; apache and nginx reload only
+# after their config test.
 web_isolation_apply() {
 	local known="$HESTIA/share/updates/patches/0.41/php-templates-shipped.sha256" f u failed='' web proxy
 	web=$(upd_key_value WEB_SYSTEM)
@@ -1470,10 +1433,8 @@ customer_fpm_unit_apply() {
 }
 
 # fpm_per_customer_apply: every customer's pools move from the version master's pool.d to their own master, suspended
-# customers' as well (their rebuild would exit early). Every master is tested and enabled first, then the version
-# masters let go of the sockets, and all start in one systemctl call: a customer master refuses its whole start over a
-# socket still held, and one after the other the last customer would wait for all the others. A pool.d file no record
-# names stays and is listed.
+# customers' as well. All are tested and enabled first, then the version masters let go of the sockets, and all start in
+# one call: a master refuses its start over a socket still held. A pool.d file no record names stays and is listed.
 fpm_per_customer_apply() {
 	# shellcheck source=/usr/local/hestia/include/php.sh
 	declare -F customer_fpm_sync > /dev/null 2>&1 || source "$HESTIA/include/php.sh"

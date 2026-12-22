@@ -1,6 +1,6 @@
 #!/bin/bash
 
-# The web-serving model, shared by the installer and the live switch (h-add/delete-sys-nginx/-apache2) so they cannot drift.
+# The web-serving model, shared by the installer and the live switch (h-add/delete-sys-nginx/-apache2).
 
 # KEY=VALUE per model, in the installer's order. The switch clears every model key not emitted here.
 web_model_keyset() {
@@ -122,7 +122,7 @@ configure_apache2() {
 	systemctl restart apache2
 }
 
-# Shared with the installer. No start here: in a switch apache still holds :80 until the rebuild, so the caller starts it.
+# Shared with the installer. No start here: in a switch apache holds :80 until the rebuild, so the caller starts it.
 configure_nginx() {
 	echo "[ * ] Installing nginx..."
 	# The package would start its distro site on :80, which apache holds during a switch: a failed bind in the log.
@@ -191,9 +191,9 @@ configure_nginx() {
 	fi
 }
 
-# [norestart] worker_rlimit_nofile covers the workers only; the master opens the logs and keeps systemd's limit.
-# That limit takes effect at start, so a running nginx is restarted, never reloaded, and one whose start failed on
-# the old limit is started. configure_nginx passes norestart: its callers start nginx once the config is complete.
+# [norestart] worker_rlimit_nofile covers the workers only; the master opens the logs under systemd's limit, which takes
+# effect at start, so a running nginx is restarted, never reloaded, and one that failed on it is started.
+# configure_nginx passes norestart.
 nginx_limits_apply() {
 	local d=/etc/systemd/system/nginx.service.d
 	cmp -s "$HESTIA/share/nginx/systemd-limits.conf" "$d/hestia-limits.conf" && return 0

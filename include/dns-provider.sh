@@ -1,7 +1,6 @@
 #!/bin/bash
-# DNS provider accounts and their drivers (the dnsp_<provider>_* functions below). An account is a root-only file
-# under $CONF_DIR/dns, outside every backup: after a restore it is set up again. What the provider answered is
-# cached under /var/cache/hestia/dns-provider, recomputable and never backed up.
+# DNS provider accounts and their drivers (the dnsp_<provider>_* functions). An account is a root-only file under
+# $CONF_DIR/dns, outside every backup. The provider's answers are cached under /var/cache/hestia/dns-provider.
 
 DNSP_CONF_DIR="$CONF_DIR/dns"
 DNSP_CACHE=/var/cache/hestia/dns-provider
@@ -13,9 +12,9 @@ declare -A DNSP_MEMO
 # Spelled out: under a German locale a-z matches umlauts.
 DNSP_AN='abcdefghijklmnopqrstuvwxyz0123456789'
 
-# The end of every driver's records verb, jq def rows: an object (rel type prio ttl value flag raw) as one row. A
-# control character in a field would shift the columns or start a row: it becomes a blank and the row FLAG ctl, which
-# no write may take as the stored value.
+# The end of every driver's records verb: an object (rel type prio ttl value flag raw) as one row. A control character
+# would shift the columns or start a row, so it becomes a blank and the row FLAG ctl, which no write may take as the
+# stored value.
 DNSP_ROWS_JQ='
 	def rows: [.rel, .type, (.prio | tostring), (.ttl | tostring), (.value | tostring), (.raw | tostring)] as $f
 		| ($f | map(gsub("[[:cntrl:]]"; " "))) as $c
@@ -57,7 +56,7 @@ dnsp_accounts() {
 	done
 }
 
-# dnsp_load ACCOUNT: its values into DNSP_* and its driver sourced. rc 1 when the account or the driver is gone.
+# dnsp_load ACCOUNT: its values into DNSP_*. rc 1 when the account or its driver is gone.
 dnsp_load() {
 	local f="$DNSP_CONF_DIR/$1.conf" line
 	[ -f "$f" ] || return 1
@@ -147,9 +146,8 @@ dnsp_zones_refresh() {
 	return "$rc"
 }
 
-# dnsp_zones_fresh: every account's zone list, refreshed when older than a day. Listing a zone never waits on it
-# more than once a day per account, and after a failed request not again for ten minutes: every page of the DNS
-# tab lists zones.
+# dnsp_zones_fresh: every account's zone list, refreshed when older than a day and after a failure not for ten minutes,
+# as every page of the DNS tab lists zones.
 dnsp_zones_fresh() {
 	local a f now state since
 	now=$(date +%s)
@@ -208,11 +206,10 @@ dnsp_mask() {
 	fi
 }
 
-# dnsp_check_zone ZONE [SECTION OBJECT OWNER [CONFIRM [MOVE]]]: the zone's desired rows (dns_zone_rows) against what
-# its account holds, into DNSP_CHECK as dns-compare.php prints it, and the number of differing rows (orphans among them)
-# into DNSP_DIFFS and the status cache; with SECTION OBJECT OWNER the writes for that section from the same read into
-# DNSP_PLAN, CONFIRM and MOVE as dns-compare.php takes them. DNSP_ACTUAL keeps the provider's records, DNSP_REF names
-# the zone at the provider. rc 3 when no account holds the zone, else as dnsp_call. Needs dns.sh.
+# dnsp_check_zone ZONE [SECTION OBJECT OWNER [CONFIRM [MOVE]]]: the desired rows against what the account holds. Sets
+# DNSP_CHECK (as dns-compare.php prints it), DNSP_DIFFS (differing rows, orphans among them), DNSP_ACTUAL and DNSP_REF;
+# with a section also DNSP_PLAN, its writes from the same read. rc 3 when no account holds the zone, else as dnsp_call.
+# Needs dns.sh.
 dnsp_check_zone() {
 	local zone="$1" account ref desired rc tmp apex=no owners features resolvers
 	DNSP_CHECK='' DNSP_DIFFS='' DNSP_PLAN='' DNSP_REF='' DNSP_ACTUAL=''
@@ -273,13 +270,12 @@ dnsp_written_gone() {
 	return "$rc"
 }
 
-# DNS-01: the _acme-challenge TXT of a name, set through the account holding its zone. Each one set is noted in
-# $DNSP_CACHE/acme (TIME PID ZONE ACCOUNT REF REL VALUE) until it is gone again: a run killed before its cleanup
-# leaves its records to a later run, and records of the same name set by anyone else are never touched.
+# DNS-01: the _acme-challenge TXT of a name. Each one set is noted in $DNSP_CACHE/acme (TIME PID ZONE ACCOUNT REF REL
+# VALUE) until it is gone, so a later run clears what a killed one left. Records of the same name set by anyone else are
+# never touched.
 
-# dnsp_acme_zone NAME: "ZONE ACCOUNT REF" of the account zone NAME lies in, into DNSP_ACME_ZONE; rc 1 for none, and
-# for an account whose driver takes no DNS-01.
-# Without any account it returns at once, so a box without DNS providers issues as it always did. Needs dns.sh.
+# dnsp_acme_zone NAME: "ZONE ACCOUNT REF" of the account zone NAME lies in, into DNSP_ACME_ZONE. rc 1 for none, at once
+# without any account, and for an account whose driver takes no DNS-01. Needs dns.sh.
 dnsp_acme_zone() {
 	local zone a f now
 	DNSP_ACME_ZONE=''
@@ -377,8 +373,8 @@ dnsp_acme_wait() {
 	done
 }
 
-# dnsp_acme_clear PID|stale: the noted records of that run, or those older than an hour (no run takes that long),
-# removed at their provider. A note goes once the zone no longer holds its record; a failed removal keeps it.
+# dnsp_acme_clear PID|stale: remove the noted records of that run, or those older than an hour, at their provider. A
+# note goes once the zone no longer holds its record; a failed removal keeps it.
 dnsp_acme_clear() {
 	dnsp_locked acme dnsp_acme_clear_locked "$1"
 }
@@ -428,17 +424,15 @@ dnsp_acme_clear_locked() {
 		| cat - <(sed '/^$/d' <<< "$keep") | dnsp_write "$f"
 }
 
-# DNS provider driver: InterNetX AutoDNS, JSON API. dnsp_load sets DNSP_KEY,
-# DNSP_CONTEXT and DNSP_ACCOUNT. Key rights: zone query, 0202002 (stream), zone update bulk (PATCH); never the
-# zone update itself, whose PUT replaces the whole zone without locking.
+# InterNetX AutoDNS, JSON API: DNSP_KEY, DNSP_CONTEXT. Key rights: zone query, 0202002 (stream), zone update bulk
+# (PATCH); never the zone update itself, whose PUT replaces the whole zone without locking.
 
 # Fixed, never from the environment: whoever sets the URL is sent the key.
 DNSP_AUTODNS_URL=https://api.autodns.com/v1
 
-# dnsp_autodns_req METHOD PATH [BODY]: the answer's JSON into DNSP_BODY. rc 1 when the key is refused, 2 for any
-# other failure, with the provider's text in DNSP_ERROR. Globals, not stdout: a $() would lose DNSP_ERROR with its
-# subshell. The key travels on stdin, never in the process arguments. A 429 (the limit is per IP, shared behind a
-# NAT) is tried once more.
+# dnsp_autodns_req METHOD PATH [BODY]: the answer's JSON into DNSP_BODY. rc 1 when the key is refused, 2 for any other
+# failure, the provider's text in DNSP_ERROR. Globals, not stdout: a $() would lose DNSP_ERROR. The key travels on
+# stdin, never in an argument. A 429 (the limit is per IP) is tried once more.
 dnsp_autodns_req() {
 	local out code body=() json text try max=20
 	[ -n "${3-}" ] && body=(-H 'Content-Type: application/json' --data-binary "$3")
@@ -494,10 +488,9 @@ dnsp_autodns_zones() {
 	done
 }
 
-# dnsp_autodns_records ZONE REF: "REL TYPE PRIORITY TTL VALUE FLAG RAW", REL relative to the zone and @ for the
-# apex, targets as absolute names, RAW the value as stored, which a rem has to name. The main IP is no record but
-# the apex address (FLAG main); wwwInclude serves the whole apex at www as well (FLAG include), next to any www
-# record of its own; the zone's name servers come as apex NS (FLAG ns). FLAG ctl: DNSP_ROWS_JQ.
+# dnsp_autodns_records ZONE REF: "REL TYPE PRIORITY TTL VALUE FLAG RAW", REL @ for the apex, targets as absolute names,
+# RAW the value as stored, which a rem has to name. FLAG main: the main IP, no record but the apex address. FLAG
+# include: wwwInclude serves the apex at www as well. FLAG ns: the zone's name servers. FLAG ctl: DNSP_ROWS_JQ.
 dnsp_autodns_records() {
 	dnsp_autodns_req GET "/zone/$1/$2" || return
 	jq -r --arg z "$1" "$DNSP_ROWS_JQ"'
@@ -517,9 +510,9 @@ dnsp_autodns_records() {
 		| .[] | rows' <<< "$DNSP_BODY"
 }
 
-# dnsp_autodns_change ZONE REF FILE: the "add|rem REL TYPE PRIORITY TTL VALUE" lines of FILE as one stream. A rem
-# names the RAW value and no TTL: the provider matches it literally, a stored relative target is no absolute one,
-# and a rem matching nothing still answers SUCCESS, so only a re-read proves it.
+# dnsp_autodns_change ZONE REF FILE: the "add|rem REL TYPE PRIORITY TTL VALUE" lines of FILE as one stream. A rem names
+# the RAW value and no TTL, as the provider matches it literally; one matching nothing still answers SUCCESS, so only a
+# re-read proves it.
 dnsp_autodns_change() {
 	local body
 	body=$(jq -R -n '[inputs | select(length > 0) | split("\t")
@@ -548,9 +541,8 @@ dnsp_autodns_include() {
 	dnsp_autodns_req PATCH "/zone/$1/$2" "$body"
 }
 
-# DNS provider driver: NameSilo, API version 1 with JSON answers. dnsp_load sets
-# DNSP_KEY (the key from NameSilo's API Manager). The API takes the key only as a URL parameter and every operation
-# only as GET, so the whole URL goes to curl on stdin and never into an argument, a message or a log.
+# NameSilo, API version 1: DNSP_KEY. The API takes the key only as a URL parameter and every operation only as GET, so
+# the whole URL goes to curl on stdin and never into an argument, a message or a log.
 
 # Fixed, never from the environment: whoever sets the URL is sent the key.
 DNSP_NAMESILO_URL=https://www.namesilo.com/api
@@ -559,13 +551,11 @@ DNSP_NAMESILO_URL=https://www.namesilo.com/api
 DNSP_NAMESILO_NS='ns1.dnsowl.com ns2.dnsowl.com ns3.dnsowl.com'
 # NameSilo refuses a TTL below this (reply 280); a shorter one asked for is raised to it.
 DNSP_NAMESILO_TTL_MIN=3600
-# No DNS-01: NameSilo publishes in batches minutes apart (measured 3 to over 9), and its anycast nodes answer from
-# different zone versions meanwhile, so a challenge seen on every name server can still fail at Let's Encrypt.
+# No DNS-01: NameSilo publishes in batches minutes apart and its anycast nodes answer from different zone versions
+# meanwhile, so a challenge seen on every name server can still fail at Let's Encrypt.
 DNSP_NAMESILO_ACME=no
 
-# dnsp_namesilo_req OPERATION [QUERY]: the answer's JSON into DNSP_BODY. QUERY is url-encoded already. rc 1 when the
-# key is refused, 2 for any other failure, the provider's text in DNSP_ERROR. Globals, not stdout: a $() would lose
-# DNSP_ERROR.
+# dnsp_namesilo_req OPERATION [QUERY]: QUERY is url-encoded already; result and rc as dnsp_autodns_req.
 dnsp_namesilo_req() {
 	local out code json rcode text try
 	# The key is spliced into curl's config: anything but letters and digits could end its quoted URL.
@@ -632,9 +622,9 @@ dnsp_namesilo_zones() {
 	done
 }
 
-# dnsp_namesilo_records ZONE REF: "REL TYPE PRIORITY TTL VALUE FLAG RAW" as autodns.sh prints them. The API names a
-# record relative to the zone (@ for the apex), stores a value as sent (a target with or without its final dot, a TXT
-# unquoted, a quote part of the text), keeps the priority apart as distance and joins SRV and CAA with colons.
+# dnsp_namesilo_records ZONE REF: rows as dnsp_autodns_records prints them. The API stores a value as sent (a target
+# with or without its final dot, a TXT unquoted, a quote part of the text), keeps the priority apart as distance and
+# joins SRV and CAA with colons.
 dnsp_namesilo_records() {
 	dnsp_namesilo_req dnsListRecords "domain=$(jq -rn --arg z "$1" '$z | @uri')" || return
 	jq -r --arg z "$1" --arg ns "$DNSP_NAMESILO_NS" "$DNSP_ROWS_JQ"'
@@ -651,11 +641,10 @@ dnsp_namesilo_records() {
 		| .[] | rows' <<< "$DNSP_BODY"
 }
 
-# dnsp_namesilo_change ZONE REF FILE: the "add|rem REL TYPE PRIORITY TTL VALUE" lines of FILE, one request each, as
-# the API has no batch. A rem names the RAW value; its record id comes from a fresh read, and a rem that finds no
-# record stops the run before the first write. Order: rems that make room (a CNAME, anything at a name a CNAME comes
-# to: the API refuses a CNAME beside another record), then the adds, then the other rems, so a name keeps answering in
-# between. The first failure stops the run, and DNSP_ERROR says how many changes went out before it.
+# dnsp_namesilo_change ZONE REF FILE: the "add|rem REL TYPE PRIORITY TTL VALUE" lines of FILE, one request each, as the
+# API has no batch. A rem names the RAW value and finds its record id in a fresh read, or stops the run before the first
+# write. Order: rems that make room (the API refuses a CNAME beside another record), adds, other rems, so a name keeps
+# answering. The first failure stops the run, DNSP_ERROR says how many changes went out.
 dnsp_namesilo_change() {
 	local ops line op query n=0 total rc
 	dnsp_namesilo_req dnsListRecords "domain=$(jq -rn --arg z "$1" '$z | @uri')" || return
@@ -709,10 +698,9 @@ dnsp_namesilo_change() {
 	done <<< "$ops"
 }
 
-# DNS provider driver: OVHcloud, API 1.0. dnsp_load sets DNSP_KEY (application key),
-# DNSP_SECRET (application secret), DNSP_CONSUMER (consumer key) and DNSP_REGION (eu, ca or us). Every request is
-# signed with the secret; the consumer key needs GET /domain/zone and GET, POST and DELETE /domain/zone/*.
-# A write reaches the name servers only with the zone's refresh, which ends every change.
+# OVHcloud, API 1.0: DNSP_KEY (application key), DNSP_SECRET, DNSP_CONSUMER (needs GET /domain/zone and GET, POST,
+# DELETE /domain/zone/*) and DNSP_REGION. Every request is signed with the secret. A write reaches the name servers only
+# with the zone's refresh, which ends every change.
 
 # The regions an account can be in; h-add-dns-provider takes one of them in place of a context.
 DNSP_OVH_REGIONS='eu ca us'
@@ -737,9 +725,8 @@ dnsp_ovh_time() {
 	DNSP_OVH_SKEW=$((now - $(date +%s)))
 }
 
-# dnsp_ovh_req METHOD PATH [BODY]: the answer's JSON into DNSP_BODY. rc 1 when the key is refused, 2 for any other
-# failure, the provider's text in DNSP_ERROR. Globals, not stdout: a $() would lose DNSP_ERROR. Key, consumer key and
-# signature travel as headers on stdin; the secret only enters the hash, through a pipe. A 429 waits once.
+# dnsp_ovh_req METHOD PATH [BODY]: result and rc as dnsp_autodns_req. Key, consumer key and signature travel as headers
+# on stdin; the secret only enters the hash, through a pipe. A 429 waits once.
 dnsp_ovh_req() {
 	local base url out code json text class body=${3-} try wait ts sig
 	base=$(dnsp_ovh_url) || {
@@ -825,9 +812,8 @@ dnsp_ovh_read() {
 	DNSP_ZONE=$(jq -s -c . <<< "$all")
 }
 
-# The jq both verbs read a stored record by. OVH keeps a priority inside the target ("10 mail."), a target relative
-# to the zone as sent, and a TXT in zone file form: quoted, escaped, cut into strings of 255. SPF, DKIM and DMARC are
-# its own record types that it serves as TXT.
+# The jq both verbs read a stored record by. OVH keeps a priority inside the target ("10 mail."), a relative target as
+# sent, a TXT quoted, escaped and cut into strings of 255, and serves its own types SPF, DKIM and DMARC as TXT.
 DNSP_OVH_JQ='
 	def abs: if endswith(".") then ascii_downcase elif . == "@" or . == "" then "\($z)."
 		else "\(ascii_downcase).\($z)." end;
@@ -845,19 +831,15 @@ DNSP_OVH_JQ='
 			flag: (if $y == "NS" and $s == "" then "ns" else "" end), raw: $t};
 '
 
-# dnsp_ovh_records ZONE REF: "REL TYPE PRIORITY TTL VALUE FLAG RAW" as autodns.sh prints them. The apex NS records are
-# the ones the zone is served with (FLAG ns).
+# dnsp_ovh_records ZONE REF: rows as dnsp_autodns_records prints them; the apex NS are the ones the zone is served with.
 dnsp_ovh_records() {
 	dnsp_ovh_read "$1" || return
 	jq -r --arg z "$1" "$DNSP_OVH_JQ$DNSP_ROWS_JQ"'.[] | rec | rows' <<< "$DNSP_ZONE"
 }
 
-# dnsp_ovh_change ZONE REF FILE: the "add|rem REL TYPE PRIORITY TTL VALUE" lines of FILE, one request each, as the API
-# has no batch, then the refresh that publishes them. A rem names the RAW value and finds its record id in a fresh
-# read; a rem that finds none stops the run before the first write. The API takes the same record twice, so an add
-# whose record is there already is left out. Order: rems that make room (a CNAME, anything at a name a CNAME comes to:
-# the API refuses a CNAME beside other data), then the adds, then the other rems. A failure stops the run and still
-# refreshes, so the zone serves what the API holds; DNSP_ERROR says how many changes went out before it.
+# dnsp_ovh_change ZONE REF FILE: lines, RAW value of a rem, order and stop at a failure as in dnsp_namesilo_change, then
+# the refresh that publishes them, after a failure as well, so the zone serves what the API holds. The API takes the
+# same record twice, so an add whose record is there already is left out.
 dnsp_ovh_change() {
 	local ops line op arg n=0 total rc=0 err
 	dnsp_ovh_read "$1" || return
@@ -924,20 +906,17 @@ dnsp_ovh_change() {
 	return "$rc"
 }
 
-# DNS provider driver: Porkbun, JSON API v3. dnsp_load sets DNSP_KEY (API key, pk1_)
-# and DNSP_SECRET (secret API key, sk1_). Key rights: read and dns. A domain answers only with API access on at
-# Porkbun (per domain, or Opt In All Domains); listAll's apiAccess does not show the latter, so only the records
-# call tells, and its refusal names the switch.
+# Porkbun, JSON API v3: DNSP_KEY (pk1_) and DNSP_SECRET (sk1_). Key rights: read and dns. A domain answers only with API
+# access on at Porkbun; listAll does not show an account-wide opt-in, so only the records call tells.
 
 # Fixed, never from the environment: whoever sets the URL is sent the key.
 DNSP_PORKBUN_URL=https://api.porkbun.com/api/json/v3
-# The name servers Porkbun serves from; the record list has none of them (older zones carry apex NS under other
-# names, which stay foreign records). A renamed set makes every zone "different" and blocks the writes, never the reverse.
+# The name servers Porkbun serves from; the record list has none of them, an apex NS under another name stays a foreign
+# record. A renamed set makes every zone "different" and blocks the writes, never the reverse.
 DNSP_PORKBUN_NS='curitiba.ns.porkbun.com fortaleza.ns.porkbun.com maceio.ns.porkbun.com salvador.ns.porkbun.com'
 
-# dnsp_porkbun_req PATH [BODY]: a POST, the answer's JSON into DNSP_BODY. rc 1 when the key is refused, 2 for any
-# other failure, the provider's text in DNSP_ERROR. Globals, not stdout: a $() would lose DNSP_ERROR. Key and secret
-# travel as headers on stdin, never in the arguments or the body. A 429 waits its Retry-After (at most 10 s) once.
+# dnsp_porkbun_req PATH [BODY]: a POST, result and rc as dnsp_autodns_req. Key and secret travel as headers on stdin,
+# never in the arguments or the body. A 429 waits its Retry-After (at most 10 s) once.
 dnsp_porkbun_req() {
 	local out code json text err body=${2-} try wait
 	[ -n "$body" ] || body='{}'
@@ -1005,9 +984,8 @@ dnsp_porkbun_zones() {
 	done
 }
 
-# dnsp_porkbun_records ZONE REF: "REL TYPE PRIORITY TTL VALUE FLAG RAW" as autodns.sh prints them. The API names
-# records by their full name and stores a value as sent, a target with or without its final dot, a TXT unquoted (a
-# quote is part of the text); the name servers come as apex NS (FLAG ns).
+# dnsp_porkbun_records ZONE REF: rows as dnsp_autodns_records prints them. The API names records by their full name and
+# stores a value as sent, a target with or without its final dot, a TXT unquoted.
 dnsp_porkbun_records() {
 	dnsp_porkbun_req "/dns/retrieve/$1" || return
 	jq -r --arg z "$1" --arg ns "$DNSP_PORKBUN_NS" "$DNSP_ROWS_JQ"'
@@ -1021,12 +999,8 @@ dnsp_porkbun_records() {
 		| .[] | rows' <<< "$DNSP_BODY"
 }
 
-# dnsp_porkbun_change ZONE REF FILE: the "add|rem REL TYPE PRIORITY TTL VALUE" lines of FILE, one request each, as
-# there is no batch that removes. A rem names the RAW value; its record id comes from a fresh read, and a rem that
-# finds no record stops the run before the first write. Order: rems that make room (a CNAME or ALIAS, anything at a
-# name a CNAME or ALIAS comes to, an SPF where another SPF comes: the API refuses a second one), then the adds, then
-# the other rems, so a name keeps answering in between. The first failure stops the run,
-# and DNSP_ERROR says how many changes went out before it.
+# dnsp_porkbun_change ZONE REF FILE: lines, RAW value of a rem, order and stop at a failure as in dnsp_namesilo_change.
+# An ALIAS needs room like a CNAME, and an SPF where another SPF comes: the API refuses a second one.
 dnsp_porkbun_change() {
 	local ops line op id body n=0 total rc
 	dnsp_porkbun_req "/dns/retrieve/$1" || return

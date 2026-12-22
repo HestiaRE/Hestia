@@ -9,9 +9,8 @@
 # Global definitions
 REGEX_IPV4="^((25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)(\.|$)){4}$"
 
-# RFC-5952 form at the ENTRY of every writer: two spellings of one address must not become
-# two objects. Non-v6 passes through; a php backend that does not answer returns rc 1 with
-# no output - a silent raw-spelling fallback would recreate the very double object.
+# RFC-5952 form at the ENTRY of every writer, or two spellings of one address become two objects. Non-v6 passes through;
+# a php that does not answer returns rc 1 and no output, never the raw spelling.
 ip6_canonical() {
 	local out
 	case "$1" in
@@ -67,9 +66,7 @@ update_ip_value() {
 		$conf
 }
 
-# Get ip name
-# The IP object's NAME as a domain alias. A v6-only domain has no v4 object to read it from,
-# so the v6 one answers - otherwise such a box would silently never get the alias.
+# The IP object's NAME as a domain alias; on a v6-only domain the v6 object answers.
 get_ip_alias() {
 	local obj="${local_ip:-${local_ip6:-}}" ip_name
 	[ -n "$obj" ] && [ -e "$CONF_DIR/ips/$obj" ] || return 0
@@ -222,13 +219,11 @@ get_broadcast() {
 	echo "$((${I[0]} | (255 ^ ${N[0]}))).$((${I[1]} | (255 ^ ${N[1]}))).$((${I[2]} | (255 ^ ${N[2]}))).$((${I[3]} | (255 ^ ${N[3]})))"
 }
 
-# Get user ips (dedicated + shared), optionally filtered to one family ($1 = 4|6, empty = both).
-# Cut at the literal ':KEY='/'-KEY=' boundary, never at the first colon: a v6 filename carries
-# colons, and the old cut/REGEX_IPV4 pair made every v6 IP object invisible to every consumer.
+# The user's IPs (dedicated and shared), optionally of one family ($1 = 4|6). Cut at the literal ':KEY=', never at the
+# first colon: a v6 file name carries colons.
 get_user_ips() {
-	# Per-file, per-key reads (key order is not a contract). Two passes, dedicated first:
-	# get_user_ip takes head -n1, and glob order would hand a shared address to a customer
-	# who owns a dedicated one. Within a pass the box's main address leads, else glob order decides.
+	# Per key, as their order is no contract. Dedicated first, because get_user_ip takes the first line; within a pass
+	# the box's main address leads.
 	local family="$1" pass f addr f_owner f_status list main4 main6
 	main4=$(sys_main_route 4 prefsrc)
 	main6=$(sys_main_route 6 prefsrc)
@@ -261,9 +256,8 @@ get_user_ips() {
 	return 0
 }
 
-# The v4 slot: every caller writes this into an IP field or a %ip% listen line, both v4-shaped.
-# A box without any v4 leaves it EMPTY instead of handing back a v6 - the v6 twin is
-# get_user_ip6, and only a box without any address at all is an error.
+# The v4 slot, written into IP fields and %ip% listen lines. Without any v4 it stays EMPTY, never a v6 (that is
+# get_user_ip6); only a box without any address is an error.
 get_user_ip() {
 	ip=$(head -n1 <<< "$(get_user_ips 4)")
 	local_ip="$ip"
@@ -277,7 +271,7 @@ get_user_ip() {
 	return 0
 }
 
-# First v6 of the user into $ip6; rc 1 when none - callers decide, nothing aborts.
+# First v6 of the user into $ip6; rc 1 when none, and the caller decides.
 get_user_ip6() {
 	ip6=$(head -n1 <<< "$(get_user_ips 6)")
 	[ -n "$ip6" ]

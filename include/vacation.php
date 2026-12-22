@@ -1,6 +1,6 @@
 <?php
 
-// Out-of-office in a mailbox's active Sieve script (#784), in the format of the webmail that owns it:
+// Out-of-office in a mailbox's active Sieve script, in the format of the webmail that owns it:
 // Roundcube's managesieve rules or Tachyon's filter set. Only the one vacation command is touched; every
 // other byte of the script is carried over. A script in neither format, or with a second vacation command, is read,
 // never written.
@@ -74,8 +74,6 @@ function find_vacations(string $s): array
 	return $out;
 }
 
-// ---------------------------------------------------------------- Roundcube
-
 // The rules carrying a vacation command; format_of has made sure there is at most one when writing.
 function rc_vacation_rules(array $rules): array
 {
@@ -134,8 +132,6 @@ function rc_disable(string $s): string
 	}
 	return $pre . implode('', $rules);
 }
-
-// ---------------------------------------------------------------- Tachyon
 
 function tx_vacation_blocks(array $blocks): array
 {
@@ -240,8 +236,6 @@ function tx_disable(string $s): string
 	}
 	return tx_join($head, $blocks, $tail);
 }
-
-// ---------------------------------------------------------------- dispatch
 
 // A second vacation command, even a disabled one, makes the script custom: pigeonhole aborts the whole script when
 // two vacation actions fire on one message, and which one the panel means is no longer knowable.

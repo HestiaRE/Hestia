@@ -5,8 +5,8 @@
 RC_CONFIG='/etc/roundcube/config.inc.php'
 TX_DOMAIN_DIR='/etc/tachyon/data/_data_/_default_/domains'
 
-# From the file, not from this shell - a caller may have just written it. The record and not the
-# package: a webmail must not offer a filter screen for a service this host does not run.
+# From the file, not this shell: a caller may have just written it. The record and not the package, or a webmail offers
+# a filter screen for a service this host does not run.
 webmail_sieve_on() {
 	[ "$(sed -n "s/^SIEVE_SYSTEM='\([^']*\)'.*/\1/p" "$HESTIA/conf/hestia.conf" 2> /dev/null)" = 'yes' ]
 }
@@ -24,17 +24,15 @@ webmail_roundcube_sieve_apply() {
 	sed -i "s|^\$config\['plugins'\] = \[.*|\$config['plugins'] = [$(webmail_roundcube_plugins)];|" "$RC_CONFIG"
 }
 
-# Tachyon speaks ManageSieve itself and carries the block already; only 'enabled' is off. One file
-# per domain, so the set comes from the directory - default.json included, because Tachyon clones it
-# for every domain added later.
+# Tachyon speaks ManageSieve itself, only 'enabled' is off. One file per domain, default.json included, because Tachyon
+# clones it for every domain added later.
 webmail_tachyon_sieve_apply() {
 	[ -d "$TX_DOMAIN_DIR" ] || return 0
 	local want='false' f tmp
 	webmail_sieve_on && want='true'
 	for f in "$TX_DOMAIN_DIR"/*.json; do
 		[ -f "$f" ] || continue
-		# Says what happened, not what the file holds - a failing jq would make the content claim
-		# just as loudly. jq itself is unguarded: prerequisite and base package, like its other callers.
+		# Says what happened, not what the file holds: a failing jq would look like the content just as well.
 		if ! jq -e . "$f" > /dev/null 2>&1; then
 			echo "Warning!: could not read $f as JSON - left untouched" >&2
 			continue
@@ -60,15 +58,12 @@ webmail_sieve_apply() {
 	webmail_tachyon_sieve_apply
 }
 
-# --- IMAP-triggered learning -------------------------------------------------------------------
-
 SIEVE_SCRIPT_DIR='/etc/dovecot/sieve'
 DOVECOT_MAIL_CONF='/etc/dovecot/conf.d/10-mail.conf'
 DOVECOT_IMAP_CONF='/etc/dovecot/conf.d/20-imap.conf'
 
-# The trigger: without imap_sieve the rules in 91-imapsieve.conf are inert. Edited in place because
-# a second shipped copy would drift from the list the mail stage owns - cost of that: a mail-stage
-# re-run drops the line, and only h-add-sys-sieve puts it back.
+# The trigger: without imap_sieve the rules in 91-imapsieve.conf are inert. Edited in place, as a shipped copy would
+# drift from the mail stage's list; a re-run of that stage drops the line until h-add-sys-sieve puts it back.
 sieve_imap_plugin_add() {
 	[ -f "$DOVECOT_IMAP_CONF" ] || {
 		echo "Warning!: $DOVECOT_IMAP_CONF is not there - IMAP learning stays off" >&2
@@ -104,9 +99,8 @@ sieve_imap_plugin_del() {
 	sed -i -E "s/^([[:space:]]*mail_plugins[[:space:]]*=.*)[[:space:]]imap_sieve\b(.*)$/\1\2/" "$DOVECOT_IMAP_CONF"
 }
 
-# How the learner reaches the rspamd controller socket. Granted where dovecot already grants groups,
-# so no login ever holds it - and a customer cannot use it either, because `pipe` sits in
-# sieve_global_extensions, which dovecot offers to global scripts only.
+# How the learner reaches the rspamd controller socket. Granted where dovecot already grants groups, so no login holds
+# it; a customer cannot use it either, as `pipe` is open to global scripts only.
 sieve_mail_group_add() {
 	[ -f "$DOVECOT_MAIL_CONF" ] || return 0
 	getent group _rspamd-ctrl > /dev/null 2>&1 || {
@@ -140,10 +134,8 @@ sieve_learn_install() {
 	chmod 644 "$SIEVE_SCRIPT_DIR"/*.sieve
 }
 
-# Compiled because the imap process runs as the customer and cannot write .svbin into a root-owned
-# directory. AFTER the dovecot restart because sievec resolves sieve plugins through the RUNNING
-# server: before it the same file fails with "unknown Sieve capability 'vnd.dovecot.pipe'", even
-# though doveconf already lists the settings.
+# Compiled, because the imap process runs as the customer and cannot write .svbin there. AFTER the dovecot restart:
+# sievec resolves plugins through the RUNNING server.
 sieve_learn_compile() {
 	local f out rc=0
 	for f in "$SIEVE_SCRIPT_DIR"/report-*.sieve; do
@@ -159,8 +151,7 @@ sieve_learn_compile() {
 
 # The panel's autoreply: the vacation rule in the mailbox's active script in its webmail's format
 # (include/vacation.php), so panel and webmail edit one entry. exim's autoreply.<account>.msg is only what a restore
-# brings and a rebuild moves into Sieve. Record AUTOREPLY and $USER_DATA/mail/<account>@<domain>.msg travel in a backup.
-# Needs main.sh.
+# brings and a rebuild moves into Sieve. Needs main.sh.
 
 VACATION_PHP="$HESTIA/include/vacation.php"
 
@@ -331,11 +322,9 @@ vacation_all() {
 	return "$rc"
 }
 
-# The panel's forward: one rule in the mailbox's active Sieve script in its webmail's format (include/forward.php), so
-# panel and webmail edit one entry, and a refused forward reports to the mailbox instead of to the sender. exim keeps
-# a forward only where Sieve cannot hold it: :blackhole:, an own script, a template from before this. Never both, the
-# target would get every mail twice. Record FWD and FWD_ONLY follow the script and travel in a backup.
-# Needs main.sh.
+# The panel's forward: one rule in the mailbox's active Sieve script (include/forward.php), so a refused forward reports
+# to the mailbox, not to the sender. exim keeps one only where Sieve cannot hold it (:blackhole:, an own script, an
+# older template), never both, or the target gets every mail twice. FWD and FWD_ONLY follow the script. Needs main.sh.
 
 FORWARD_PHP="$HESTIA/include/forward.php"
 # Half of sieve_max_redirects (share/dovecot/*/sieve/90-sieve.conf): the rest is room for the customer's own.
@@ -408,9 +397,8 @@ forward_record() { # DOMAIN ACCOUNT FWD FWD_ONLY
 	update_object_value "mail/$1" 'ACCOUNT' "$2" '$FWD_ONLY' "$4"
 }
 
-# The record after the script, before a command changes the forward: a rule there is the forward. A script without
-# one while exim holds none means the customer took it out there, also by switching to an own script, which a rule
-# named Forward beyond what the panel writes counts as. Returns 3 for a script the panel does not write.
+# The record after the script, before a command changes the forward. A script without the rule while exim holds none
+# means the customer took it out in the webmail, also by an own script. Returns 3 for a script the panel does not write.
 forward_sync() { # USER DOMAIN DOMAIN_IDN ACCOUNT
 	local user=$1 domain=$2 domain_idn=$3 account=$4 st fmt rule targets keep only=''
 	st=$(forward_read "$user" "$domain_idn" "$account") || return 1
@@ -440,9 +428,8 @@ forward_domain_sync() { # USER DOMAIN
 	return 0
 }
 
-# The listers' view, as forward_sync would read it, with nothing written: "ACCOUNT|SOURCE|FWD|FWD_ONLY" per account,
-# one php run. SOURCE is the rule's format, exim, custom (what the panel does not write; FWD then is exim's or empty)
-# or none (no script, the record stands).
+# The listers' view, as forward_sync would read it, nothing written: "ACCOUNT|SOURCE|FWD|FWD_ONLY" per account, one php
+# run. SOURCE is the rule's format, exim, custom (not written by the panel) or none (no script, the record stands).
 forward_live() { # USER DOMAIN [ACCOUNT...]
 	local user=$1 domain=$2 domain_idn acc fwd only fmt rule targets keep src i=0
 	local conf="$CONF_DIR/users/$1/mail/$2.conf"
@@ -526,11 +513,9 @@ forward_apply() { # USER DOMAIN DOMAIN_IDN ACCOUNT FWD FWD_ONLY
 	[ -z "$fwd" ] || [ "$only" != 'yes' ] || echo "$account" >> "$dir/fwd_only"
 }
 
-# The rebuild's half for one account, appended to its fresh aliases and fwd_only files. The script is the truth where
-# it holds a rule. Without one the record writes it only where nothing can have been taken out in the webmail: no
-# script, or RECORD set because exim held this forward before or the domain arrives by a restore. Else the customer
-# took it out there, also by switching to an own script, and the record follows; an own script (also a rule named
-# Forward beyond what the panel writes) keeps exim's line only under RECORD. A rule that cannot be written leaves the
+# The rebuild's half for one account, appended to its fresh aliases and fwd_only files. A rule in the script is the
+# truth. Without one the record writes it only where the customer cannot have taken it out in the webmail: no script
+# yet, or RECORD (exim held this forward, or the domain comes from a restore). A rule that cannot be written leaves the
 # forward in exim, never nowhere.
 forward_rebuild() { # USER DOMAIN DOMAIN_IDN ACCOUNT FWD FWD_ONLY RECORD
 	local user=$1 domain=$2 domain_idn=$3 account=$4 fwd=$5 only=$6 st fmt='' rule='none' targets keep exim=''

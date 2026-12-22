@@ -80,10 +80,10 @@ block `upstream:src/deb/nginx/nginx.conf`: master runs `user hestiaweb`, panel o
 `share/panel-caddy/` deployed to `/etc/caddy/`:
 - `share/panel-caddy/Caddyfile` - global `admin off`, `auto_https disable_redirects`,
   then `import /etc/caddy/*.conf`.
-- `share/panel-caddy/hestia.conf` - panel vhost `https://:8083` (`:4`), explicit `tls`
-  cert / no ACME (`:5`), `root /usr/local/hestia/web` (`:7`), a `route` block doing
-  path canonicalisation + `reverse_proxy @php unix//run/hestia-php.sock` (`:82`).
-- Apps pulled in via `import /etc/caddy/apps/*.conf` (`hestia.conf:55`); templates in
+- `share/panel-caddy/hestia.conf` - panel vhost `https://:8083`, explicit `tls`
+  cert / no ACME, `root /usr/local/hestia/web`, a `route` block doing
+  path canonicalisation + `reverse_proxy @php unix//run/hestia-php.sock`.
+- Apps pulled in via `import /etc/caddy/apps/*.conf` in the same file; templates in
   `share/panel-caddy/apps/*.tpl`.
 
 **Why.** Drop the maintenance burden of a forked/compiled `hestia-nginx` in favour of
@@ -122,8 +122,8 @@ compromise cannot reach panel-owned files. Customer domains get per-domain Sury 
 as the customer.
 
 **HestiaRE.** Sury repo factored into one idempotent helper `add_sury_repo <codename>`
-(`include/helper.sh:55-74`), called by both wizard-discovery (`include/wizard.sh:267`) and
-installer (`bin/h-install-hestia:92`) so only one Sury stanza is ever written (avoids
+(`include/helper.sh`), called by both wizard-discovery (`include/wizard.sh`) and
+installer (`sbin/h-install-hestia`) so only one Sury stanza is ever written (avoids
 apt's "Conflicting Signed-By"). The panel runs on a **dedicated PHP tree**
 `/etc/php/hestia/` (Sury reference version), not a deb, launched by the wrapper
 `sbin/hestia-php-fpm` (reads `/etc/php/hestia/php-version`, `exec`s the right
@@ -152,7 +152,7 @@ only the dummy pool and stays the anchor (`PartOf`, `ReloadPropagatedFrom`, `Wan
 **Why.** Isolate by trust boundary (see the system-user table). Upstream already
 separated the app PHP pool (`hestiamail`) from the panel; HestiaRE keeps the split but
 draws the line around the **panel** pool: `panel` runs as `hestia` and keeps `exec`
-(its php.ini disables only `pcntl_*`, `share/panel-php/fpm/php.ini:16`), while apps and
+(its php.ini disables only `pcntl_*`, `share/panel-php/fpm/php.ini`), while apps and
 webmail run as `caddy` to match `caddy:caddy` data ownership (fixes #234). The panel
 gets `env[HESTIA]=/usr/local/hestia` as a **literal** because php-fpm wipes the master
 env (a bare `$HESTIA` expands empty -> 502).
@@ -165,17 +165,17 @@ env (a bare `$HESTIA` expands empty -> 502).
 - "PHP pools on the box" now spans three places: `/etc/php/hestia/fpm/pool.d/*`
   (hestia/caddy), `/etc/php/<ver>/fpm/users/<user>/*` (a customer's domains + `fm-<user>`, #1503) and
   `/etc/php/<ver>/fpm/pool.d/dummy.conf`.
-- Panel PHP version is switchable with rollback (`bin/h-change-sys-panel-php:83-91`);
+- Panel PHP version is switchable with rollback (`bin/h-change-sys-panel-php`);
   upstream had no analogue (fixed by the deb).
 - `WEB_BACKEND=php-fpm` + `%backend_lsnr%` wiring is otherwise unchanged
-  (`include/domain.sh:100-131`).
+  (`prepare_web_backend` in `include/domain.sh`).
 
 ---
 
 ## 3. Protected downloads: nginx `X-Accel-Redirect` -> PHP byte-streaming
 
 **Premise correction.** It is **not** that Caddy lacks an X-Accel equivalent -
-HestiaRE implements one (`share/panel-caddy/hestia.conf:87-91`, still used by
+HestiaRE implements one (`@accel` in `share/panel-caddy/hestia.conf`, still used by
 `web/list/rrd/image.php`). The real blocker is the **user**: Caddy's `file_server`
 runs as `caddy`, which cannot read customer-owned `/backup` files; the panel FPM pool
 runs as `hestia`, which owns them.
@@ -185,8 +185,8 @@ runs as `hestia`, which owns them.
 `hestiaweb`. PHP never streams (`upstream:web/download/backup/index.php` etc.).
 
 **HestiaRE.** A shared helper `serve_download($file, $ctype, $allow_range=false)`
-(`web/inc/download.php:10`) clears buffers and streams via an
-`fopen`/`fread(8192)`/`echo`/`flush` loop guarded by `connection_aborted()` (`:70`),
+(`web/inc/download.php`) clears buffers and streams via an
+`fopen`/`fread(8192)`/`echo`/`flush` loop guarded by `connection_aborted()`,
 with optional **single**-range support (hard cap of one range, comma guard against
 multi-range amplification, #443). The three handlers include it:
 `backup/index.php` (range allowed - static archive), `database/index.php` and
@@ -196,11 +196,11 @@ for caddy-readable panel files under the web root (rrd).
 **Why.** Serving customer-owned files through Caddy would require granting `caddy`
 read access to customer files - the exact capability HestiaRE avoids (same rationale
 as the File Manager). Streaming from the `hestia`-owned pool keeps it contained
-(#441; comment `web/inc/download.php:3`).
+(#441; comment at the top of `web/inc/download.php`).
 
 **Follow-on.**
-- **Backup chown flipped**: `bin/h-download-backup:92` chowns fetched backups to
-  `hestia:hestia` (upstream `hestiaweb:hestiaweb`) so the panel pool can read them.
+- **Backup chown flipped**: `bin/h-download-backup` gives fetched backups to `hestia` with
+  the customer's group (upstream `hestiaweb:hestiaweb`) so the panel pool can read them.
 - **Gzip disabled on `/download/*`** (`hestia.conf` `@encodable not path /download/*`,
   #443) - re-gzipping GB archives wastes CPU and breaks ranges.
 - Panel pool `pm.max_children = 8` headroom: each download now pins a worker for the
@@ -215,7 +215,7 @@ as the File Manager). Streaming from the `hestia`-owned pool keeps it contained
 
 **Premise correction.** There is **no** discrete `hestia-mail` systemd service in
 either tree (`git grep hestia-mail` is empty upstream). The removed artifact is the
-`hestiamail`/`hestiaweb` **system-user** model (#214, `CHANGELOG.md:448,464`) - state
+`hestiamail`/`hestiaweb` **system-user** model (#214) - state
 it as user-model + serving-model, not a service.
 
 **Upstream.** Webmail vhosts with a docroot at `/var/lib/roundcube` etc.; the PHP runs
@@ -226,10 +226,10 @@ customer `www-data` pool. (`v-add-sys-roundcube` chowns the app tree
 
 **HestiaRE.** Two Caddy **loopback listeners**, each backed by a `caddy` FPM pool:
 Roundcube `http://:8090 bind 127.0.0.1` -> `/run/hestia-webmail-roundcube.sock`
-(`share/panel-caddy/webmail-roundcube.conf:34-52`), Tachyon `:8091`. Customer
+(`share/panel-caddy/webmail-roundcube.conf`), Tachyon `:8091`. Customer
 `webmail.<domain>` vhosts become **thin reverse proxies with no docroot** that
-`proxy_pass` to the loopback listener (`share/nginx/webmail/default.tpl:25`,
-`share/apache2/webmail/default.tpl:29`), TLS terminating at the vhost with the
+`proxy_pass` to the loopback listener (`share/nginx/webmail/default.tpl`,
+`share/apache2/webmail/default.tpl`), TLS terminating at the vhost with the
 customer LE cert. Admin panel access without a customer domain is the `:8083/webmail`
 route (`share/panel-caddy/apps/webmail.tpl`).
 
@@ -277,7 +277,7 @@ in a three-layer model (#218/#419):
    (honouring impersonation), then reverse-proxies to a secret-gated per-user loopback
    vhost on `FILE_MANAGER_PORT` (default **8092**), overwriting `Host
    fm-<user>.local` and injecting the shared `X-Hestia-FM-Auth` secret. The listener
-   403s without the secret (`share/filemanager/nginx.tpl:12`; apache re-asserts the
+   403s without the secret (`share/filemanager/nginx.tpl`; apache re-asserts the
    `Require expr` in both `<Directory>` and `<FilesMatch php>`, #429/#397).
 
 **Why.** Per-customer UID isolation: a path-traversal in the app can only reach files
@@ -290,11 +290,11 @@ by `fm-auth.php`, never the client (the "§7.2 invariant").
   socket-wait that fails closed before writing the flag).
 - The runtime enable-gate is **socket existence** (`/run/hestia/fm/<user>.sock`), not
   the `FILE_MANAGER` flag, because the low-priv `hestia` pool cannot read
-  `/etc/hestia` (700). See `web/fm-auth.php:34-58` and delta 8.
+  `/etc/hestia` (700). See `web/fm-auth.php` and delta 8.
 - Two-flag lifecycle: system module (`h-add-sys-filemanager`, provides
   `FILE_MANAGER_PORT`) must exist before per-user enable; the edit-user toggle and the
   `/fm/` menu both gate on `FILE_MANAGER_PORT` **and** per-user `FILE_MANAGER=yes`
-  (`web/templates/includes/panel.php:175`).
+  (`web/templates/includes/panel.php`).
 - DirectLink sharing removed (a direct URL bypasses forward_auth). Backporting upstream
   FM changes is a non-starter (different app entirely); re-vendoring is controlled via
   `share/upstream/update-web-vendor.sh`.
@@ -310,7 +310,7 @@ growing `Match User a|b|c` sshd list and does `chown root:root /home/$user` (own
 flip so the chroot component is root-owned). A `@reboot` cron re-seeds the dummy block.
 
 **HestiaRE.** Group-scoped, per-session, zero persistent on-disk jail state (#413):
-- `add_chroot_jail()` (`include/main.sh:1780`) reduces to `groupadd sftp-jailed` +
+- `add_chroot_jail()` (`include/main.sh`) reduces to `groupadd sftp-jailed` +
   `usermod -aG sftp-jailed`; delete is `gpasswd -d`. No mounts, no sshd edits per user.
 - `bin/h-add-sys-sftp-jail` installs the machinery once: a tmpfiles mountpoint
   (`/run/hestia/jail` 0755 root:root - sshd's `safely_chroot()` refuses a writable
@@ -327,8 +327,7 @@ flip so the chroot component is root-owned). A `@reboot` cron re-seeds the dummy
   session.
 
 **Why.** Eliminate persistent jail state and the `chown root:root /home/$user`
-ownership flip; rebuild the jail per login on tmpfs, leaving the real home untouched
-(`CHANGELOG.md:36-38,90-101`).
+ownership flip; rebuild the jail per login on tmpfs, leaving the real home untouched (#413).
 
 **Follow-on.**
 - **No migration** from `/srv/jail` (explicit): an in-place upgrade orphans
@@ -339,7 +338,7 @@ ownership flip; rebuild the jail per login on tmpfs, leaving the real home untou
   per user.
 - `jailbash` (interactive shell sandbox) is **shared** with upstream, only relocated
   `install/common/bubblewrap` -> `share/bubblewrap/` (#119); the shell allowlist was
-  trimmed to `nologin jailbash bash sh` (`include/main.sh:1414`, #412).
+  trimmed to `nologin jailbash bash sh` (`HESTIA_SHELL_ALLOWLIST` in `include/main.sh`, #412).
 
 ---
 
@@ -348,13 +347,13 @@ ownership flip; rebuild the jail per login on tmpfs, leaving the real home untou
 **Upstream.** No `AllowUsers` handling at all (`git grep AllowUsers` empty upstream).
 
 **HestiaRE.** The installer seeds a **commented, inert** `#AllowUsers` directive plus
-guidance (`bin/h-install-hestia:121-131`); nothing is enforced until the operator
-uncomments it. `manage_sshd_allowusers(add|del, user)` (`include/main.sh:1794-1860`)
+guidance (`sbin/h-install-hestia`); nothing is enforced until the operator
+uncomments it. `manage_sshd_allowusers(add|del, user)` (`include/main.sh`)
 edits only the `$user` token (comparing `${t%%@*}` so `root@ip` operator entries
 survive), preserves commented/active state, applies a **lockout guard** (re-comments
 rather than leave an active line with zero tokens), validates on a temp copy with
 `sshd -t -f`, and reloads ssh **only if the line is active**. Hooked from
-`h-add-user`, `h-delete-user`, `include/rebuild.sh:95` (restore path - bypasses
+`h-add-user`, `h-delete-user`, `rebuild_user_conf` in `include/rebuild.sh` (restore path - bypasses
 `h-add-user`, so without this a restored user is silently locked out), and the FTP
 sub-account add/delete hooks.
 
@@ -366,7 +365,7 @@ sub-account add/delete hooks.
   that bypasses these hooks locks the account out.
 - **#416 seed/regex bug**: the original regex matched the guidance comment, appending
   usernames to prose. Fixed to sshd's `#?AllowUsers` form + reworded seed
-  (`include/main.sh:1800-1805`). Existing installs carry the mangled comment; remediation
+  (`manage_sshd_allowusers`). Existing installs carry the mangled comment; remediation
   is to re-seed (inert, no access impact).
 - **Secondary user (#1518)**: a second Linux name on a customer's uid and home, also hooked into `AllowUsers`.
   Sharing the home means sharing `~/.ssh`, so `sshd_config` carries a second managed block, `Match Group
@@ -381,8 +380,8 @@ sub-account add/delete hooks.
 `$HESTIA/conf/`); bootstrap is `/etc/hestiacp/hestia.conf`. Update overwrites the tree.
 
 **HestiaRE.** A single instance-config dir `/etc/hestia`, outside git, surviving
-updates. `CONF_DIR="${CONF_DIR:-/etc/hestia}"` (`include/main.sh:48`), exported via
-`include/helper.sh:133`. New residents that upstream lacks:
+updates. `CONF_DIR="${CONF_DIR:-/etc/hestia}"` (`include/main.sh`), exported via
+`seed_hestia_etc` in `include/helper.sh`. New residents that upstream lacks:
 
 | Path | Role |
 |---|---|
@@ -481,7 +480,7 @@ root stays `/usr/local/hestia`; the only per-command change was
 
 ## 9. Permanent removals as structural gaps
 
-These are settled decisions (`README.md:53-59`, registry `CODEMAP.json` `removed`),
+These are settled decisions (README "Deliberate omissions", registry `CODEMAP.json` `removed`),
 **never** to be reintroduced. Each leaves a plumbing gap future work must respect.
 
 | Removed | Was | Gap to respect |
@@ -501,7 +500,7 @@ These are settled decisions (`README.md:53-59`, registry `CODEMAP.json` `removed
 **Upstream.** Versioned Debian `.deb` packages (incl. compiled binaries) served from a
 custom apt repository.
 
-**HestiaRE.** No packages, no binaries - source only (`README.md:32-46`): a `v*` git
+**HestiaRE.** No packages, no binaries - source only (README "A completely different build & release process"): a `v*` git
 tag triggers CI (`.github/workflows/release.yml`), which compares the committed `VERSION`
 against the tag and packs the tree into one `hestiare-<version>.tar.gz` plus its `.sha256`;
 `install.sh` fetches + extracts it into `/usr/local/hestia` and hands off to the wizard ->
@@ -545,8 +544,8 @@ wrong - they just make a check look at less:
 
 | Anchor | What breaks if it still says `func/` |
 |---|---|
-| `.gitea/tools/lint-shell.sh:50` (`is_shell()`) | The regex decides which paths are shell at all. Stale = 18 libraries silently drop out of both lint tiers and the gate stays green on less. |
-| `.editorconfig:29` | The `shfmt` formatting contract is matched by glob; stale = the libraries lose their tab/indent rules. |
+| `is_shell()` in `.gitea/tools/lint-shell.sh` | The regex decides which paths are shell at all. Stale = 18 libraries silently drop out of both lint tiers and the gate stays green on less. |
+| The shell block of `.editorconfig` | The `shfmt` formatting contract is matched by glob; stale = the libraries lose their tab/indent rules. |
 
 Everything else is a plain path rewrite: `$HESTIA/include/*`, the `# shellcheck source=`
 directives, and `install.sh`'s bootstrap `${INSTALL_DIR}/include/`. `web/` never

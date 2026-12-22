@@ -1,8 +1,7 @@
 #!/bin/bash
-# Customer PHP-FPM: one master per customer and version, as the systemd instance hestia-php<ver>-fpm@<user>. Its pools
-# live in /etc/php/<ver>/fpm/users/<user>/, its [global] beside them; the version master php<ver>-fpm keeps only the
-# dummy pool and anchors restart, reload and boot. Socket paths stay as they were, so no vhost knows about any of this.
-# Keep in step with share/php-fpm/hestia-php-fpm@.service and share/php-fpm/php-fpm-user.conf.
+# Customer PHP-FPM: one master per customer and version, the instance hestia-php<ver>-fpm@<user>, with its pools in
+# /etc/php/<ver>/fpm/users/<user>/. The version master php<ver>-fpm keeps only the dummy pool and anchors restart,
+# reload and boot. Keep in step with share/php-fpm/hestia-php-fpm@.service and share/php-fpm/php-fpm-user.conf.
 
 CUSTOMER_FPM_UNIT_SRC="$HESTIA/share/php-fpm/hestia-php-fpm@.service"
 CUSTOMER_FPM_GLOBAL_SRC="$HESTIA/share/php-fpm/php-fpm-user.conf"
@@ -96,10 +95,9 @@ customer_fpm_test() {
 	return 0
 }
 
-# customer_fpm_sync USER VERSION [ensure]: bring the customer's master of VERSION in line with their pools on disk.
-# With pools: write [global], test, enable, and reload a running master or start it. Without: disable and stop, and the
-# [global] goes. 'ensure' leaves a running master alone (a version restart has just restarted it through PartOf).
-# A failed test or a socket still held elsewhere leaves the running master as it was and returns 1.
+# customer_fpm_sync USER VERSION [ensure]: the customer's master in line with their pools on disk. With pools: write
+# [global], test, enable, reload or start; without: disable and stop. 'ensure' leaves a running master alone, PartOf has
+# just restarted it. A failed test or a socket held elsewhere returns 1 and leaves it as it was.
 customer_fpm_sync() {
 	local user="$1" ver="$2" mode="${3-}" dir unit global held _
 	dir=$(customer_fpm_dir "$ver" "$user")
@@ -155,23 +153,9 @@ customer_fpm_sync_user() {
 	return "$rc"
 }
 
-# Customer PHP CPU cap (#212).
-#
-# Defense in depth, not a per-customer limit: all customer php-fpm masters share one
-# slice, so a hammered site or a runaway PHP loop cannot take panel, mail, database
-# and ssh down with it. Each customer's own master (hestia-php<ver>-fpm@<user>, customer_fpm_sync)
-# names the slice in its unit and is a cgroup of its own inside it; the version masters
-# keep only their dummy pool and get it through the drop-in below.
-#
-# The panel PHP is a different master (hestia-php.service, /etc/php/hestia) and stays
-# outside. The per-user filemanager pools (fm-<user>.conf) live in the customer's master
-# and are inside the cap - they are that customer's own load.
-#
-# Every dash in the name is a level, so the cgroup is
-# hestia.slice/hestia-customer.slice/hestia-customer-php.slice; systemd creates both
-# parents implicitly and neither carries a limit of its own.
-#
-# The value is computed at boot, see sbin/hestia-customer-php-limit.
+# Customer PHP CPU cap: all customer FPM masters share one slice, so a runaway site cannot take panel, mail, database
+# and ssh down. Not a per-customer limit. The panel PHP stays outside, the file manager pools are inside. Every dash in
+# the slice name is a level of the cgroup path. The value is computed at boot, see sbin/hestia-customer-php-limit.
 
 CUSTOMER_PHP_SLICE='hestia-customer-php.slice'
 CUSTOMER_PHP_LIMIT_UNIT='hestia-customer-php-limit.service'
@@ -209,10 +193,8 @@ customer_php_slice_dropin() {
 	chmod 644 "$dir/$CUSTOMER_PHP_DROPIN"
 }
 
-# The LIVE cgroup, never the Slice property: the property reads the new value the moment
-# the drop-in is written, while the running master stays in its old cgroup until it is
-# restarted. Comparing configuration against configuration is how a whole fleet reported
-# itself capped with every master still in system.slice.
+# The LIVE cgroup, never the Slice property: that one reads the new value as soon as the drop-in is written, while the
+# master stays in its old cgroup until it restarts.
 customer_php_in_slice() {
 	case "$(systemctl show -p ControlGroup --value "php$1-fpm" 2> /dev/null)" in
 		*/"$CUSTOMER_PHP_SLICE"/*) return 0 ;;
@@ -220,14 +202,8 @@ customer_php_in_slice() {
 	return 1
 }
 
-# ONE reader for the configured share, range check included: the boot script and the smoke check
-# both ask here, so a value the script refuses cannot be reported anywhere as configured.
-#
-# Sets variables instead of echoing: a $(...) caller would run it in a subshell, and the raw value
-# needed for the warning would never come back.
-#   CUSTOMER_PHP_PERCENT      the effective share, always usable
-#   CUSTOMER_PHP_PERCENT_RAW  what the file actually said, only when it was refused
-# Returns 1 when the file said something else, so the caller can say so out loud.
+# The one reader for the configured share, range check included. Sets CUSTOMER_PHP_PERCENT (always usable) and
+# CUSTOMER_PHP_PERCENT_RAW (what a refused file said, then rc 1). Variables, not stdout, which a $() would lose.
 CUSTOMER_PHP_PERCENT_DEFAULT=75
 customer_php_percent() {
 	local raw
@@ -246,9 +222,8 @@ customer_php_percent() {
 	return 1
 }
 
-# The enforced value, from the cgroup the kernel actually reads. Empty means uncapped, in
-# both of its shapes: an inactive slice has no directory, and a slice whose quota was removed
-# loses the cpu controller, so cpu.max is gone rather than reading "max".
+# The enforced value, from the cgroup the kernel reads. Empty means uncapped: an inactive slice has no directory, and
+# one without a quota loses the cpu controller and with it cpu.max.
 customer_php_cpu_max() {
 	local cg
 	cg=$(systemctl show -p ControlGroup --value "$CUSTOMER_PHP_SLICE" 2> /dev/null)
@@ -264,12 +239,8 @@ customer_php_slice_remove() {
 	return 0
 }
 
-# One writer for the wiring: the boot unit. This installs only what has to exist before it
-# can run - the unit files and the config file - and then lets it do the rest, so there is no
-# second copy of the drop-in logic to drift.
-#
-# Idempotent and safe on a half-built box: the installer calls it while PHP versions are
-# still arriving, and h-add-web-php calls it again for each new one.
+# Installs what the boot unit needs, then lets it do the rest, so the drop-in logic exists once. Safe on a half-built
+# box: the installer and h-add-web-php call it while PHP versions are still arriving.
 customer_php_limit_apply() {
 	local src="${HESTIA:-/usr/local/hestia}/share/limits"
 
@@ -286,14 +257,13 @@ customer_php_limit_apply() {
 
 	systemctl daemon-reload
 	systemctl enable "$CUSTOMER_PHP_LIMIT_UNIT" > /dev/null 2>&1
-	# restart, not start: it is RemainAfterExit, so a start on an already-finished unit does
-	# nothing at all - and doing the work again is the point of every caller.
+	# restart, not start: it is RemainAfterExit, so a start on a finished unit does nothing.
 	systemctl restart "$CUSTOMER_PHP_LIMIT_UNIT" > /dev/null 2>&1
 	return 0
 }
 
-# ionCube loader (#1069). Loads before OPcache via priority 10; a new pin reaches the versions only through
-# h-add-sys-ioncube, the fetch alone leaves every installed ioncube.so on the old loader.
+# ionCube loader, before OPcache through priority 10. A new pin reaches the versions only through h-add-sys-ioncube; the
+# fetch alone leaves every installed ioncube.so on the old loader.
 
 IONCUBE_DIR="/usr/local/lib/ioncube"
 IONCUBE_PIN_FILE="$IONCUBE_DIR/hestia-pin"
@@ -502,10 +472,9 @@ fm_code_install() {
 	find "$FM_CODE_DIR" -type f -exec chmod 644 {} +
 }
 
-# The catch-all refuses a Host no customer vhost carries and holds the port from install on, so nothing else can bind
-# it. Apache takes the first vhost of a port as its default: the name sorts before every fm-<user>.conf, and no user
-# name starts with '-', which also keeps fm--listen.conf apart from them. Root-only like the customer listeners, so the
-# update's mode check covers every fm-*.conf.
+# The catch-all refuses a Host no customer vhost carries and holds the port from install on. Apache takes the first
+# vhost as default, so the name sorts before every fm-<user>.conf, and no user name starts with a dash. Root-only like
+# the customer listeners, for the update's mode check.
 fm_front_write() {
 	local port="${FILE_MANAGER_PORT:-8092}" front
 	front=$(fm_front)

@@ -33,9 +33,39 @@ UPDATE_MIN_VERSION='v0.35'
 tree_version() { cat "$HESTIA/VERSION" 2> /dev/null; }
 status_version() { sed -n "s/^VERSION='\(.*\)'\$/\1/p" "$HESTIA/conf/hestia.conf" | head -1; }
 
-say() { printf '%s\n' "$*"; }
+# paint: errors red, warnings yellow, by how a line starts, so what a command prints is covered too. Only on a terminal,
+# and here because a recovery run loads an older library. A chunk starting with \r is the apt spinner: passed on at once.
+paint() {
+	if [ ! -t 1 ] || [ -n "${NO_COLOR:-}" ] || [ "${TERM:-dumb}" = dumb ]; then
+		cat
+		return
+	fi
+	# Ctrl-C ends the run, not the filter, which still has its last lines.
+	(
+		trap '' INT
+		exec perl -e '
+			$| = 1;
+			sub line {
+				my ($spin, $t) = $_[0] =~ /^((?:\r[^\r\n]*)*\r\e\[K)?(.*)$/s;
+				$block = 1 if $t =~ /^\[ ! \] NOT applied/;
+				$block = 0 if $t eq "";
+				my $c = $block || $t =~ /^(?:update: |h-update-hestia: stopped|\[ FAIL \]|\[ ! \] still blocked)/
+					|| $t =~ /^\s*(?:ERROR|Error|E): / || $t =~ /^Smoke: (?:ended without|.* [1-9]\d* failed)/ ? 31
+					: $t =~ /^\s*(?:\[ ! \]|WARN(?:ING)?:|Warning:|W:) / ? 33 : 0;
+				print $spin // "", $c ? "\e[1;${c}m$t\e[0m" : $t;
+			}
+			while (sysread STDIN, my $in, 65536) {
+				$buf .= $in;
+				while ($buf =~ s/^([^\n]*)\n//) { line($1); print "\n"; }
+				if ($buf =~ /^\r/) { print $buf; $buf = ""; }
+			}
+			line($buf) if length $buf;
+		'
+	)
+}
+say() { printf '%s\n' "$*" | paint; }
 die() {
-	printf '%s\n' "$*" >&2
+	printf '%s\n' "$*" | paint >&2
 	exit 1
 }
 
@@ -83,7 +113,7 @@ if [ -n "$TARGET" ] && [ "$TARGET" = "$TREE" ]; then
 	_plan=$("$HESTIA/bin/h-list-sys-updates" json "$TREE" 2> /dev/null)
 	if [ "$STATUS" = "$TREE" ] && [ "$(jq -r '.count // 0' <<< "$_plan")" = 0 ]; then
 		say "Already on $TREE, nothing to do."
-		jq -r '.blocked[]? | "[ ! ] still blocked: \(.identity): \(.why)"' <<< "$_plan"
+		jq -r '.blocked[]? | "[ ! ] still blocked: \(.identity): \(.why)"' <<< "$_plan" | paint
 		exit 0
 	fi
 	if [ "$STATUS" = "$TREE" ]; then
@@ -216,4 +246,9 @@ while read -r _p; do
 	cp -a "$_p" "$RUNDIR/paths$_p" 2> /dev/null || true
 done < <(jq -r '.entries[].paths[]?' "$RUNDIR/update.conf" 2> /dev/null | sort -u)
 
+# Without a terminal the executor keeps its own stdout and stderr.
+if [ -t 1 ]; then
+	"$HESTIA/sbin/h-update-hestia" "$RUNDIR/update.conf" 2>&1 | paint
+	exit "${PIPESTATUS[0]}"
+fi
 "$HESTIA/sbin/h-update-hestia" "$RUNDIR/update.conf"

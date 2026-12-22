@@ -24,9 +24,6 @@ source $HESTIA/include/quota.sh
 source $HESTIA/include/php.sh
 # shellcheck source=/usr/local/hestia/include/helper.sh
 source $HESTIA/include/helper.sh
-# For record_line_valid, so the grammar keeps one definition.
-# shellcheck source=/usr/local/hestia/include/backup.sh
-source $HESTIA/include/backup.sh
 source_conf "$HESTIA/conf/hestia.conf"
 # The recipe, for the addon recount alone (chosen-but-absent). Every other gate reads the status.
 [ -f "$CONF_DIR/install.conf" ] && source "$CONF_DIR/install.conf"

@@ -17,8 +17,6 @@ fi
 source /etc/hestia/hestia.env
 # shellcheck source=/usr/local/hestia/include/main.sh
 source $HESTIA/include/main.sh
-# shellcheck source=/usr/local/hestia/include/backup.sh
-source $HESTIA/include/backup.sh
 source_conf "$HESTIA/conf/hestia.conf"
 
 components_of() { tar -tf "$1" 2> /dev/null | sed -n 's|^\./server/\([^/]*\)/.*|\1|p' | sort -u | tr '\n' ',' | sed 's/,$//'; }

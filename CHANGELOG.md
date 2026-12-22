@@ -25,7 +25,8 @@ the releases of the command audit, into another.
   loads (about 4 ms off every command), `h-list-sys-config`, which the panel runs on every request, checks the key
   registry once, and the firewall render lowercases and joins its sets without a fork per value: 15 to 33 percent
   less per render. The 226 commands that load `main.sh` without a user, every `h-list-sys-*` among them, no longer
-  parse `hestia.conf` twice: about 18 ms off each panel call of `h-list-sys-config`.
+  parse `hestia.conf` twice: about 18 ms off each panel call of `h-list-sys-config`. 69 commands no longer load a
+  library they use nothing from: 1 to 12 ms each, `h-delete-user` 23 -> 13 ms before it starts working.
 - **Reading a record no longer starts PHP** (#1590). A record as HestiaRE writes it is parsed in bash; anything
   unusual still goes through the PHP parser with its checks and messages. Each read cost about 20 ms, and a rebuild
   makes a dozen per domain: `h-list-sys-services` takes half the time, a web rebuild about a tenth less. The default

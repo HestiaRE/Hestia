@@ -19,8 +19,6 @@ source /etc/hestia/hestia.env
 source $HESTIA/include/main.sh
 # shellcheck source=/usr/local/hestia/include/ip.sh
 source $HESTIA/include/ip.sh
-# shellcheck source=/usr/local/hestia/include/domain.sh
-source $HESTIA/include/domain.sh
 source_conf "$HESTIA/conf/hestia.conf"
 
 check_args '2' "$#" 'IP NEW_IP [RESTART]'

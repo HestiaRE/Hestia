@@ -12,8 +12,6 @@ format="${1-shell}"
 source /etc/hestia/hestia.env
 # shellcheck source=/usr/local/hestia/include/main.sh
 source $HESTIA/include/main.sh
-# shellcheck source=/usr/local/hestia/include/ip.sh
-source $HESTIA/include/ip.sh
 source_conf "$HESTIA/conf/hestia.conf"
 
 # Each address from empty: source_conf sets only the keys a file has, and a missing one would show the one before.

@@ -35,8 +35,9 @@ status_version() { sed -n "s/^VERSION='\(.*\)'\$/\1/p" "$HESTIA/conf/hestia.conf
 
 # paint: errors red, warnings yellow, by how a line starts, so what a command prints is covered too. Only on a terminal,
 # and here because a recovery run loads an older library. A chunk starting with \r is the apt spinner: passed on at once.
+# A prompt without a line end would show only after its answer, so nothing in a run may ask.
 paint() {
-	if [ ! -t 1 ] || [ -n "${NO_COLOR:-}" ] || [ "${TERM:-dumb}" = dumb ]; then
+	if [ ! -t 1 ] || [ -n "${NO_COLOR:-}" ] || [ "${TERM:-dumb}" = dumb ] || ! command -v perl > /dev/null 2>&1; then
 		cat
 		return
 	fi

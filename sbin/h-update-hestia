@@ -56,9 +56,9 @@ blocked=$(jq -r '.blocked[]? | "      \(.identity): \(.why)"' "$PLAN")
 blocked_say() {
 	[ -n "$blocked" ] || return 0
 	echo
-	echo "[ ! ] NOT applied, a file on this box is in the way:"
+	echo "[ ! ] NOT applied, something on this box is in the way:"
 	printf '%s\n' "$blocked"
-	echo "      Restore the lines the patch looks for and run 'hestia update' again. The smoke test stays red until then."
+	echo "      Fix what is named above and run 'hestia update' again. The smoke test stays red until then."
 	echo
 }
 blocked_say

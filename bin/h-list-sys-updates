@@ -5,8 +5,8 @@
 # example: h-list-sys-updates plain
 #
 # Derived from the manifests in the tree and the status of this box, read-only. The same derivation is
-# the smoke's pending check and, in a run, update.conf. An entry marked "blocked" is skipped by a run: the
-# file it patches was edited on this box where the patch goes.
+# the smoke's pending check and, in a run, update.conf. An entry marked "blocked" is skipped by a run:
+# something on this box is in its way, mostly a file edited where the patch goes.
 
 format=${1-shell}
 target=${2-}

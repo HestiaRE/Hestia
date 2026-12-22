@@ -10,7 +10,7 @@ UPD_VERSION_MAX=99999
 # shellcheck source=/usr/local/hestia/include/main.sh
 source "$UPDATE_ROOT/include/main.sh"
 
-# Conditions: rc 0 true, 1 false, 2 the entry is wrong, 3 the operator's file is in the way. True and false are silent.
+# Conditions: rc 0 true, 1 false, 2 the entry is wrong, 3 something on this box is in the way. True and false are silent.
 # The box decides the value, the tree the name: unknown in hestia.conf is a box fact, unknown in the registry is a typo.
 
 # Anchored, never sourced: key names are prefixes of each other, and a config is not a script. $1 is unquoted in the
@@ -401,7 +401,7 @@ upd_cond_file_differs() {
 }
 
 # A shipped file the operator may edit, so a change arrives as a patch: a copy would destroy their work. rc 0 to do, 1
-# done, 2 the context is gone, which must not read as "done": someone edited exactly this block.
+# done, 3 the context is gone, which must not read as "done": someone edited exactly this block.
 upd_cond_file_patch_pending() {
 	local pf="$UPDATE_ROOT/$1" tgt="$2"
 	[ -n "$1" ] && [ -n "$2" ] || {
@@ -413,8 +413,8 @@ upd_cond_file_patch_pending() {
 		return 2
 	}
 	command -v patch > /dev/null 2>&1 || {
-		echo "update: patch(1) is missing, so no patch entry can decide anything" >&2
-		return 2
+		echo "update: patch(1) is missing on this box, so $1 cannot be checked: apt-get install patch" >&2
+		return 3
 	}
 	# A patch cannot create the file as a copy can. An entry for an optional component gates that with its own condition.
 	[ -f "$tgt" ] || {
@@ -698,7 +698,7 @@ upd_act_service_restart() {
 
 # Unknown type is an error, never a skip: a skip looks like a false condition.
 
-# rc 0 true, rc 1 false, rc 2 the entry is wrong, rc 3 blocked: the entry is right, a file of this box is in the way.
+# rc 0 true, rc 1 false, rc 2 the entry is wrong, rc 3 blocked: the entry is right, something on this box is in the way.
 upd_condition() {
 	local t="$1"
 	shift

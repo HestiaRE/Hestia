@@ -1745,7 +1745,7 @@ check_update_version() {
 	fi
 	while IFS= read -r t; do
 		[ -n "$t" ] || continue
-		no "update: not applied on this box, $t" "restore the lines the patch looks for, then: hestia update"
+		no "update: not applied on this box, $t" "fix what is named here, then: hestia update"
 	done <<< "$blocked"
 }
 

@@ -16,8 +16,8 @@ port=$3
 source /etc/hestia/hestia.env
 # shellcheck source=/usr/local/hestia/include/main.sh
 source $HESTIA/include/main.sh
-# shellcheck source=/usr/local/hestia/include/crowdsec-mesh.sh
-source $HESTIA/include/crowdsec-mesh.sh
+# shellcheck source=/usr/local/hestia/include/crowdsec.sh
+source $HESTIA/include/crowdsec.sh
 # shellcheck source=/usr/local/hestia/include/ip.sh
 source $HESTIA/include/ip.sh
 source_conf "$HESTIA/conf/hestia.conf"

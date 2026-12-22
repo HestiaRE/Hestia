@@ -144,9 +144,8 @@ through the socket, and from a container that is the customer, the companion or 
 name, never the database user: identity-based login (`peer`) cannot work, so the login is by
 password. MariaDB does this
 already. **PostgreSQL does it from v0.36 on**: the socket line `local all all` is `scram-sha-256`
-instead of `peer` on a fresh install, and the `pgsql-socket-password` update entry converts an
-existing box whose line was still the Debian default. A line changed by hand is left alone and
-named in the update log.
+instead of `peer` on a fresh install, and the update converted an existing box whose line was still
+the Debian default. A line changed by hand was left alone.
 
 ---
 

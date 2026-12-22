@@ -43,7 +43,8 @@ mail='no'
 ftp='no'
 [ -n "$FTP_SYSTEM" ] && ftp='yes'
 
-source "$HESTIA/include/fail2ban.sh"
+# shellcheck source=/usr/local/hestia/include/firewall.sh
+source "$HESTIA/include/firewall.sh"
 if ! fail2ban_apply "$mail" "$ftp"; then
 	systemctl -q disable --now fail2ban 2> /dev/null
 	echo "ERROR: fail2ban did not start; check 'fail2ban-client -d'."

@@ -68,33 +68,32 @@ get_srv_state() {
 	rtime="0"
 
 	if [ -z $3 ]; then
-		pids=$(pidof $name | tr ' ' '|')
+		pids=$(pidof $name)
 	else
-		pids=$(pidof -x $name | tr ' ' '|')
+		pids=$(pidof -x $name)
 	fi
+	pids=${pids// /|}
 	used_pgrep=0
 	if [ -z "$pids" ] && [ "$name" != 'nginx' ]; then
 		if [[ ${#name} -ge 15 ]]; then
-			pids=$(pgrep -f $name | tr '\n' '|')
+			pids=$(pgrep -f $name)
 		else
-			pids=$(pgrep $name | tr '\n' '|')
+			pids=$(pgrep $name)
 		fi
+		pids=${pids//$'\n'/|}
 		used_pgrep=1
 	fi
 
 	if [ -n "$pids" ]; then
 		if [[ "$used_pgrep" -eq 1 ]]; then
-			pid=$(echo "$pids" | awk -F '|' '{print $1}')
+			pid=${pids%%|*}
 		else
-			pid=$(echo "$pids" | awk -F '|' '{print $NF}')
+			pid=${pids##*|}
 		fi
-		pids=${pids%|}
-		pids=$(egrep "$pids" $tmp_file)
+		pids=$(grep -E "$pids" $tmp_file)
 
-		cpu=$(echo "$pids" | awk '{ sum += $2} END {print sum}')
-
-		mem=$(echo "$pids" | awk '{sum += $3} END {print sum/1024 }')
-		mem=$(echo "${mem%%.*}")
+		IFS='|' read -r cpu mem <<< "$(awk '{c += $2; m += $3} END {print c "|" m / 1024}' <<< "$pids")"
+		mem=${mem%%.*}
 
 		pid_file=''
 		if [ -e "/run/$srv.pid" ]; then

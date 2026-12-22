@@ -78,7 +78,7 @@ sweep for it opportunistically in code/comment cleanup rounds over the panel and
 - **Line width: up to 120 columns.** One wide line beats three narrow ones.
 
 **Do NOT touch (these are API/tooling, not prose):**
-- Header directives parsed by `include/help.sh` for `--help` and `check_args`: `# info:`, `# options:`,
+- Header directives parsed by the help at the top of `include/main.sh` for `--help` and `check_args`: `# info:`, `# options:`,
   `# example:`, `# labels:`, `# caller:` (every `bin/h-*` must keep a non-empty `# info:`). `# options:`
   is the usage an empty call prints, so it has to match the arguments the code reads. Machinery gets
   `# labels: internal` plus `# caller: <who>`; `h-search-command` leaves it out.
@@ -280,7 +280,7 @@ its own reach is a guard nobody should trust.
 
 ### Fresh-install verification (installer / firewall / fail2ban changes)
 
-Any change to `h-install-hestia`, `include/fail2ban.sh`, the firewall renderer, or the service configs they
+Any change to `h-install-hestia`, the fail2ban part of `include/firewall.sh`, the firewall renderer, or the service configs they
 apply must be verified against a **genuinely fresh from-scratch install**, not only a re-run of the apply
 step on an already-populated box. Re-running on a box that already has domains, proftpd, a whitelist, etc.
 is what hid two separate breaks: the v0.12.2 template-include gap, and the installer aborting in the
@@ -332,7 +332,7 @@ The remote host, the exact API call, use of TOKEN and the test-VM fleet live in
 - Consolidate the `CHANGELOG.md` Unreleased section into the new minor (point releases stay
   inside the cycle they belong to). Archive the uncondensed text on `docs` under
   `full-changes/CHANGELOG_v0-N.md` before condensing; target density is ~120 lines per section.
-- **Recompute the PROVENANCE manifests** against the current `upstream/hestiacp` snapshot, and
+- **Recompute the PROVENANCE manifests** (`bin/` and `web/` only) against the current `upstream/hestiacp` snapshot, and
   reseed `source_type` from the fresh numbers. `verbatim`/`derived` is a bucketing of the measured
   `pct`, so it goes stale exactly when the numbers do — it drifted 80 entries out of step once
   (#551) because nobody re-derived it. `eigenbau` is the one curated value; a recompute never
@@ -383,8 +383,9 @@ When reimplementing HestiaCP functionality:
 **Never cherry-pick.** Every adoption is a reimplementation, including isolated bugfixes.
 Challenge each upstream change on its own: what does the *diff* actually do (not the changelog
 title), do we already have it or something better, and is it an improvement worth the regression
-risk? Compare per function, not per file. The PROVENANCE manifests say which of our files still
-track upstream closely — that is orientation for the comparison, never a merge plan.
+risk? Compare per function, not per file. The PROVENANCE manifests (`bin/`, `web/`) say
+which of our files still track upstream closely — that is orientation for the comparison, never a
+merge plan.
 
 ---
 

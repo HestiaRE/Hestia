@@ -12,8 +12,8 @@ source /etc/hestia/hestia.env
 # shellcheck source=/usr/local/hestia/include/main.sh
 source $HESTIA/include/main.sh
 source_conf "$HESTIA/conf/hestia.conf"
-# shellcheck source=/usr/local/hestia/include/fpm.sh
-source "$HESTIA/include/fpm.sh"
+# shellcheck source=/usr/local/hestia/include/php.sh
+source "$HESTIA/include/php.sh"
 
 CODE_DIR="/usr/share/filemanager"
 SECRET_FILE="/etc/hestia/conf/.filemanager.key"

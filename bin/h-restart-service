@@ -84,8 +84,8 @@ for service in $service_list; do
 		# No stop first: the render swaps the table atomically, and a stop before a failed render left the box open.
 		$BIN/h-update-firewall
 	elif [ "$service" = "fail2ban" ]; then
-		# shellcheck source=/usr/local/hestia/include/fail2ban.sh
-		source "$HESTIA/include/fail2ban.sh"
+		# shellcheck source=/usr/local/hestia/include/firewall.sh
+		declare -F fail2ban_apply > /dev/null 2>&1 || source "$HESTIA/include/firewall.sh"
 		if [ -z "$restart" ] || [ "$restart" = "no" ]; then
 			fail2ban_restart reload
 		else

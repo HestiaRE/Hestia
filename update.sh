@@ -11,29 +11,62 @@ HESTIA="${HESTIA:-/usr/local/hestia}"
 # The library shipped with THIS updater, since after the handover $HESTIA is still the old tree. Absent only
 # on a recovery run from /root, then the installed one; absent after a handover is a broken unpack.
 UPD_SELF_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" 2> /dev/null && pwd)
-UPD_LIB="$UPD_SELF_DIR/include/release.sh"
+UPD_LIB="$UPD_SELF_DIR/include/main.sh"
 if [ ! -r "$UPD_LIB" ]; then
 	if [ -n "${HESTIA_UPDATE_HANDOVER:-}" ]; then
 		echo "update: handed over to ${HESTIA_UPDATE_HANDOVER}, but ${UPD_LIB} is missing - refusing to run against another tree's library" >&2
 		exit 1
 	fi
+	# An install before 0.46 keeps the release functions in release.sh, which loads its main.sh itself.
 	UPD_LIB="$HESTIA/include/release.sh"
+	[ -r "$UPD_LIB" ] || UPD_LIB="$HESTIA/include/main.sh"
 fi
-# shellcheck source=/usr/local/hestia/include/release.sh
+# shellcheck source=/usr/local/hestia/include/main.sh
 source "$UPD_LIB"
 
 CHECK_ONLY=no
 [ "${1:-}" = "--check" ] && CHECK_ONLY=yes
 
 # A box below this is reinstalled, not updated. After the handover the target's own literal decides.
-UPDATE_MIN_VERSION='v0.35'
+UPDATE_MIN_VERSION='v0.40'
 
 tree_version() { cat "$HESTIA/VERSION" 2> /dev/null; }
 status_version() { sed -n "s/^VERSION='\(.*\)'\$/\1/p" "$HESTIA/conf/hestia.conf" | head -1; }
 
-say() { printf '%s\n' "$*"; }
+# paint: errors red, warnings yellow, by how a line starts, so what a command prints is covered too. Only on a terminal,
+# and here because a recovery run loads an older library. A chunk starting with \r is the apt spinner: passed on at once.
+# A prompt without a line end would show only after its answer, so nothing in a run may ask.
+paint() {
+	if [ ! -t 1 ] || [ -n "${NO_COLOR:-}" ] || [ "${TERM:-dumb}" = dumb ] || ! command -v perl > /dev/null 2>&1; then
+		cat
+		return
+	fi
+	# Ctrl-C ends the run, not the filter, which still has its last lines.
+	(
+		trap '' INT
+		exec perl -e '
+			$| = 1;
+			sub line {
+				my ($spin, $t) = $_[0] =~ /^((?:\r[^\r\n]*)*\r\e\[K)?(.*)$/s;
+				$block = 1 if $t =~ /^\[ ! \] NOT applied/;
+				$block = 0 if $t eq "";
+				my $c = $block || $t =~ /^(?:update: |h-update-hestia: stopped|\[ FAIL \]|\[ ! \] still blocked)/
+					|| $t =~ /^\s*(?:ERROR|Error|E): / || $t =~ /^Smoke: (?:ended without|.* [1-9]\d* failed)/ ? 31
+					: $t =~ /^\s*(?:\[ ! \]|WARN(?:ING)?:|Warning:|W:) / ? 33 : 0;
+				print $spin // "", $c ? "\e[1;${c}m$t\e[0m" : $t;
+			}
+			while (sysread STDIN, my $in, 65536) {
+				$buf .= $in;
+				while ($buf =~ s/^([^\n]*)\n//) { line($1); print "\n"; }
+				if ($buf =~ /^\r/) { print $buf; $buf = ""; }
+			}
+			line($buf) if length $buf;
+		'
+	)
+}
+say() { printf '%s\n' "$*" | paint; }
 die() {
-	printf '%s\n' "$*" >&2
+	printf '%s\n' "$*" | paint >&2
 	exit 1
 }
 
@@ -78,8 +111,10 @@ fi
 STATUS=$(status_version)
 if [ -n "$TARGET" ] && [ "$TARGET" = "$TREE" ]; then
 	# Leaving is only right when the last run also finished.
-	if [ "$STATUS" = "$TREE" ] && [ "$("$HESTIA/bin/h-list-sys-updates" json "$TREE" 2> /dev/null | jq -r '.count // 0')" = 0 ]; then
+	_plan=$("$HESTIA/bin/h-list-sys-updates" json "$TREE" 2> /dev/null)
+	if [ "$STATUS" = "$TREE" ] && [ "$(jq -r '.count // 0' <<< "$_plan")" = 0 ]; then
 		say "Already on $TREE, nothing to do."
+		jq -r '.blocked[]? | "[ ! ] still blocked: \(.identity): \(.why)"' <<< "$_plan" | paint
 		exit 0
 	fi
 	if [ "$STATUS" = "$TREE" ]; then
@@ -212,4 +247,9 @@ while read -r _p; do
 	cp -a "$_p" "$RUNDIR/paths$_p" 2> /dev/null || true
 done < <(jq -r '.entries[].paths[]?' "$RUNDIR/update.conf" 2> /dev/null | sort -u)
 
+# Without a terminal the executor keeps its own stdout and stderr.
+if [ -t 1 ]; then
+	"$HESTIA/sbin/h-update-hestia" "$RUNDIR/update.conf" 2>&1 | paint
+	exit "${PIPESTATUS[0]}"
+fi
 "$HESTIA/sbin/h-update-hestia" "$RUNDIR/update.conf"

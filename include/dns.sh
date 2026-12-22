@@ -18,9 +18,8 @@ dns_nat() {
 	echo "${nat:-$1}"
 }
 
-# dns_wild_base REL: the name a wildcard REL lies right below (@ for *), nothing for any other REL. The compare hands a
-# wildcard A/AAAA the provider holds to the web, sub or alias section of that name (dns-compare.php), so a command
-# that asks for a row takes it there as well.
+# dns_wild_base REL: the name a wildcard REL lies right below (@ for *), nothing for any other REL. dns-compare.php
+# files a wildcard A/AAAA under the section of that name, so a command asking for a row looks there as well.
 dns_wild_base() {
 	case "$1" in
 		'*') echo @ ;;
@@ -169,11 +168,9 @@ dns_public_suffix() {
 	return 1
 }
 
-# dns_soa_lookup NAME: the zone NAME lives in, from public DNS; empty when that cannot be told.
-# The answer's SOA counts only when owned by NAME itself: a CNAME is followed, and the SOA after it is the
-# target's zone. A CNAME means NAME is no apex, so the parent is asked; otherwise the authority section names
-# the closest enclosing zone, for a missing name as for an existing one. An answer with no SOA at all is the
-# local resolver speaking for the box's own hostname (systemd-resolved): the parent is asked as well.
+# dns_soa_lookup NAME: the zone NAME lives in, from public DNS; empty when that cannot be told. An answer's SOA counts
+# only when owned by NAME itself, as behind a CNAME it is the target's. With a CNAME, or no SOA at all (systemd-resolved
+# on the box's own hostname), the parent is asked; otherwise the authority section names the zone.
 dns_soa_lookup() {
 	local q="$1" out zone
 	while [[ "$q" == *.* ]]; do
@@ -237,10 +234,8 @@ dns_zone_remember() {
 }
 
 # dns_sections: zone rows (ZONE STATE KIND OBJECT OWNER NAME TYPE PRIORITY TTL VALUE [ORIGIN]) as ZONE STATE SECTION
-# OBJECT OWNER REL TYPE PRIORITY TTL VALUE ORIGIN, sorted for display: the apex objects, then each sub with its web
-# before its mail, then aliases, then the server. From inside its zone a web object named after the zone is
-# "web", one below it "sub", one elsewhere "alias" (its aliases here); REL is @ for the apex. ORIGIN is added for a
-# record the user added or adopted, empty for a derived one.
+# OBJECT OWNER REL TYPE PRIORITY TTL VALUE ORIGIN, sorted for display. A web object is "web" at the zone's own name,
+# "sub" below it, "alias" elsewhere; REL is @ for the apex. ORIGIN is added for a user's own record, else empty.
 dns_sections() {
 	awk -F '\t' 'BEGIN { OFS = FS; t["A"] = 1; t["AAAA"] = 2; t["MX"] = 3; t["TXT"] = 4 }
 		NF {
@@ -265,9 +260,8 @@ dns_zone_account() {
 	awk -F '\t' -v z="$1" '$1 == z { print $2, $3; exit }' <<< "$DNS_ACCOUNT_ZONES"
 }
 
-# dns_zone_of NAME: "ZONE STATE". The accounts' zones come first (STATE account), then public DNS. A name neither
-# can place falls to the shortest name on the box it is or lies under (DNS_NAMES), marked unknown: sub and www land
-# with their parent, never guessed from the last labels.
+# dns_zone_of NAME: "ZONE STATE", from the accounts' zones first (STATE account), then public DNS. A name neither can
+# place falls to the shortest name on the box it is or lies under, marked unknown, never guessed from its last labels.
 dns_zone_of() {
 	local z
 	z=$(dns_account_zone "$1")
@@ -286,9 +280,9 @@ dns_zone_of() {
 	echo "${z:-${1#\*.}} unknown"
 }
 
-# dns_anchored: the owned rows of the box, each prefixed with its anchor, the name whose zone it shares: the
-# longest object name on the box it is or lies under, so a sub domain delegated elsewhere still resolves on its
-# own; an alias outside every object hangs on its shortest root. One lookup per anchor, not per name.
+# dns_anchored: the owned rows, each prefixed with its anchor, the longest object name it is or lies under, so a sub
+# domain delegated elsewhere resolves on its own; an alias outside every object hangs on its shortest root. One lookup
+# per anchor, not per name.
 dns_anchored() {
 	local all o
 	all=$(dns_owned "$(dns_rows)")
@@ -311,9 +305,9 @@ dns_anchored() {
 		}'
 }
 
-# dns_inputs_stamp: one line that changes when anything the derivation reads does, by name, size and time. Keep in
-# step with dns_rows, dns_mail_addrs, get_user_ips, the zones store and the zone caches. Not covered, so a caller
-# keeps what it stamped an hour at most: a public DNS answer expiring in the zone cache, the public suffix list.
+# dns_inputs_stamp: one line that changes when anything the derivation reads does. Keep in step with dns_rows,
+# dns_mail_addrs, get_user_ips, the zones store and the zone caches. Not covered, so a stamp holds an hour at most: an
+# expiring public DNS answer, the public suffix list.
 dns_inputs_stamp() {
 	{
 		stat -c '%n %s %Y' "$CONF_DIR"/users/*/user.conf "$CONF_DIR"/users/*/web.conf "$CONF_DIR"/users/*/mail.conf \
@@ -356,9 +350,8 @@ dns_anchor_zone() {
 	DNS_ZONE_STATE="${DNS_ZONE_MEMO[$1]}"
 }
 
-# dns_zone_rows ZONES: the owned rows of every user that live in one of ZONES (blank separated), with zone and
-# state prefixed, then the records the users added there (dns_added_rows). Only names under one of them are looked
-# up, so a delegated sub-zone drops out by its own SOA.
+# dns_zone_rows ZONES: every user's owned rows in ZONES (blank separated), ZONE STATE prefixed, then the records the
+# users added there. Only names under one of them are looked up, so a delegated sub-zone drops out by its own SOA.
 dns_zone_rows() {
 	local zones=" $1 " z state hit anchor kind obj owner name rest out=''
 	dns_load
@@ -381,9 +374,8 @@ dns_zone_rows() {
 	dns_added_rows "$1" "$out"
 }
 
-# dns_user_zones USER: the zones USER's rows live in, one "ZONE STATE" per line, into DNS_USER_ZONES, and those of
-# the user's zones store an account holds: what HestiaRE wrote there outlives a deleted domain. Not stdout: run in
-# this shell, its lookups stay in the memo, which a later dns_zone_rows in a $() inherits.
+# dns_user_zones USER: "ZONE STATE" per zone of USER's rows and of the zones store, into DNS_USER_ZONES; what HestiaRE
+# wrote outlives a deleted domain. Not stdout: in this shell its lookups stay in the memo.
 dns_user_zones() {
 	local anchor kind obj owner rest out='' f z
 	dns_load
@@ -401,9 +393,9 @@ dns_user_zones() {
 	DNS_USER_ZONES=$(sort -u <<< "$out" | sed '/^$/d')
 }
 
-# The records a user keeps for a zone, one line per value: KIND exception is a value accepted instead of the derived
-# one, KIND written a derived record HestiaRE wrote to the provider. In the user's data directory, so they travel with
-# the backup; zones/, never dns/, which a HestiaCP restore reads as its own records.
+# What a user keeps for a zone, one line per value: KIND exception is accepted instead of the derived value, KIND
+# written was written to the provider. In the user's data directory, so it travels with the backup; zones/, never dns/,
+# which a HestiaCP restore reads as its own records.
 dns_zone_file() {
 	echo "$CONF_DIR/users/$1/zones/$2.conf"
 }
@@ -553,13 +545,11 @@ dns_written_adopt() {
 	return 0
 }
 
-# Records a user added to a zone by hand or adopted from the provider (KIND added): desired rows like the derived ones,
-# RECORD TYPE PRIORITY VALUE TTL as the provider is to hold them. Their section is not stored but found from the name,
-# as for a derived row, so a record follows its domain through a backup and a move.
+# KIND added: a record the user added by hand or adopted, RECORD TYPE PRIORITY VALUE TTL as the provider is to hold it.
+# Its section is found from the name, not stored, so it follows its domain through a backup and a move.
 
-# dns_added_valid REL TYPE PRIORITY TTL VALUE: whether a record can stand as an added one. The name servers and a
-# CNAME at the apex belong to the zone, never to a user. h-add-dns-zone-record asks the same, so nothing it notes
-# is dropped here.
+# dns_added_valid REL TYPE PRIORITY TTL VALUE: whether a record can stand as an added one, also for
+# h-add-dns-zone-record. The name servers and a CNAME at the apex belong to the zone, never to a user.
 dns_added_valid() {
 	[[ "$1" =~ ^(@|[a-z0-9_*]([a-z0-9_.*-]*[a-z0-9_])?)$ ]] && [[ "$2" =~ ^[A-Z][A-Z0-9]{0,9}$ ]] || return 1
 	[[ "$3" =~ ^[0-9]{0,5}$ ]] && [ "${3:-0}" -le 65535 ] && [[ "$4" =~ ^[0-9]{0,7}$ ]] || return 1
@@ -589,9 +579,8 @@ dns_added_read() {
 	done < "$1"
 }
 
-# dns_added_rows ZONES ROWS: zone rows (ORIGIN added) for the records the users added in ZONES, placed by
-# dns_added_place among the derived ROWS. A record under none of them is left out: it has no section until its
-# domain is back.
+# dns_added_rows ZONES ROWS: zone rows (ORIGIN added) for the records the users added in ZONES, placed among the derived
+# ROWS. One under none of them is left out until its domain is back.
 dns_added_rows() {
 	local z d list=''
 	for z in $1; do
@@ -604,9 +593,8 @@ dns_added_rows() {
 	dns_added_place "$2" "$list"
 }
 
-# dns_added_place ROWS LIST: each "ZONE OWNER REL TYPE PRIORITY TTL VALUE" of LIST as a zone row in the section of the
-# most specific derived row of its owner in ROWS whose name it is at or under, on a tie web before mail; nothing for
-# one under none of them.
+# dns_added_place ROWS LIST: each "ZONE OWNER REL TYPE PRIORITY TTL VALUE" of LIST as a zone row in the section of its
+# owner's most specific derived row it is at or under, on a tie web before mail.
 dns_added_place() {
 	awk -F '\t' 'BEGIN { OFS = FS; r["web"] = 1; r["mail"] = 2; r["server"] = 3 }
 		FILENAME == ARGV[1] { if (NF && $11 == "") { n = $6; sub(/^\*\./, "", n); row[++m] = $0; nm[m] = n; z[m] = $1; o[m] = $5 }

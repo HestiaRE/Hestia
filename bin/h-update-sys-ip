@@ -20,6 +20,63 @@ source $HESTIA/include/domain.sh
 source $HESTIA/include/web-model.sh
 source_conf "$HESTIA/conf/hestia.conf"
 
+# NAT of every v4 record, probed with that record as source: one probe along the default route only speaks for
+# the address it left from. Answer = own address clears, another public one not on the box sets, no answer keeps.
+# Clears run first, so a stale NAT cannot block the record it belongs to; a NAT another record holds stays there.
+# The main address goes first: of several records behind one public address it takes the NAT, as new domains do.
+# rc 0 with a NAT on the box afterwards, 1 without, 2 when no probe answered at all.
+nat_detect() {
+	local f g addr pub held main order='' answered=1
+	local -A ans=()
+	main=$(sys_main_route 4 prefsrc)
+	for f in "$CONF_DIR"/ips/*; do
+		[ -f "$f" ] || continue
+		addr=${f##*/}
+		case "$addr" in *:*) continue ;; esac
+		pub=$(public_ipv4 "$addr") || continue
+		answered=0
+		ans[$addr]=$pub
+		if [ "$addr" = "$main" ]; then
+			order="$addr $order"
+		else
+			order="$order $addr"
+		fi
+	done
+	for addr in $order; do
+		[ "${ans[$addr]}" = "$addr" ] && nat_set "$addr" ''
+	done
+	for addr in $order; do
+		pub=${ans[$addr]}
+		[ "$pub" = "$addr" ] || [ -e "$CONF_DIR/ips/$pub" ] && continue
+		held=''
+		for g in "$CONF_DIR"/ips/*; do
+			[ -f "$g" ] || continue
+			[ "${g##*/}" != "$addr" ] && grep -qxF "NAT='$pub'" "$g" && held=1 && break
+		done
+		[ -n "$held" ] || nat_set "$addr" "$pub"
+	done
+	[ "$answered" = 0 ] || return 2
+	for f in "$CONF_DIR"/ips/*; do
+		[ -f "$f" ] || continue
+		grep -q "^NAT='[^']" "$f" && return 0
+	done
+	return 1
+}
+
+# A NAT address goes stale without the boot run. Added once, so a re-run keeps the admin's lines; only a bare
+# exit 0 moves to the end.
+nat_boot_entry_ensure() {
+	touch /etc/rc.local
+	grep -q '^#!' /etc/rc.local || echo '#!/bin/sh' >> /etc/rc.local
+	if ! grep -qxF "$HESTIA/bin/h-update-sys-ip" /etc/rc.local; then
+		sed -i '/^exit 0$/d' /etc/rc.local
+		echo "$HESTIA/bin/h-update-sys-ip" >> /etc/rc.local
+		echo "exit 0" >> /etc/rc.local
+	fi
+	chmod +x /etc/rc.local
+	systemctl enable rc-local > /dev/null 2>&1 || true
+}
+
 nics="$(ip -d -j link show | jq -r '.[] | if .link_type == "loopback" then empty else .ifname end')"
 
 for nic in $nics; do

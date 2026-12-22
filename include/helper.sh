@@ -1,19 +1,9 @@
 #!/bin/bash
 
-#===========================================================================#
-#                                                                           #
-# HestiaRE - Installer Helper Library                                        #
-#                                                                           #
-# General home for cross-cutting install-time helpers, sourced by           #
-# sbin/h-install-hestia and the other lifecycle commands:                    #
-#   - hestia_apt    : apt wrapper (spinner + stdout->log, stderr->term+log) #
-#   - load_os_profile : per-OS data for all supported targets               #
-#   - seed_hestia_etc  : create /etc/hestia env + seed hestia.conf          #
-#                                                                           #
-# Requires $LOG to point at the install log for hestia_apt.                 #
-#===========================================================================#
+# HestiaRE installer helpers, sourced by sbin/h-install-hestia and the lifecycle commands. hestia_apt needs $LOG to
+# point at the install log.
 
-# ── apt wrapper with spinner (stdout -> log, stderr -> terminal + log) ──────
+# apt wrapper with spinner: stdout to the log, stderr to the terminal and the log.
 _hestia_spin_pid=""
 
 _hestia_spin_start() {
@@ -37,9 +27,8 @@ _hestia_spin_stop() {
 	_hestia_spin_pid=""
 }
 
-# apt_failed_before_dpkg [apt-get args...]: whether a failed apt-get call is worth one more try. It is when apt can
-# resolve the call and dpkg was left with nothing half done: the download or a held lock stopped it, not a package.
-# Not read from apt's messages, which are translated. An update has nothing else to fail at.
+# apt_failed_before_dpkg [apt-get args...]: whether a failed call is worth one more try, because the download or a held
+# lock stopped it and dpkg was left with nothing half done. Not from apt's messages, which are translated.
 apt_failed_before_dpkg() {
 	case " $* " in
 		*" update "*) return 0 ;;
@@ -58,9 +47,8 @@ apt_fetch_wait() {
 		> /dev/null 2>&1 || true
 }
 
-# apt_install_tolerant PKG...: one transaction, and after a failure before dpkg one more on fresh lists; then each
-# package alone, so one the mirror does not serve keeps out only itself and what depends on it. apt's output goes to
-# APT_LOG (default none), the rc is that of the last failing call; the caller asks dpkg what came.
+# apt_install_tolerant PKG...: one transaction, after a failure before dpkg one more on fresh lists, then each package
+# alone, so one the mirror does not serve keeps out only itself. Output to APT_LOG, rc of the last failing call.
 apt_install_tolerant() {
 	local rc=0 p
 	_apt_install_quiet "$@" && return 0
@@ -88,9 +76,8 @@ hestia_apt() {
 	for _try in 1 2; do
 		_hestia_spin_start
 		_rc=0
-		# Lock::Timeout: wait for a held dpkg/apt lock instead of failing fast. On a freshly booted box
-		# unattended-upgrades/apt-daily commonly hold it for the first minutes, and a fast failure on an
-		# optional component used to leave the component flagged on with the package absent (#480).
+		# On a freshly booted box unattended-upgrades holds the lock for the first minutes: wait instead of failing
+		# fast.
 		DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout="${HESTIA_APT_LOCK_WAIT:-300}" "$@" \
 			1>> "${LOG}" \
 			2> >(tee -a "${LOG}" >&2) || _rc=$?
@@ -106,9 +93,8 @@ hestia_apt() {
 	return $_rc
 }
 
-# wp-cli system-wide from the manifest pin (#942), one code path for the installer and a later re-pin:
-# a re-run converges to the pin (no `wp cli update`, the phar is sha256-verified), then the status key
-# records what the installed phar reports.
+# wp-cli system-wide from the manifest pin, for the installer and a later re-pin: a re-run converges to the pin, then
+# the status key records what the installed phar reports.
 install_wp_cli_pinned() {
 	echo "[ * ] Installing wp-cli (system-wide, pinned)..."
 	if ! command -v wp > /dev/null 2>&1; then
@@ -125,13 +111,9 @@ install_wp_cli_pinned() {
 	wpcli_status_record
 }
 
-# Install packages that are OPTIONAL for the install to succeed - components, tools, addons.
-# A failure must not abort the installer, but it must not vanish either: #480 had two fleet VMs come
-# up with COMPONENT_ADDON_CROWDSEC=true and no crowdsec package, because the apt lock was held and the
-# call site's `|| true` swallowed it. apt's exit code alone is not enough (a partial install can still
-# report success), so the packages are verified against dpkg afterwards and anything missing is
-# collected for the closing summary.
-# Usage: apt_install_optional <label> <pkg>...   [APT_EXTRA_OPTS='-o ...' for per-call apt options]
+# apt_install_optional LABEL PKG...: packages the install can do without. A failure neither aborts nor vanishes: what
+# dpkg does not have afterwards is collected for the closing summary, as apt's rc alone can hide a partial install.
+# APT_EXTRA_OPTS holds options for one call.
 apt_install_optional() {
 	local label="$1"
 	shift
@@ -153,10 +135,8 @@ apt_install_optional() {
 	return 1
 }
 
-# Auto-apt units race the installer for the dpkg lock (#480). Masking them for the duration is the
-# reliable fix; Lock::Timeout above is the belt-and-suspenders for anything else holding it. Restore
-# is trap-driven so an aborted install does not leave a box with unattended-upgrades disabled - which
-# would be a silent security regression, far worse than the race it prevents.
+# The auto-apt units race the installer for the dpkg lock, so they are masked meanwhile. Restored by a trap, or an
+# aborted install leaves a box without unattended-upgrades.
 HESTIA_APT_AUTO_UNITS='unattended-upgrades.service apt-daily.service apt-daily.timer apt-daily-upgrade.service apt-daily-upgrade.timer'
 
 apt_auto_units_mask() {
@@ -182,22 +162,14 @@ apt_auto_units_restore() {
 	return 0
 }
 
-# ── OS default PHP (shared by wizard + installer, #191) ─────────────────────
-# The distro's own php meta package decides the panel/reference PHP version.
-# Sury-filtered on purpose: on a Sury-enabled box the sury php meta shadows the
-# OS one (apt-cache depends answered 8.4 on noble whose OS default is 8.3), so
-# read madison and drop the sury lines. Empty output = caller must fail loudly,
-# never fall back to a hardcoded version that may not exist in the OS repo.
+# The distro's own php meta decides the panel PHP. From madison without the sury lines, as Sury's meta shadows it. Empty
+# output means the caller must fail loudly, never fall back to a version the OS may not have.
 os_default_php() {
 	local all osl sury_host
 	all=$(apt-cache madison php 2> /dev/null)
 	osl=$(printf '%s' "$all" | grep -v 'packages\.sury\.org')
-	# positive control of the filter, with the expectation read from the box's own
-	# repo definition (the file add_sury_repo writes) instead of any grep pattern:
-	# if madison carries the host named in php.list, the filter above must have
-	# removed those lines - otherwise its spelling drifted and the first madison
-	# line would be sury's newest, not the OS default. A php.list whose host is
-	# not in the lists yet (update not run) raises no expectation and no alarm.
+	# Control of the filter, by the host our own php.list names: if madison lists it, the filter must have removed
+	# lines, or the first one left would be Sury's newest. A host not in the lists yet raises no alarm.
 	sury_host=$(grep -oE 'https?://[^ ]+' /etc/apt/sources.list.d/php.list 2> /dev/null | head -n1)
 	sury_host="${sury_host#*//}"
 	sury_host="${sury_host%%/*}"
@@ -208,14 +180,9 @@ os_default_php() {
 	printf '%s\n' "$osl" | awk -F'|' '{print $2}' | grep -oE '[0-9]+\.[0-9]+' | head -n1
 }
 
-# ── PHP package availability probe (#191) ───────────────────────────────────
-# A pure-OS box does not carry everything the Sury list has. apt -s sees real
-# and virtual packages alike. $1 names the extension suffixes that may drop
-# with a warning, each carrying its own condition: "name" tolerates always,
-# "name:X.Y" only from PHP X.Y on: php8.4-opcache DOES exist, so a flat
-# tolerance would swallow a real repo failure on 8.4 and older. Any other
-# failed probe is apt not answering, not a missing package: return 1 instead
-# of installing through it and surfacing as a broken panel later.
+# filter_installable_php_pkgs TOLERATED PKG...: a pure-OS box does not carry everything Sury has. TOLERATED names the
+# extension suffixes that may drop with a warning, "name" always, "name:X.Y" only from PHP X.Y on. Any other failed
+# probe is apt not answering: return 1 instead of a broken panel later.
 filter_installable_php_pkgs() {
 	local tolerated="$1" p keep="" extra="" brk add had round suffix pv entry ename emin hit
 	shift
@@ -224,10 +191,8 @@ filter_installable_php_pkgs() {
 			keep="$keep $p"
 			continue
 		fi
-		# Not installable ALONE is not not installable: Sury's php-common breaks an older OS php package,
-		# and only naming that one makes the transaction resolvable. apt names it, so nothing is listed here.
-		# Collected in rounds because resolving one break can expose the next; bounded, and it stops as soon
-		# as a round adds nothing, so an unresolvable case falls through to the loud exit below.
+		# Not installable ALONE is not the end: Sury's php-common breaks an older OS php package, and naming that one
+		# makes the transaction resolvable. In rounds, as one break can expose the next, until a round adds nothing.
 		brk=""
 		for round in 1 2 3; do
 			had=$(printf '%s' "$brk" | wc -w)
@@ -271,10 +236,8 @@ filter_installable_php_pkgs() {
 	echo "${keep# }"
 }
 
-# The one extension set a customer version gets (#1069), sized so WordPress, Nextcloud and Magento need no
-# follow-up install. sockets, ftp, sodium, exif and sysvsem ship in -common, xsl in -xml. Both DB drivers
-# unconditionally: DB_SYSTEM is empty until the db stage, and adding pgsql later backfills nothing.
-# Tolerated drop for the filter: "opcache:8.5" (built into core from 8.5 on).
+# The one extension set a customer version gets, so WordPress, Nextcloud and Magento need no more. Both DB drivers
+# always: DB_SYSTEM is empty until the db stage, and a later pgsql backfills nothing. From 8.5 on opcache is in core.
 php_module_pkgs() {
 	local v="$1" e out=""
 	for e in common cli fpm mbstring bcmath curl gd gmp intl mysql pgsql sqlite3 soap xml zip bz2 \
@@ -314,10 +277,8 @@ apt_key_fetch() {
 	return "$rc"
 }
 
-# ── Sury PHP repository (shared by wizard + installer) ──────────────────────
-# Idempotent, single canonical definition (keyring + signed-by + source file) -
-# two diverging ones trip apt's "Conflicting values set for option Signed-By".
-# Usage: add_sury_repo <codename>
+# add_sury_repo CODENAME: the one definition, for wizard and installer; two diverging ones trip apt's "Conflicting
+# values set for option Signed-By".
 add_sury_repo() {
 	local codename="$1"
 	[ -n "$codename" ] || {
@@ -342,9 +303,8 @@ add_sury_repo() {
 	sury_unattended_apply
 }
 
-# nginx.org mainline for preset latest: the key by pinned fingerprint, and a pin so a distribution update never
+# add_nginx_org_repo OS_ID CODENAME: nginx.org mainline for the preset latest, with a pin so a distribution update never
 # replaces that nginx.
-# Usage: add_nginx_org_repo <os_id> <codename>
 add_nginx_org_repo() {
 	local os_id="$1" codename="$2" keyring="/usr/share/keyrings/nginx-org-keyring.gpg"
 	[ -n "$os_id" ] && [ -n "$codename" ] || {
@@ -359,8 +319,7 @@ add_nginx_org_repo() {
 	printf 'Package: *\nPin: origin nginx.org\nPin-Priority: 900\n' > /etc/apt/preferences.d/99nginx-org
 }
 
-# ── per-OS data ─────────────────────────────────────────────────────────────
-# INSTALL_OS token -> OS_ID, CODENAME, RELEASE, EXIM_USR, BASE_PKGS_EXTRA
+# INSTALL_OS token to OS_ID, CODENAME, RELEASE, EXIM_USR, BASE_PKGS_EXTRA.
 load_os_profile() {
 	case "$1" in
 		debian-bookworm)
@@ -408,9 +367,7 @@ load_os_profile() {
 	}
 }
 
-# ── seed /etc/hestia ────────────────────────────────────────────────────────
-# Create hestia.env, /etc/profile.d/hestia.sh and a seed hestia.conf before any
-# h-* command runs, so main.sh can source them safely.
+# hestia.env, /etc/profile.d/hestia.sh and a seed hestia.conf, before any h-* command sources them.
 seed_hestia_etc() {
 	local hestia_root="${HESTIA:-/usr/local/hestia}"
 	local install_conf="/etc/hestia/install.conf"
@@ -432,8 +389,7 @@ seed_hestia_etc() {
 		"export CONF_DIR='/etc/hestia'" \
 		"if [ -f /etc/hestia/local.conf ]; then . /etc/hestia/local.conf; fi" \
 		> /etc/hestia/hestia.env
-	# root-only (0600): /etc/profile skips it for non-root, so login users aren't exposed.
-	# sbin holds what the panel must never reach through sudo (#209) - root still types it.
+	# 0600, so login users do not get it. sbin holds what the panel must never reach through sudo; root still types it.
 	printf 'export HESTIA='"'"'%s'"'"'\nPATH=$PATH:%s/bin:%s/sbin\nexport PATH\n' \
 		"$hestia_root" "$hestia_root" "$hestia_root" > /etc/profile.d/hestia.sh
 	chmod 600 /etc/profile.d/hestia.sh
@@ -449,16 +405,15 @@ seed_hestia_etc() {
 		fi
 		ln -sfn "$conf_dir" "$hestia_root/conf"
 	fi
-	# SEED, not rewrite: install.sh runs this on every start, and truncating left a resumed install
-	# with only the keys of the stages that had NOT completed - an empty WEB_SYSTEM on a web box.
+	# SEED, not rewrite: install.sh runs this on every start, and truncating would cost a resumed install its finished
+	# keys.
 	[ -f "$conf_dir/hestia.conf" ] || : > "$conf_dir/hestia.conf"
-	# 600: nobody but root reads it (the panel goes through sudo, /etc/hestia is 700), and 600 holds even if
-	# the directory ever drifts. The 660 before it was inherited, with group root - effectively 600 (#963).
+	# Nobody but root reads it: the panel goes through sudo.
 	chmod 600 "$conf_dir/hestia.conf"
 	_wcv() { grep -q "^$1=" "$conf_dir/hestia.conf" || echo "$1='$2'" >> "$conf_dir/hestia.conf"; }
 	_wcv "BACKEND_PORT" "$port"
 	_wcv "CRON_SYSTEM" "cron"
-	# capability state, not a switch (#211): quota_arm overwrites it from measurement
+	# capability state, not a switch: quota_arm overwrites it from measurement
 	_wcv "PROJECT_QUOTA" "none:unprobed"
 	_wcv "BACKUP_SYSTEM" "local"
 	_wcv "BACKUP_GZIP" "3"
@@ -468,20 +423,18 @@ seed_hestia_etc() {
 	_wcv "THEME" "dark"
 	_wcv "INACTIVE_SESSION_TIMEOUT" "60"
 	_wcv "VERSION" "$version"
-	# A tarball handed in by HESTIA_RELEASE_URL is not on the release source, so 'release' would resolve
-	# to an older public tag and every update check would read as a downgrade. Pin what was installed,
-	# and only when it names a tag - an unreadable VERSION must not pin the box to 'dev'.
+	# A tarball from HESTIA_RELEASE_URL is not on the release source, so 'release' would make every update check read as
+	# a downgrade. Pin what was installed, but only when it names a tag.
 	local relbranch=release
 	case "${HESTIA_RELEASE_URL:+$version}" in v[0-9]*) relbranch="$version" ;; esac
 	_wcv "RELEASE_BRANCH" "$relbranch"
 	_wcv "UPGRADE_SEND_EMAIL" "true"
 	_wcv "UPGRADE_SEND_EMAIL_LOG" "false"
 	_wcv "ROOT_USER" "$admin"
-	# seed DB_SYSTEM empty - it is composed from registered hosts by h-add-database-host
+	# empty: h-add-database-host composes it from the registered hosts
 	_wcv "DB_SYSTEM" ""
 	unset -f _wcv
-	# Not a seed value, it follows the tree. Replace OR append - a bare sed would do nothing the day
-	# the seed above stops writing the key.
+	# Not a seed value, it follows the tree. Replace OR append, as a bare sed does nothing without the line.
 	if grep -q "^VERSION=" "$conf_dir/hestia.conf"; then
 		sed -i "s|^VERSION=.*|VERSION='$version'|" "$conf_dir/hestia.conf"
 	else
@@ -489,12 +442,9 @@ seed_hestia_etc() {
 	fi
 }
 
-# ── re-apply what a copy-only update cannot: state outside the install tree ───
-# Idempotent throughout, so a fresh install runs this as a no-op.
-# Keep panel command lines (passwords are passed as arguments) out of persistent logs. Classic
-# sudo takes "!log_allowed" - allowed calls unlogged, denials still logged; sudo-rs accepts no
-# logging option, so there the rsyslog drop rule carries it. Only visudo-validated content is
-# ever installed: a broken sudoers locks the panel out.
+# Keeps panel command lines, which carry passwords, out of the logs. Classic sudo takes "!log_allowed" (denials still
+# logged), sudo-rs no logging option, so there the rsyslog drop rule carries it. Only visudo-checked content goes in: a
+# broken sudoers locks the panel out.
 deploy_hestia_sudoers() {
 	local root="${HESTIA:-/usr/local/hestia}" tmp
 	[ -f "$root/share/hestia/sudoers" ] && [ -d /etc/sudoers.d ] || return 0
@@ -507,7 +457,7 @@ deploy_hestia_sudoers() {
 	if visudo -c -f "$tmp" > /dev/null 2>&1; then
 		suppressed="yes"
 	else
-		# This flavor keeps logging argv and depends entirely on the rsyslog rule - say so.
+		# This flavor keeps logging argv and depends entirely on the rsyslog rule, so say so.
 		echo "NOTE: this sudo does not accept !log_allowed - relying on the rsyslog drop rule"
 		cp -f "$root/share/hestia/sudoers" "$tmp"
 	fi
@@ -522,7 +472,7 @@ deploy_hestia_sudoers() {
 		systemctl try-restart rsyslog > /dev/null 2>&1 || true
 		dropped="yes"
 	fi
-	# State of both layers in one line - the first thing worth knowing after a distro change.
+	# State of both layers in one line, the first thing worth knowing after a distro change.
 	echo "  sudoers suppression: $([ "$suppressed" = yes ] && echo active || echo "not supported by this sudo")," \
 		"rsyslog drop rule: $([ "$dropped" = yes ] && echo deployed || echo "rsyslog absent")"
 	if [ "$suppressed" = "no" ] && [ "$dropped" = "no" ]; then
@@ -531,27 +481,15 @@ deploy_hestia_sudoers() {
 	fi
 }
 
-# ── /proc hardening (hidepid) ───────────────────────────────────────────────
-# Why a unit, why hidepid=invisible, why the gid= exemption and why the gid is resolved
-# at boot: see the header of share/security/systemd/hestia-proc-hardening.service.
+# /proc hardening (hidepid); the why is in the header of share/security/systemd/hestia-proc-hardening.service.
 PROC_VISIBLE_GROUP='procvis'
 PROC_HARDENING_UNIT='hestia-proc-hardening.service'
 
 proc_visible_gid() { getent group "$PROC_VISIBLE_GROUP" 2> /dev/null | cut -d: -f3; }
 
-# Remove the docker0 bridge the rootful daemon leaves behind (#579).
-#
-# `apt-get install docker-ce` starts the rootful daemon - systemd enables and starts the unit as
-# part of the package install - and it creates docker0 before h-add-sys-docker gets to disable it
-# again. The bridge then stays: empty, `down`, and holding 172.17.0.0/16.
-#
-# It is not merely untidy. `ip route get 172.17.0.2` answers `dev docker0 src 172.17.0.1`, so a
-# route to a rootless container's address looks like it exists while the packets go nowhere - the
-# containers live in their own netns with no path from the host. That costs real time in exactly
-# the area where per-user Docker is debugged.
-#
-# Only when empty. A host where someone deliberately runs rootful Docker has interfaces enslaved to
-# the bridge, and removing it there would cut live containers off.
+# Remove the docker0 bridge the rootful daemon leaves behind: the package starts it before h-add-sys-docker disables it.
+# The bridge keeps 172.17.0.0/16, so a route to a rootless container seems to exist while packets go nowhere. Only when
+# empty, or it would cut off someone's rootful containers.
 docker_drop_orphan_bridge() {
 	ip -o link show docker0 > /dev/null 2>&1 || return 0
 	if [ "$(ip -o link show master docker0 2> /dev/null | wc -l)" -gt 0 ]; then
@@ -563,9 +501,8 @@ docker_drop_orphan_bridge() {
 	return 0
 }
 
-# The same daemon writes ip/ip6 nat and filter tables through iptables-nft. A table goes only when everything in it
-# is Docker's; one that still holds a foreign chain or rule stays and is named. Runs after the bridge helper, so a
-# docker0 still there means rootful Docker is in use.
+# The same daemon writes ip/ip6 nat and filter tables. A table goes only when everything in it is Docker's; one with a
+# foreign chain or rule stays and is named. Runs after the bridge helper: a docker0 still there means it is in use.
 docker_drop_orphan_tables() {
 	local t verdict fam
 	command -v nft > /dev/null 2>&1 || return 0
@@ -607,9 +544,8 @@ docker_drop_orphan_tables() {
 	return 0
 }
 
-# Re-runnable: proc_visible_add plus a re-run is how "enable Docker" wires a companion
-# in. Returns 0 when hidepid is not applicable (container), so 0 does not imply the
-# unit is installed.
+# Re-runnable: with proc_visible_add, a re-run wires a companion in. 0 also when hidepid is not applicable (container),
+# so it does not imply that the unit is installed.
 proc_hardening_apply() {
 	local gid opts src="${HESTIA:-/usr/local/hestia}/share/security/systemd/$PROC_HARDENING_UNIT"
 	local dst="/etc/systemd/system/$PROC_HARDENING_UNIT"
@@ -621,9 +557,7 @@ proc_hardening_apply() {
 			return 1
 		}
 
-	# Mirrors what the unit does at every boot. gid=0 when the group is gone: a remount
-	# that merely omits gid keeps the previous value, so this is what actually withdraws
-	# a stale exemption on a running box.
+	# As the unit does at boot. gid=0 when the group is gone: a remount without gid keeps the previous value.
 	gid="$(proc_visible_gid)"
 	opts="nosuid,nodev,noexec,relatime,hidepid=invisible,gid=${gid:-0}"
 
@@ -660,11 +594,9 @@ proc_visible_add() {
 	usermod -aG "$PROC_VISIBLE_GROUP" "$user"
 }
 
-# ── login.defs guard rail for the panel UID band (#388) ─────────────────────
-# Keeps a bare useradd/adduser out of the band include/identity.sh allocates from; a
-# foreign account inside it would collide with an allocation. SUB_UID_MAX has to be
-# raised too - the shipped 600100000 is below our highest range end (1048675999). No range of its own either: useradd
-# sorts /etc/subuid and /etc/subgid when it hands one out, and a docker companion's mapping lives in their order.
+# Keeps a bare useradd out of the band identity_allocate uses. SUB_UID_MAX goes up too, as the shipped one is below our
+# highest range end. No range on its own either: useradd sorts /etc/subuid then, and a companion's mapping lives in its
+# order.
 login_defs_guard() {
 	local f='/etc/login.defs' kv k v
 	[ -f "$f" ] || return 0
@@ -682,8 +614,8 @@ login_defs_guard() {
 	return 0
 }
 
-# ── Callables an update manifest may name (UPDATE_CALLABLE in include/update.sh) ──
-# The overlay copies the tree and nothing else: what sits outside it, or came from apt, stays old.
+# Callables an update manifest may name (UPDATE_CALLABLE in include/update.sh). The overlay copies the tree and nothing
+# else: what sits outside it, or came from apt, stays old.
 
 # Debian's installer stores false for the enable question when nobody picked an update policy, so the package would
 # install switched off. Only before the first install: a box that has the package keeps its own answer.
@@ -693,8 +625,7 @@ unattended_upgrades_preseed() {
 }
 
 # unattended-upgrades skips a package whose update changes a conffile we edited, so exactly that one would stay
-# unpatched. Keep the local file as answering N does; the package's own version lands next to it as .dpkg-dist.
-# For every apt run on the box, as our own apt calls already do.
+# unpatched. Keep the local file; the package's version lands beside it as .dpkg-dist.
 keep_conffiles_apply() {
 	local f='/etc/apt/apt.conf.d/60hestia-keep-conffiles'
 	printf 'DPkg::Options {\n\t"--force-confdef";\n\t"--force-confold";\n};\n' > "$f" || return 1
@@ -709,62 +640,9 @@ sury_unattended_apply() {
 	chmod 644 "$f"
 }
 
-# Sury's php meta names the newest PHP, whose first alternative is its apache module: that runs a customer's .phtml as
-# www-data past his pool and forces prefork. The panel's PHP package takes the meta's place for roundcube, so no
-# installed package pulls a handler for a new version any more. Every mod_php goes with its versioned package, and
-# apache gets mpm_event back. A plan that would remove anything else is refused. An apache that was not running stays
-# down, though mod_php's prerm starts it. A failed apt run keeps the meta, so the next update tries again; a failed
-# MPM swap leaves apache on prefork without a PHP module, and the smoke names it.
-php_meta_off_apply() {
-	local pv p v args want extra up=0
-	pv=$(cat /etc/php/hestia/php-version 2> /dev/null)
-	if ! [[ "$pv" =~ ^[0-9]+\.[0-9]+$ ]]; then
-		echo "[ ! ] no panel PHP version in /etc/php/hestia/php-version, the php meta stays"
-		return 0
-	fi
-	args=("php$pv" php-)
-	want=$'php\n'
-	for p in $(dpkg-query -W -f='${db:Status-Abbrev} ${Package}\n' 'libapache2-mod-php*' 2> /dev/null \
-		| awk '$1 == "ii" { print $2 }'); do
-		v=${p#libapache2-mod-php}
-		args+=("$p-")
-		want+="$p"$'\n'
-		if [ "$v" != "$pv" ] && dpkg-query -W -f='${db:Status-Abbrev}' "php$v" 2> /dev/null | grep -q '^ii'; then
-			args+=("php$v-")
-			want+="php$v"$'\n'
-		fi
-	done
-	extra=$(comm -23 <(apt-get -s install "${args[@]}" 2> /dev/null | awk '$1 == "Remv" { print $2 }' | sort) \
-		<(printf '%s' "$want" | sort))
-	if [ -n "$extra" ]; then
-		echo "[ ! ] taking the php meta off would also remove $(tr '\n' ' ' <<< "$extra"), nothing done"
-		return 0
-	fi
-	systemctl -q is-active apache2 2> /dev/null && up=1
-	if ! DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=300 -y install "${args[@]}" > /dev/null; then
-		echo "[ ! ] apt could not take the php meta off: apt-get install ${args[*]}"
-		return 0
-	fi
-	[ "$up" = 1 ] || systemctl -q stop apache2 2> /dev/null
-	[ -d /etc/apache2/mods-enabled ] && a2query -q -m mpm_prefork 2> /dev/null || return 0
-	a2dismod -q mpm_prefork > /dev/null
-	a2enmod -q mpm_event > /dev/null
-	if apache2ctl -t > /dev/null 2>&1 && { [ "$up" = 0 ] || systemctl restart apache2; }; then
-		return 0
-	fi
-	a2dismod -q mpm_event > /dev/null
-	a2enmod -q mpm_prefork > /dev/null
-	if [ "$up" = 0 ] || systemctl restart apache2; then
-		echo "[ ! ] apache2 did not take mpm_event, back on prefork: apache2ctl -t; journalctl -u apache2"
-	else
-		echo "[ ! ] apache2 starts neither with mpm_event nor back on prefork: journalctl -u apache2"
-	fi
-	return 0
-}
-
-# A static v6 address is still tentative (DAD) when apache2 and nginx start at boot, and both bind it by name: without
-# this they stay down. Set at once too, for an address h-add-sys-ip has just added. The `-` keeps systemd-sysctl quiet
-# on a box without IPv6. A web server the race already took down is started again; one stopped on purpose stays stopped.
+# A static v6 address is still tentative (DAD) when apache2 and nginx start at boot, and they stay down without this.
+# Set at once too, for an address h-add-sys-ip has just added. A web server the race took down is started again, one
+# stopped on purpose is not.
 ipv6_nonlocal_bind_apply() {
 	local f='/etc/sysctl.d/60-hestia-ipv6.conf' s
 	printf -- '-net.ipv6.ip_nonlocal_bind = 1\n' > "$f" || return 1
@@ -778,8 +656,8 @@ ipv6_nonlocal_bind_apply() {
 	return 0
 }
 
-# panel_caddy_site_edit SED CHECK: in place, never a copy, since the site carries the panel port. An edit that
-# misses CHECK, or a file that no longer parses, gets the old one back.
+# panel_caddy_site_edit SED CHECK: in place, never a copy, since the site carries the panel port. An edit that misses
+# CHECK, or a file that does not parse, gets the old one back.
 panel_caddy_site_edit() {
 	local f='/etc/caddy/hestia.conf' bak
 	bak=$(mktemp) && cp -p "$f" "$bak" || return 1
@@ -794,8 +672,7 @@ panel_caddy_site_edit() {
 	systemctl try-restart caddy
 }
 
-# Path from the pool's php.ini, never spelled again: #974 moved the store and left this sweeping a
-# directory that no longer exists. check_panel_session_store holds the two together.
+# Path from the pool's php.ini, never spelled again; check_panel_session_store holds the two together.
 panel_session_cleanup_apply() {
 	local _sess _dst='/etc/cron.daily/php-session-cleanup'
 	_sess=$(sed -n 's/^session\.save_path[[:space:]]*=[[:space:]]*//p' "$HESTIA/share/panel-php/fpm/php.ini" | head -1)
@@ -807,9 +684,8 @@ panel_session_cleanup_apply() {
 	chmod 755 "$_dst"
 }
 
-# redis, igbinary and mcrypt joined the set (#1069). Packages only; whatever else of the set a version
-# lacks comes along. A module the mirror does not serve is left out with a warning, as h-add-web-php does: the entry
-# stays pending and the smoke names the gap.
+# Packages only. A module the mirror does not serve is left out with a warning, as h-add-web-php does; the entry stays
+# pending and the smoke names the gap.
 php_modules_apply() {
 	local v p miss want="" touched="" gap=""
 	while read -r v; do
@@ -912,15 +788,6 @@ exim_template_patch() { # PATCH below share/updates/patches
 	systemctl is-active --quiet exim4
 }
 
-# Authentication-Results carries rspamd's SPF and DMARC beside exim's iprev and DKIM, in one header.
-exim_authresults_apply() {
-	exim_template_patch 0.39/exim-authresults-rspamd.patch
-}
-
-exim_null_sender_domain_apply() {
-	exim_template_patch 0.39/exim-null-sender-domain.patch
-}
-
 # No router delivers through local_delivery since exim hands every mailbox mail to dovecot over LMTP.
 exim_local_delivery_off_apply() {
 	exim_template_patch 0.43/exim-local-delivery.patch
@@ -937,6 +804,13 @@ exim_local_submission_apply() {
 exim_relay_source_apply() {
 	exim_template_patch 0.45/exim-relay-source.patch \
 		|| echo '[ ! ] /etc/exim4/exim4.conf.template did not take the relay transport'
+	return 0
+}
+
+# A relay like SES refuses a forward for its foreign From, so forwards from Sieve go out directly.
+exim_sieve_forward_direct_apply() {
+	exim_template_patch 0.46/exim-sieve-forward-direct.patch \
+		|| echo '[ ! ] /etc/exim4/exim4.conf.template did not take the router for forwards'
 	return 0
 }
 
@@ -975,48 +849,6 @@ light_green_theme_off_apply() {
 	return 0
 }
 
-# doveadm and delivery read a compressed mail raw without the plugin; only imap and pop3 loaded it.
-dovecot_mail_compress_apply() {
-	local f=/etc/dovecot/conf.d/10-mail.conf keep
-	# The condition matches a longer line too; one changed by hand is the operator's.
-	grep -qx 'mail_plugins = quota' "$f" || return 0
-	keep=$(mktemp) && cp -p "$f" "$keep" || return 0
-	sed -i 's/^mail_plugins = quota$/mail_plugins = mail_compress quota/' "$f"
-	if doveconf -n > /dev/null 2>&1 && systemctl restart dovecot && systemctl is-active --quiet dovecot; then
-		rm -f "$keep"
-		return 0
-	fi
-	cat "$keep" > "$f"
-	rm -f "$keep"
-	systemctl restart dovecot
-	echo '[ ! ] dovecot did not take mail_compress globally, doveadm still reads a compressed mail raw.'
-	return 0
-}
-
-# nginx answers without TLS 0-RTT: the shipped line goes off, one changed by hand stays as it is.
-nginx_early_data_off_apply() {
-	local f=/etc/nginx/nginx.conf keep d='ssl_early_data                  '
-	local c="# Off: 0-RTT is replayable, and with it on nginx 1.21.4 to 1.31.9 can be made to burn CPU"
-	c+=" (CVE-2026-132779)."
-	keep=$(mktemp) && cp -p "$f" "$keep" || return 0
-	sed -i -E "s|^([[:space:]]*)${d}on;\$|\\1$c\\n\\1${d}off;|" "$f"
-	# The condition finds the line anywhere in the file, the sed only in the shipped form.
-	if cmp -s "$f" "$keep"; then
-		rm -f "$keep"
-		echo "[ ! ] ssl_early_data in $f is not in the shipped form and stays as it is: check it by hand."
-		return 0
-	fi
-	if nginx_test > /dev/null 2>&1 && systemctl reload nginx && systemctl is-active --quiet nginx; then
-		rm -f "$keep"
-		return 0
-	fi
-	cat "$keep" > "$f"
-	rm -f "$keep"
-	systemctl reload nginx
-	echo '[ ! ] nginx did not take ssl_early_data off, it stays on.'
-	return 0
-}
-
 # The Sieve variant of 15-lda.conf for this dovecot, then a restart: a copy alone leaves dovecot started before its
 # config, and the smoke reports that.
 sieve_lda_conf_apply() {
@@ -1036,71 +868,8 @@ sieve_lda_conf_apply() {
 	return 0
 }
 
-# reject mails its refusal to the envelope sender, forged in most spam. A script that still uses it no longer compiles,
-# and its mail goes to the inbox instead, so nothing is lost.
-sieve_reject_off_apply() {
-	local f=/etc/dovecot/conf.d/90-sieve.conf keep
-	local c='# reject mails its refusal to the envelope sender, which spam forges: backscatter.'
-	[ -f "$f" ] || return 0
-	grep -qE -- '-reject$|^  reject = no$' "$f" && return 0
-	keep=$(mktemp) && cp -p "$f" "$keep" || return 0
-	# Rewritten through > so the file keeps its inode, owner and mode.
-	if grep -q '^#sieve_extensions {' "$keep"; then
-		awk -v c="$c" '
-			{ print }
-			/^#sieve_extensions \{/ { b = 1 }
-			b && /^#}$/ { print c; print "sieve_extensions {"; print "  reject = no"; print "}"; b = 0 }' "$keep" > "$f"
-	else
-		awk -v c="$c" '
-			/^[[:space:]]*sieve_extensions = \+notify \+imapflags$/ {
-				i = $0; sub(/[^[:space:]].*/, "", i); print i c; print $0 " -reject"; next
-			}
-			{ print }' "$keep" > "$f"
-	fi
-	# The manifest's file_contains is a substring test, so a line extended by hand still lands here.
-	if cmp -s "$keep" "$f"; then
-		rm -f "$keep"
-		echo '[ * ] sieve_extensions in 90-sieve.conf was changed by hand and stays as it is; Sieve reject is still on.'
-		return 0
-	fi
-	if doveconf -n > /dev/null 2>&1 && systemctl restart dovecot && systemctl is-active --quiet dovecot; then
-		rm -f "$keep"
-		return 0
-	fi
-	cat "$keep" > "$f"
-	rm -f "$keep"
-	systemctl restart dovecot
-	echo '[ ! ] dovecot did not take the Sieve reject switch-off; reject still answers the envelope sender.'
-	return 0
-}
-
-# A line system_crontab_write writes, added alone: the rest of the crontab is operator surface (#972). Renamed in, as
-# there: the crontabs directory is sticky, where opening the file is EACCES even for root.
-hestia_crontab_line_add() { # COMMAND LINE WHAT
-	local ct='/var/spool/cron/crontabs/hestia' tmp="/var/spool/cron/crontabs/.hestia.$$"
-	# Empty counts as missing: the daily repair writes it whole, with this line.
-	[ -s "$ct" ] || return 0
-	grep -qF -- "$1" "$ct" && return 0
-	if { sed -e '$a\' "$ct" && echo "$2"; } > "$tmp" \
-		&& chmod 600 "$tmp" && chown hestia:hestia "$tmp" && mv -f "$tmp" "$ct"; then
-		return 0
-	fi
-	rm -f "$tmp"
-	echo "[ ! ] The hestia crontab did not take $3."
-	return 0
-}
-
-ptr_check_cron_apply() {
-	hestia_crontab_line_add h-check-sys-ip-ptr "50 03 * * * sudo $HESTIA/bin/h-check-sys-ip-ptr" \
-		'the daily reverse DNS check of the system IPs'
-	# Once now, so the banner does not wait for the first night.
-	"$HESTIA/bin/h-check-sys-ip-ptr" > /dev/null 2>&1 || echo '[ ! ] The reverse DNS check did not run, the night will.'
-	return 0
-}
-
-# The mysql/mysqldump names for whoever still types them: from 11.x they sit in mariadb-client-compat, which
-# mariadb-client only recommends; 10.11 ships them itself and has no such package. Pinned to the client's
-# version, so this never upgrades the client and with it the server.
+# The mysql/mysqldump names for whoever still types them: from 11.x they sit in mariadb-client-compat, 10.11 ships them
+# itself. Pinned to the client's version, so this never upgrades the client and with it the server.
 mariadb_compat_apply() {
 	local v avail out
 	case "$(dpkg-query -W -f='${db:Status-Abbrev}' mariadb-client 2> /dev/null)" in ii*) ;; *) return 0 ;; esac
@@ -1122,22 +891,21 @@ mariadb_compat_apply() {
 	return 0
 }
 
-# The panel translates only under a locale that is not C: glibc 2.39+ ignores LANGUAGE under C.UTF-8 (#1157),
-# and web/inc/i18n.php asks for en_US.UTF-8 first. Ubuntu's image lacks the locales package. The line goes into
-# /etc/locale.gen because a locales upgrade regenerates from there, and Debian's locale-gen ignores an argument
-# and still returns 0, so the answer comes from locale -a.
+# The panel translates only under a locale that is not C, as glibc 2.39+ ignores LANGUAGE under C.UTF-8. Into
+# /etc/locale.gen, because a locales upgrade regenerates from there. Checked with locale -a: Debian's locale-gen returns
+# 0 for an argument it ignored.
 panel_locale_apply() {
 	locale_present en_US.UTF-8 && return 0
 	locale_generate en_US.UTF-8 || return 1
-	# Measured: a running panel FPM keeps English until it restarts. update.sh stops it anyway, a direct call does not.
+	# A running panel FPM keeps English until it restarts. update.sh stops it anyway, a direct call does not.
 	if systemctl is-active --quiet hestia-php; then
 		systemctl restart hestia-php
 	fi
 	return 0
 }
 
-# The panel's default language follows the system locale where a catalog exists (#1164), en otherwise. Read from
-# the file, not from this shell: the installer runs in whatever LANG the admin's SSH session brought along.
+# The panel's default language follows the system locale where a catalog exists, en otherwise. From the file, not this
+# shell: the installer runs in whatever LANG the admin's SSH session brought along.
 panel_language_follow_system() {
 	local lang
 	# Under the installer's pipefail a missing file or LANG line fails the assignment, and errexit would end the run.
@@ -1150,4 +918,136 @@ panel_language_follow_system() {
 	else
 		echo "[ ! ] Panel language could not be set to $lang, it stays en" >&2
 	fi
+}
+
+# The rules for a new account name, without dependencies, as the install wizard runs before hestia.conf exists. Each
+# prints why a name is refused and returns 0, or prints nothing and returns 1.
+
+# Names a service account owns, or will own once its component is installed. passwd and group know only today's box,
+# so a curated list is the only way to keep a later component's name free.
+login_name_reserved_reason() {
+	local name="${1,,}" reserved r
+	reserved=(
+		# ours
+		hestia hestia-users hestia-alias procvis sftp-jailed
+		# always installed
+		nginx apache2 www-data caddy php mysql mariadb phpmyadmin
+		# standard profile + optional components (h-add-sys-*, h-add-user-*)
+		exim dovecot dovenull rspamd roundcube tachyon crowdsec fail2ban
+		docker containerd proftpd ftp clamav postgres postgresql redis opensearch filemanager
+		# MariaDB/MySQL database names, and sudo (that group always has sudo rights)
+		aria aria_log mysql_upgrade ib ib_buffer ddl ddl_recovery performance sudo
+		# with a one-letter database, mys and m_s make a grant that covers mysql while _ is a wildcard; mysq by decision
+		mys m_s mysq
+		# h-backup-server writes server.*.tar into the same /backup namespace as customer archives
+		server
+		# the user name the log commands read as the global activity log
+		system
+	)
+	for r in "${reserved[@]}"; do
+		if [ "$name" = "$r" ]; then
+			echo 'is reserved for system use'
+			return 0
+		fi
+	done
+	# h-add-user-docker names the companion account <user>-docker
+	if [ "${name%-docker}" != "$name" ]; then
+		echo 'is reserved: -docker is the companion suffix'
+		return 0
+	fi
+	return 1
+}
+
+# Length and form of a new user name; the reserved names are login_name_reserved_reason's.
+new_user_name_refusal() {
+	# A database is <user>_<name>: with a one- or two-letter prefix, a wildcard grant reaches far more names.
+	if [ ${#1} -lt 3 ]; then
+		echo 'is too short: at least 3 characters'
+		return 0
+	fi
+	if ! [[ "$1" =~ ^[a-zA-Z][-_[:alnum:]]{0,28}[[:alnum:]]$ ]] || [ "$1" != "${1//[^[:ascii:]]/}" ]; then
+		echo 'is not valid: 3 to 30 characters, a letter first, a letter or digit last, letters, digits, - or _ between'
+		return 0
+	fi
+	return 1
+}
+
+# Ports HestiaRE declares for its own listeners, derived from the shipped configs, since nothing is bound yet at wizard
+# time. Excluded: comment lines, *.php (vendored code declares ports too), IP octets.
+
+# (?!...) drops comment lines, \K keeps the number, (?![\d.]) stops an IP octet reading as a port.
+PORT_DECL_RE='^(?!\s*(?:#|;|//|--)).*?(?:listen[\s=]+(?:[0-9a-fA-F.:\[\]*]+:)?|127\.0\.0\.1:|localhost:|https?://:|[a-z_]*port\s*=\s*['"'"'"]?)\K\d{2,5}(?![\d.])'
+
+# The panel's own port is no conflict for the panel; read from the template so it follows.
+panel_port_shipped() {
+	local root="${1:-${HESTIA:-/usr/local/hestia}}"
+	sed -n 's|^[[:space:]]*https\?://:\([0-9]\{2,5\}\).*|\1|p' "$root/share/panel-caddy/hestia.conf" 2> /dev/null | head -n1
+}
+
+# PORT<TAB>SOURCE. Empty is a broken tree, not a free choice: return 1 so the callers refuse.
+reserved_ports() {
+	local root="${1:-${HESTIA:-/usr/local/hestia}}" own out
+	own=$(panel_port_shipped "$root")
+	out=$(grep -rPnoi --exclude='*.php' "$PORT_DECL_RE" "$root/share" "$root/include" 2> /dev/null \
+		| sed "s|^$root/||" \
+		| awk -F: '{print $NF"\t"$1}' \
+		| awk -v own="$own" '$1 != own' | sort -u)
+	[ -n "$out" ] || return 1
+	printf '%s\n' "$out"
+}
+
+# Listener and proxies both declare the port, so the most specific wins; unknown ones by path.
+reserved_port_owner() {
+	local port="$1" root="${2:-${HESTIA:-/usr/local/hestia}}" src
+	src=$(reserved_ports "$root" \
+		| awk -v p="$port" '$1 == p {rank = 4; if ($2 ~ /panel-caddy\/webmail-/) rank = 1; else if ($2 ~ /panel-caddy/) rank = 2; else if ($2 ~ /firewall\/rules.conf/) rank = 5; else if ($2 ~ /^share\//) rank = 3; print rank "\t" $2}' \
+		| sort -k1,1n | head -n1 | cut -f2) || return 1
+	[ -n "$src" ] || return 1
+	case "$src" in
+		*/panel-caddy/webmail-roundcube.conf) echo "the Roundcube webmail listener" ;;
+		*/panel-caddy/webmail-tachyon.conf) echo "the SnappyMail/Tachyon webmail listener" ;;
+		*/panel-caddy/*) echo "the panel webserver ($(basename "$src"))" ;;
+		*/nginx/*) echo "nginx ($(basename "$src"))" ;;
+		*/apache2/*) echo "apache2 ($(basename "$src"))" ;;
+		*/crowdsec*) echo "the CrowdSec local API" ;;
+		*/mysql/*) echo "the database server" ;;
+		*/dovecot/*) echo "dovecot ($(basename "$src"))" ;;
+		*/firewall/rules.conf) echo "the firewall rule set" ;;
+		*/db.sh) echo "the database stack" ;;
+		*/web-model.sh) echo "the web stack backend (WEB_PORT/WEB_SSL_PORT)" ;;
+		*) echo "$src" ;;
+	esac
+}
+
+# One validator for wizard and h-change-sys-port.
+panel_port_refusal() {
+	local port="$1" root="${2:-${HESTIA:-/usr/local/hestia}}" owner
+	if [[ ! "$port" =~ ^[0-9]+$ ]]; then
+		echo "must be a number"
+		return 1
+	fi
+	# Below 1024 needs root and collides with the web stack.
+	if [ "$port" -lt 1024 ] || [ "$port" -gt 65535 ]; then
+		echo "must be between 1024 and 65535"
+		return 1
+	fi
+	if ! reserved_ports "$root" > /dev/null; then
+		echo "the reserved-port scan found no listener declaration under $root - refusing to validate against an empty set"
+		return 1
+	fi
+	if owner=$(reserved_port_owner "$port" "$root"); then
+		echo "reserved for $owner"
+		return 1
+	fi
+	return 0
+}
+
+# What is bound right now: little during the install, decisive on a live box.
+panel_port_live_holder() {
+	local port="$1" line name
+	line=$(ss -H -tlnp 2> /dev/null | awk -v p="[:.]$port$" '$4 ~ p {print; exit}')
+	[ -n "$line" ] || return 1
+	# Without root the process column is empty and $NF would be the peer address.
+	name=$(sed -n 's/.*users:((\"\([^\"]*\)\".*/\1/p' <<< "$line")
+	echo "${name:-an unidentified process (run as root to name it)}"
 }

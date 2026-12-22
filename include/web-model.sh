@@ -1,6 +1,6 @@
 #!/bin/bash
 
-# The web-serving model, shared by the installer and the live switch (h-add/delete-sys-nginx/-apache2) so they cannot drift.
+# The web-serving model, shared by the installer and the live switch (h-add/delete-sys-nginx/-apache2).
 
 # KEY=VALUE per model, in the installer's order. The switch clears every model key not emitted here.
 web_model_keyset() {
@@ -122,7 +122,7 @@ configure_apache2() {
 	systemctl restart apache2
 }
 
-# Shared with the installer. No start here: in a switch apache still holds :80 until the rebuild, so the caller starts it.
+# Shared with the installer. No start here: in a switch apache holds :80 until the rebuild, so the caller starts it.
 configure_nginx() {
 	echo "[ * ] Installing nginx..."
 	# The package would start its distro site on :80, which apache holds during a switch: a failed bind in the log.
@@ -191,9 +191,9 @@ configure_nginx() {
 	fi
 }
 
-# [norestart] worker_rlimit_nofile covers the workers only; the master opens the logs and keeps systemd's limit.
-# That limit takes effect at start, so a running nginx is restarted, never reloaded, and one whose start failed on
-# the old limit is started. configure_nginx passes norestart: its callers start nginx once the config is complete.
+# [norestart] worker_rlimit_nofile covers the workers only; the master opens the logs under systemd's limit, which takes
+# effect at start, so a running nginx is restarted, never reloaded, and one that failed on it is started.
+# configure_nginx passes norestart.
 nginx_limits_apply() {
 	local d=/etc/systemd/system/nginx.service.d
 	cmp -s "$HESTIA/share/nginx/systemd-limits.conf" "$d/hestia-limits.conf" && return 0
@@ -430,8 +430,8 @@ web_model_rollback() {
 	# Both directions: in both the limit sits on nginx, so a failed both to apache-only leaves it on a kept apache.
 	web_model_botlimit_sync "$restored"
 	# The failed target's listeners stay behind otherwise, secret included, and would claim the port from its tree.
-	# shellcheck source=/usr/local/hestia/include/filemanager.sh
-	source "$HESTIA/include/filemanager.sh"
+	# shellcheck source=/usr/local/hestia/include/php.sh
+	declare -F fm_code_install > /dev/null 2>&1 || source "$HESTIA/include/php.sh"
 	fm_refresh no || echo "Warning: file manager listeners not restored" >&2
 	# reload-or-restart, never a hard restart: a server still serving its loaded config must stay up when the config on
 	# disk does not load.
@@ -452,8 +452,8 @@ web_model_rollback() {
 # The bot rate-limit server config belongs to the public front, and the per-domain fragments rebuilt after it name
 # its zones. The departing front's copy goes; a rollback restores it from the snapshot.
 web_model_botlimit_sync() {
-	# shellcheck source=/usr/local/hestia/include/botpolicy.sh
-	source "$HESTIA/include/botpolicy.sh"
+	# shellcheck source=/usr/local/hestia/include/domain.sh
+	declare -F botpolicy_family_enabled > /dev/null 2>&1 || source "$HESTIA/include/domain.sh"
 	botpolicy_seed_families
 	if [ "$1" = 'apache' ]; then
 		rm -f /etc/nginx/conf.d/hestia_botlimit.conf
@@ -627,8 +627,8 @@ web_model_run() {
 				}
 		fi
 	done < <(web_users)
-	# shellcheck source=/usr/local/hestia/include/filemanager.sh
-	source "$HESTIA/include/filemanager.sh"
+	# shellcheck source=/usr/local/hestia/include/php.sh
+	declare -F fm_code_install > /dev/null 2>&1 || source "$HESTIA/include/php.sh"
 	fm_refresh no || echo "Warning: file manager listeners not rebuilt for the new model" >&2
 
 	echo "[ * ] Validating..."
@@ -678,9 +678,9 @@ web_model_run() {
 	}
 
 	# The running jails follow the rebuild, but their persisted logpath would lose the new logs at the next restart.
-	if [ "${FIREWALL_EXTENSION:-}" = 'fail2ban' ] && [ -f "$HESTIA/include/fail2ban.sh" ]; then
-		# shellcheck source=/usr/local/hestia/include/fail2ban.sh
-		source "$HESTIA/include/fail2ban.sh"
+	if [ "${FIREWALL_EXTENSION:-}" = 'fail2ban' ]; then
+		# shellcheck source=/usr/local/hestia/include/firewall.sh
+		declare -F fail2ban_apply > /dev/null 2>&1 || source "$HESTIA/include/firewall.sh"
 		fail2ban_gate_web_jail
 		systemctl reload-or-restart fail2ban > /dev/null 2>&1
 	fi

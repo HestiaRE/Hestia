@@ -15,8 +15,6 @@ source /etc/hestia/hestia.env
 source $HESTIA/include/main.sh
 # shellcheck source=/usr/local/hestia/include/domain.sh
 source $HESTIA/include/domain.sh
-# shellcheck source=/usr/local/hestia/include/ip.sh
-source $HESTIA/include/ip.sh
 # shellcheck source=/usr/local/hestia/include/rebuild.sh
 source $HESTIA/include/rebuild.sh
 # shellcheck source=/usr/local/hestia/include/syshealth.sh
@@ -35,7 +33,6 @@ fi
 $BIN/h-update-user-quota "$user"
 
 # The docker cap is per docker customer, applied whatever else is capped on the box.
-source $HESTIA/include/docker.sh
 docker_slice_apply "$user" "$(get_user_value '$DOCKER_LIMIT')"
 
 rebuild_user_conf

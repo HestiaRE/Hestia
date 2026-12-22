@@ -26,7 +26,8 @@ if ! dpkg -l fail2ban 2> /dev/null | grep -q '^ii' && [ "$FORCE" != 'yes' ]; the
 	exit "$E_NOTEXIST"
 fi
 
-source "$HESTIA/include/fail2ban.sh"
+# shellcheck source=/usr/local/hestia/include/firewall.sh
+source "$HESTIA/include/firewall.sh"
 fail2ban_teardown
 
 # The key goes first, so the re-render leaves out the fail2ban block.

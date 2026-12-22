@@ -15,8 +15,8 @@ CADDY_MAIN='/etc/caddy/Caddyfile'
 source /etc/hestia/hestia.env
 # shellcheck source=/usr/local/hestia/include/main.sh
 source "$HESTIA/include/main.sh"
-# shellcheck source=/usr/local/hestia/include/ports.sh
-source "$HESTIA/include/ports.sh"
+# shellcheck source=/usr/local/hestia/include/helper.sh
+source "$HESTIA/include/helper.sh"
 source_conf "$HESTIA/conf/hestia.conf"
 
 # The live listener is the truth: if the two disagree, the unreachable one has to move.

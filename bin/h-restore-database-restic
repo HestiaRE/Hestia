@@ -21,8 +21,6 @@ source $HESTIA/include/main.sh
 source $HESTIA/include/db.sh
 # shellcheck source=/usr/local/hestia/include/rebuild.sh
 source $HESTIA/include/rebuild.sh
-# shellcheck source=/usr/local/hestia/include/syshealth.sh
-source $HESTIA/include/syshealth.sh
 # shellcheck source=/usr/local/hestia/include/backup.sh
 source $HESTIA/include/backup.sh
 source_conf "$HESTIA/conf/hestia.conf"

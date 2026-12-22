@@ -1,11 +1,7 @@
 #!/bin/bash
-# Project quota for /home (#211): probe, arming, per-user application.
-# PROJECT_QUOTA (active|pending:<reason>|none:<reason>) is written from the
-# enforcement probe, never from classification: remount shows prjquota without
-# enforcing, quotaon -pP prints "on" either way - only a real write is an oracle.
-# ext4 enforcement is runtime state (quotaon -P each boot; superblock features are
-# offline-only, hence the initramfs one-shot for a root fs); xfs is a pure mount
-# option. Root bypasses ext4 project quota but not xfs.
+# Project quota for /home: probe, arming, per-user application. PROJECT_QUOTA (active|pending:<reason>|none:<reason>)
+# comes from a real write only: mount and quotaon report "on" without enforcing. ext4 needs quotaon -P at each boot and
+# its features set offline, hence the initramfs one-shot for a root fs; xfs is a mount option.
 
 QUOTA_ARM_STATUS=/run/hestia-quota-arm.status
 QUOTA_UNIT='hestia-quota-on.service'
@@ -22,10 +18,8 @@ quota_home_fs() {
 	[ -n "$QUOTA_MNT" ]
 }
 
-# One oracle, two callers (installer/boot flip + smoke). Writes as uid 65534 -
-# root bypasses ext4 project quota, a root writer proves nothing. Positive
-# control in the same run; QUOTA_PROBE_REASON names a failure; the trap keeps an
-# aborted probe from leaving a capped directory behind.
+# For installer, boot flip and smoke. Writes as uid 65534, as root bypasses ext4 project quota, with a positive control
+# in the same run. QUOTA_PROBE_REASON names a failure; the trap leaves no capped directory behind.
 quota_enforce_probe() {
 	local mnt="$1" out
 	QUOTA_PROBE_REASON=''
@@ -71,7 +65,7 @@ quota_enforce_probe() {
 
 quota_set_key() {
 	if ! "$BIN/h-change-sys-config-value" 'PROJECT_QUOTA' "$1" > /dev/null 2>&1; then
-		# loud fallback: the primary path takes colon values - if this prints, it broke
+		# the primary path takes colon values, so this only prints when it broke
 		echo "Warning: h-change-sys-config-value failed - writing PROJECT_QUOTA='$1' by hand" >&2
 		sed -i "s|^PROJECT_QUOTA=.*|PROJECT_QUOTA='$1'|" "$HESTIA/conf/hestia.conf"
 	fi
@@ -109,8 +103,7 @@ quota_install_initramfs_hook() {
 		echo 'add_dracutmodules+=" hestia-quota "' > "$QUOTA_DRACUT_CONF" || return 1
 		rm -f "$QUOTA_HOOK" "$QUOTA_PREMOUNT"
 	else
-		# e2fsck ships in the initramfs, tune2fs does not - without copy_exec the
-		# premount dies and the box stays silently pending forever
+		# e2fsck ships in the initramfs, tune2fs does not: without copy_exec the box stays silently pending
 		install -m 755 "$HESTIA/share/quota/initramfs/hestia-quota.hook" "$QUOTA_HOOK" || return 1
 		install -m 755 "$HESTIA/share/quota/initramfs/hestia-quota.premount" "$QUOTA_PREMOUNT" || return 1
 	fi
@@ -125,9 +118,8 @@ quota_remove_initramfs_hook() {
 	update-initramfs -u > /dev/null 2>&1
 }
 
-# rc 0 the image the next boot uses carries the one-shot, 1 it does not, 2 no image or an unreadable one. The newest is
-# the one update-initramfs -u builds and the boot loader starts. Only an image with its kernel beside it counts: a
-# backup (.old-dkms, .dpkg-bak) sorts above its original.
+# rc 0 the image the next boot uses carries the one-shot, 1 it does not, 2 none or unreadable. The newest one, but only
+# with its kernel beside it: a backup (.old-dkms, .dpkg-bak) sorts above its original.
 quota_initramfs_carries_oneshot() {
 	local f img list
 	img=$(for f in /boot/initrd.img-*; do
@@ -135,7 +127,7 @@ quota_initramfs_carries_oneshot() {
 		[ -e "/boot/vmlinuz-${f#/boot/initrd.img-}" ] && printf '%s\n' "$f"
 	done | sort -V | tail -n1)
 	[ -f "$img" ] || return 2
-	# lsinitramfs belongs to initramfs-tools-core, which a box that switched to dracut may no longer carry.
+	# lsinitramfs belongs to initramfs-tools-core, which a dracut box may not carry.
 	if [ "$(quota_initramfs_generator)" = dracut ]; then
 		list=$(lsinitrd "$img" 2> /dev/null)
 	else
@@ -145,31 +137,6 @@ quota_initramfs_carries_oneshot() {
 	# Every image holds a shell: without one the listing read nothing, which is no answer.
 	[[ "$list" == *bin/sh* ]] || return 2
 	[[ "$list" == *hestia-quota* ]]
-}
-
-# The 0.37 update: a dracut box armed by the hook dracut never read stays pending. Arms again, the module this time;
-# the features are set at the next boot, which the operator chooses.
-# A failed arming warns and leaves the update running. quota_arm writes none: on a failure, which the smoke skips and
-# the entry no longer matches, so the old key and the absent module come back: the box stays red, the entry open.
-quota_dracut_apply() {
-	local was
-	source_conf "$HESTIA/conf/hestia.conf"
-	[ "${PROJECT_QUOTA%%:*}" = pending ] || return 0
-	[ "$(quota_initramfs_generator)" = dracut ] || return 0
-	was="$PROJECT_QUOTA"
-	quota_arm
-	source_conf "$HESTIA/conf/hestia.conf"
-	case "$PROJECT_QUOTA" in
-		pending:reboot) echo "[ * ] project quota: the dracut module is in the initramfs, the next reboot turns quota on" ;;
-		active) ;;
-		none:*)
-			quota_set_key "$was"
-			quota_remove_initramfs_hook
-			echo "[ ! ] project quota: arming under dracut failed ($PROJECT_QUOTA), left at $was; the next update tries again"
-			;;
-		*) echo "[ ! ] project quota: arming under dracut did not take ($PROJECT_QUOTA), quota stays off" ;;
-	esac
-	return 0
 }
 
 # Installer entry point; must run before any customer exists (separate-/home
@@ -270,7 +237,7 @@ quota_arm() {
 					echo "[ ! ] project quota: $QUOTA_MNT is busy - not armed"
 					return 0
 				fi
-				# fstab option + FRESH mount - the only mount that enforces on xfs
+				# fstab option and a FRESH mount, the only one that enforces on xfs
 				awk -v mnt="$QUOTA_MNT" 'BEGIN { OFS="\t" }
 					$1 !~ /^#/ && $2 == mnt && $4 !~ /prjquota/ { $4 = $4",prjquota" } { print }' \
 					/etc/fstab > /etc/fstab.hestia-quota && mv /etc/fstab.hestia-quota /etc/fstab
@@ -292,10 +259,8 @@ quota_arm() {
 	return 0
 }
 
-# Boot unit body: quotaon -P on ext4 every boot (enforcement is runtime state),
-# plus the one-time pending->active flip. After the flip ext4 keeps the unit,
-# xfs removes it (mount option persists) - that self-teardown is the one path
-# without self-healing; the smoke check owns a lost GRUB drop-in.
+# Boot unit body: quotaon -P on ext4 every boot, plus the one-time flip from pending to active. Then ext4 keeps the
+# unit, xfs removes it; a GRUB drop-in lost after that is the smoke's to find.
 quota_boot_apply() {
 	local state="${PROJECT_QUOTA%%:*}" reason
 	quota_home_fs || return 0
@@ -312,7 +277,7 @@ quota_boot_apply() {
 		fi
 		"$BIN/h-log-action" "system" "Info" "System" "Project quota enforcement is active." > /dev/null 2>&1
 	else
-		# surface the premount hook's reason - silently pending is the forbidden state
+		# surface the premount hook's reason: silently pending is the forbidden state
 		reason="$(cat "$QUOTA_ARM_STATUS" 2> /dev/null)"
 		reason="${reason:-$QUOTA_PROBE_REASON}"
 		quota_set_key "pending:${reason// /-}"
@@ -321,14 +286,10 @@ quota_boot_apply() {
 	return 0
 }
 
-# --- per-user application (#211 stage 2) ---------------------------------------
-
 quota_is_active() { [ "${PROJECT_QUOTA%%:*}" = 'active' ]; }
 
-# Project id (= uid) with inheritance flag on the home. Gated on the home already
-# carrying id+P: a pre-arming tree migrates exactly once, every later call is a
-# no-op; a fresh home is a handful of skeleton dirs, so restore can rely on
-# "assigned before unpacking".
+# Project id (the uid) with inheritance on the home. A home that already carries both is left alone, so a pre-arming
+# tree migrates exactly once, and a restore can rely on "assigned before unpacking".
 quota_project_assign() {
 	local user="$1" uid home cur flags
 	quota_is_active || return 0
@@ -339,14 +300,9 @@ quota_project_assign() {
 	if [ "$cur" = "$uid" ] && [[ "$flags" == *P* ]]; then
 		return 0
 	fi
-	# Subtree first, home LAST: its id+P is the done-marker the gate reads, so an
-	# interrupted run re-runs instead of reporting done forever. Both passes share
-	# the -xdev boundary; the id hangs on the INODE, not the path - a bind out of
-	# the home would stamp the file at its real location. +P is directory-only
-	# (on files chattr fails AND skips the -p), so files get the bare id; symlink
-	# and immutable-file refusals are not worth failing a rebuild over.
-	# Not -execdir on purpose: a swap can only put the id on a foreign file, which grants nothing, and -execdir costs a
-	# process per directory.
+	# Subtree first, home LAST: its id+P is the done-marker, so an interrupted run runs again. The id hangs on the
+	# INODE, so a bind out of the home would be stamped at its real place, hence -xdev. +P is directory-only, files get
+	# the bare id. No -execdir: a swap can only put the id on a foreign file, which grants nothing.
 	find "$home" -xdev -mindepth 1 -type d -exec chattr -p "$uid" +P {} + 2> /dev/null
 	find "$home" -xdev -mindepth 1 ! -type d -exec chattr -p "$uid" {} + 2> /dev/null
 	chattr -p "$uid" +P "$home" 2> /dev/null

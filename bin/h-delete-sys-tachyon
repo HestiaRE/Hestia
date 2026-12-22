@@ -60,8 +60,8 @@ $BIN/h-update-mail-templates yes > /dev/null 2>&1 \
 $BIN/h-log-action "system" "Info" "Plugins" "Tachyon removed (Version: ${version:-unknown})."
 
 # Re-gate the fail2ban webmail jails now that WEBMAIL_SYSTEM changed (no-op unless fail2ban is active).
-# shellcheck source=/usr/local/hestia/include/fail2ban.sh
-source "$HESTIA/include/fail2ban.sh"
+# shellcheck source=/usr/local/hestia/include/firewall.sh
+source "$HESTIA/include/firewall.sh"
 source_conf "$HESTIA/conf/hestia.conf"
 fail2ban_refresh_webmail
 

@@ -11,8 +11,12 @@ command -v jq > /dev/null 2>&1 || {
 	echo "jq is missing on this host"
 	exit 1
 }
-# shellcheck source=include/sysreg.sh
-source "$HESTIA/include/sysreg.sh"
+# The registry readers from main.sh, without the rest of it: main.sh reads the box's hestia.conf (see below).
+eval "$(sed -n '/^_\{0,1\}sysreg_[a-z_]*() {/,/^}/p' "$HESTIA/include/main.sh")"
+declare -F sysreg_keys sysreg_check sysreg_class > /dev/null || {
+	echo "the sysreg_* functions were not found in include/main.sh"
+	exit 1
+}
 # Not main.sh: it reads the box's hestia.conf, which a checkout does not have. The one value a guard
 # here needs from it is read as the literal instead; empty makes check_webmail_value_domain red.
 WEBMAIL_KNOWN_CLIENTS=$(sed -n "s/^WEBMAIL_KNOWN_CLIENTS='\(.*\)'\$/\1/p" "$HESTIA/include/main.sh")
@@ -104,6 +108,102 @@ check_protected_names_effective() {
 		no "invariant: protected names" "the probe bound nothing, so the check proves nothing"
 	else
 		no "invariant: protected names" "source_conf rebound PATH or did not load from include/main.sh"
+	fi
+}
+
+# source_conf skips a command's own top-level read of hestia.conf when main.sh just read it, so nothing may rebind a
+# registry key in between: main.sh after its read and every include those commands load (by loading them, sentinel
+# values), and the commands' own lines before their read (by name). Not covered: a key rebound under another name
+# (indirection, eval), and a key that is not in the registry.
+check_conf_read_once() {
+	local f T key keys n_cmd=0 incs='' line out cmdhits='' l m r
+	keys=$(sysreg_keys) || keys=''
+	if [ -z "$keys" ]; then
+		no "invariant: hestia.conf read once" "the registry gave no keys, so nothing was checked"
+		return
+	fi
+	for f in "$HESTIA"/bin/h-* "$HESTIA"/sbin/h-*; do
+		[ -e "$f" ] || continue
+		m=$(grep -nE '^[[:space:]]*source "?\$HESTIA/include/main\.sh' "$f" | head -1 | cut -d: -f1)
+		[ -n "$m" ] || continue
+		head -n "$((m - 1))" "$f" | grep -qE '^[[:space:]]*user=' && continue
+		r=$(tail -n "+$((m + 1))" "$f" | grep -nE 'source_conf "?\$HESTIA/conf/hestia\.conf' | head -1 | cut -d: -f1)
+		[ -n "$r" ] || continue
+		n_cmd=$((n_cmd + 1))
+		while IFS= read -r line; do
+			l=$(sed -nE 's|^[[:space:]]*source "?\$HESTIA/include/([A-Za-z0-9_.-]+\.sh)"?[[:space:]]*$|\1|p' <<< "$line")
+			if [ -n "$l" ]; then
+				case " $incs " in *" $l "*) ;; *) incs="$incs $l" ;; esac
+				continue
+			fi
+			for key in $keys; do
+				if [[ $line =~ (^|[^A-Za-z0-9_])$key(\[[^]]*\])?\+?= || $line =~ (read|-v)[[:space:]][^\;\|]*(^|[^A-Za-z0-9_])$key([^A-Za-z0-9_]|$) ]]; then
+					cmdhits="$cmdhits ${f#"$HESTIA"/}:$key"
+				fi
+			done
+		done < <(sed -n "$((m + 1)),$((m + r - 1))p" "$f")
+	done
+	if [ "$n_cmd" -eq 0 ] || [ -z "$incs" ]; then
+		no "invariant: hestia.conf read once" "found $n_cmd command(s) and no include between the reads, so nothing was checked"
+		return
+	fi
+	T=$(mktemp -d) || return
+	mkdir "$T/conf"
+	ln -s "$HESTIA/include" "$T/include"
+	ln -s "$HESTIA/share" "$T/share"
+	for key in $keys; do printf "%s='tree-sentinel-%s'\n" "$key" "$key"; done > "$T/conf/hestia.conf"
+	# ROOT_USER must be empty for main.sh to take its read: the sentinel there would stand for a set one.
+	sed -i "s/^ROOT_USER=.*/ROOT_USER=''/" "$T/conf/hestia.conf"
+	printf "WEB_SYSTEM=control\n" > "$T/control.sh"
+	out=$(
+		# Each key is named once, at the file that first rebinds it.
+		seen=' '
+		drift() {
+			local k v
+			d=''
+			for k in $keys; do
+				[ "$k" = ROOT_USER ] && continue
+				v=${!k-}
+				[ "$v" = "tree-sentinel-$k" ] && continue
+				case "$seen" in *" $k "*) continue ;; esac
+				seen+="$k "
+				d+=" $k"
+			done
+		}
+		unset user ROOT_USER
+		HESTIA=$T
+		# shellcheck source=include/main.sh
+		source "$T/include/main.sh" > /dev/null 2>&1
+		[ "${WEB_SYSTEM-}" = tree-sentinel-WEB_SYSTEM ] || {
+			echo "noread"
+			exit
+		}
+		drift
+		[ -z "$d" ] || echo "main.sh:$d"
+		for l in $incs; do
+			# shellcheck disable=SC1090  # the includes the commands load, derived above
+			source "$T/include/$l" > /dev/null 2>&1
+			drift
+			[ -z "$d" ] || echo "$l:$d"
+		done
+		WEB_SYSTEM=tree-sentinel-WEB_SYSTEM
+		seen=${seen/ WEB_SYSTEM / }
+		# shellcheck disable=SC1091
+		source "$T/control.sh"
+		drift
+		[ "$d" = ' WEB_SYSTEM' ] && echo "control-ok"
+	)
+	rm -rf "$T"
+	if [ "$out" = noread ]; then
+		no "invariant: hestia.conf read once" "main.sh did not read the sentinel conf, so nothing was checked"
+	elif [ "${out##*$'\n'}" != control-ok ]; then
+		no "invariant: hestia.conf read once" "the planted rebind was not seen, so the check proves nothing${out:+ ($out)}"
+	elif [ "$out" != control-ok ] || [ -n "$cmdhits" ]; then
+		out=${out%control-ok}
+		out=${out%$'\n'}
+		no "invariant: hestia.conf read once" "rebinds a hestia.conf key before a command's own read: ${out//$'\n'/ }$cmdhits"
+	else
+		ok "invariant: hestia.conf read once ($n_cmd commands, $(wc -w <<< "$incs") includes, $(wc -w <<< "$keys") keys)"
 	fi
 }
 
@@ -729,13 +829,31 @@ check_login_alias_passdb() {
 	fi
 }
 
+# patch_onto FILE PATCH [-R]: applies in place, FILE absolute. For real and compared: a git apply that skipped the path
+# would otherwise pass unseen.
+patch_onto() {
+	local p="$HESTIA/$2" d name lvl=0 rc=1
+	grep -q '^+++ b/' "$p" && lvl=1
+	name=$(sed -n 's/^+++ \(b\/\)\{0,1\}\([^[:space:]]*\).*/\2/p' "$p")
+	d=$(mktemp -d) || return 1
+	mkdir -p "$(dirname "$d/$name")" && cp "$1" "$d/$name" \
+		&& (cd "$d" && git apply ${3:+"$3"} -p"$lvl" "$p" > /dev/null 2>&1) \
+		&& ! cmp -s "$1" "$d/$name" && cp "$d/$name" "$1" && rc=0
+	rm -rf "${d:?}"
+	return "$rc"
+}
+
 # A patch entry decides by context. A later change to a line it uses as context leaves it neither applied nor
-# reversible: rc 2 on every box that has the newer file, and upd_plan refuses each later update there. So every patch
-# the engine reads reverses onto the tree file named in its +++ line. git apply, not patch(1): the runner is not known
-# to have patch, and on the shipped patches both agree. Not covered: a name shipped twice (dovecot 2.3 and 2.4) passes
-# when the patch reverses onto either copy, and an operator's edit on a box is the smoke's question, not this one.
+# reversible: its entry is blocked and the smoke red on every box that has the newer file. So every patch
+# the engine reads reverses onto the tree file named in its +++ line. With all of a file taken back, each one also has
+# to apply by itself: the plan reads every condition before its first entry runs, so on a box several versions behind a
+# patch that needs an earlier one is blocked. git apply, not patch(1): the runner is not known to have patch, and on the
+# shipped patches both agree. Not covered: a name shipped twice (dovecot 2.3 and 2.4) passes when the patch reverses
+# onto either copy, and an operator's edit on a box is the smoke's question, not this one.
 check_update_patches_reverse() {
-	local lib="$HESTIA/include/update.sh" m p lvl name f d t hit n=0 bad='' with=0 list
+	local lib="$HESTIA/include/update.sh" m p name f t hit n=0 alone=0 bad='' dep='' with=0 list i
+	local -A chain=()
+	local -a ps
 	[ -f "$lib" ] || return
 	# A renamed or failing derivation must not read as an empty scope.
 	if ! list=$(
@@ -761,29 +879,42 @@ check_update_patches_reverse() {
 				bad+=" $p(not one file)"
 				continue
 			fi
-			lvl=0
-			grep -q '^+++ b/' "$p" && lvl=1
 			name=$(sed -n 's/^+++ \(b\/\)\{0,1\}\([^[:space:]]*\).*/\2/p' "$p")
 			hit=''
 			while IFS= read -r f; do
 				[ -n "$f" ] || continue
-				d=$(mktemp -d -p "$t") && mkdir -p "$(dirname "$d/$name")" && cp "$f" "$d/$name" || continue
-				# Applied for real and compared: a git apply that skipped the path would otherwise pass unseen.
-				(cd "$d" && git apply -R -p"$lvl" "$HESTIA/$p" > /dev/null 2>&1) && ! cmp -s "$f" "$d/$name" && hit=1 && break
+				cp "$f" "$t/try" && patch_onto "$t/try" "$p" -R && hit=1 && break
 			done < <(find share -type f -name "${name##*/}" ! -path 'share/updates/*')
-			[ -n "$hit" ] || bad+=" $p(${name##*/})"
+			if [ -n "$hit" ]; then chain[$f]+="$p"$'\n'; else bad+=" $p(${name##*/})"; fi
 		done < <(jq -r '.entries[].conditions[]? | select(.type == "file_patch_pending") | .source' "$m")
 	done <<< "$list"
+	# Oldest first in the chain, as the manifests are read, so taken back from the end.
+	for f in "${!chain[@]}"; do
+		mapfile -t ps <<< "${chain[$f]%$'\n'}"
+		cp "$f" "$t/old"
+		for ((i = ${#ps[@]} - 1; i >= 0; i--)); do
+			patch_onto "$t/old" "${ps[i]}" -R || dep+=" ${ps[i]}(does not come off after the later ones)"
+		done
+		for p in "${ps[@]}"; do
+			alone=$((alone + 1))
+			cp "$t/old" "$t/try"
+			patch_onto "$t/try" "$p" || dep+=" $p"
+		done
+	done
 	rm -rf "${t:?}"
+	if [ -n "$dep" ]; then
+		no "update patches that need an earlier one to be applied first:$dep" \
+			"blocked on a box several versions behind; cut the patch with less context or raise the bound"
+	fi
 	if [ -n "$bad" ]; then
 		no "update patches that no longer reverse onto their tree file:$bad" \
-			"their context changed or no single tree file is named; the entry reads rc 2 and stops every later update"
+			"their context changed or no single tree file is named; the entry is blocked on every box with the newer file"
 	elif [ "$n" -eq 0 ] && [ "$with" -gt 0 ]; then
 		no "update patches: $with manifest(s) above the bound name one, but none was read" "nothing was checked"
 	elif [ "$n" -eq 0 ]; then
 		ok "update patches: no manifest above the bound carries one, nothing to check"
-	else
-		ok "update patches: $n above the bound, each reverses onto its tree file"
+	elif [ -z "$dep" ]; then
+		ok "update patches: $n above the bound, each reverses onto its tree file, $alone also apply on their own"
 	fi
 }
 
@@ -798,6 +929,7 @@ check_update_dispatcher
 check_update_callables_soft
 check_source_conf_guard
 check_protected_names_effective
+check_conf_read_once
 check_panel_catalogs
 check_secret_mode_seeds
 # GHSA-cr7q and the GHSA-xffx class were once guarded file by file; this covers both and every other file.

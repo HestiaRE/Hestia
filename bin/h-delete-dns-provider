@@ -13,8 +13,6 @@ account=$1
 source /etc/hestia/hestia.env
 # shellcheck source=/usr/local/hestia/include/main.sh
 source "$HESTIA/include/main.sh"
-# shellcheck source=/usr/local/hestia/include/dns.sh
-source "$HESTIA/include/dns.sh"
 # shellcheck source=/usr/local/hestia/include/dns-provider.sh
 source "$HESTIA/include/dns-provider.sh"
 source_conf "$HESTIA/conf/hestia.conf"

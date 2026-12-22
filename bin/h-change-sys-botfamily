@@ -19,8 +19,8 @@ apply=${6-yes}
 source /etc/hestia/hestia.env
 # shellcheck source=/usr/local/hestia/include/main.sh
 source $HESTIA/include/main.sh
-# shellcheck source=/usr/local/hestia/include/botpolicy.sh
-source $HESTIA/include/botpolicy.sh
+# shellcheck source=/usr/local/hestia/include/domain.sh
+source $HESTIA/include/domain.sh
 source_conf "$HESTIA/conf/hestia.conf"
 web_lock_acquire || exit 1
 

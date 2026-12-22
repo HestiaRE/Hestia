@@ -20,8 +20,6 @@ context=${4-}
 source /etc/hestia/hestia.env
 # shellcheck source=/usr/local/hestia/include/main.sh
 source "$HESTIA/include/main.sh"
-# shellcheck source=/usr/local/hestia/include/dns.sh
-source "$HESTIA/include/dns.sh"
 # shellcheck source=/usr/local/hestia/include/dns-provider.sh
 source "$HESTIA/include/dns-provider.sh"
 source_conf "$HESTIA/conf/hestia.conf"
@@ -29,8 +27,6 @@ source_conf "$HESTIA/conf/hestia.conf"
 check_args '3' "$#" 'ACCOUNT PROVIDER KEY_FILE [CONTEXT|REGION]'
 dnsp_account_format_valid "$account"
 dnsp_driver_exists "$provider" || check_result "$E_INVALID" "unknown provider: $provider (drivers: $(dnsp_drivers | tr '\n' ' '))"
-# shellcheck source=/usr/local/hestia/include/dns-providers/autodns.sh
-source "$DNSP_DRIVERS/$provider.sh"
 regions_var="DNSP_${provider^^}_REGIONS"
 regions=${!regions_var-}
 region=''

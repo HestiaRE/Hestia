@@ -5,7 +5,8 @@
 # example: h-list-sys-updates plain
 #
 # Derived from the manifests in the tree and the status of this box, read-only. The same derivation is
-# the smoke's pending check and, in a run, update.conf.
+# the smoke's pending check and, in a run, update.conf. An entry marked "blocked" is skipped by a run: the
+# file it patches was edited on this box where the patch goes.
 
 format=${1-shell}
 target=${2-}
@@ -22,8 +23,8 @@ if [ -z "$target" ]; then
 fi
 
 plain_list() {
-	jq -r '.entries[] | [.identity, .action.type, (if .reversible then "reversible" else "final" end),
-		.description] | @tsv' <<< "$plan"
+	jq -r '(.entries[] | [.identity, .action.type, (if .reversible then "reversible" else "final" end), .description]),
+		(.blocked[] | [.identity, .action.type, "blocked", .why]) | @tsv' <<< "$plan"
 }
 
 shell_list() {
@@ -40,7 +41,8 @@ case $format in
 	shell)
 		jq -r '"from " + .version_from + " to " + .version_to + ": " + (.count | tostring) + " entry(s), "
 			+ (.irreversible | length | tostring) + " past the point of no return"
-			+ (if (.irreversible | length) > 0 then " (" + (.irreversible | join(", ")) + ")" else "" end)' <<< "$plan"
+			+ (if (.irreversible | length) > 0 then " (" + (.irreversible | join(", ")) + ")" else "" end)
+			+ (if (.blocked | length) > 0 then ", " + (.blocked | length | tostring) + " blocked" else "" end)' <<< "$plan"
 		echo
 		shell_list | column -t -s $'\t'
 		;;

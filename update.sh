@@ -80,8 +80,10 @@ fi
 STATUS=$(status_version)
 if [ -n "$TARGET" ] && [ "$TARGET" = "$TREE" ]; then
 	# Leaving is only right when the last run also finished.
-	if [ "$STATUS" = "$TREE" ] && [ "$("$HESTIA/bin/h-list-sys-updates" json "$TREE" 2> /dev/null | jq -r '.count // 0')" = 0 ]; then
+	_plan=$("$HESTIA/bin/h-list-sys-updates" json "$TREE" 2> /dev/null)
+	if [ "$STATUS" = "$TREE" ] && [ "$(jq -r '.count // 0' <<< "$_plan")" = 0 ]; then
 		say "Already on $TREE, nothing to do."
+		jq -r '.blocked[]? | "[ ! ] still blocked: \(.identity): \(.why)"' <<< "$_plan"
 		exit 0
 	fi
 	if [ "$STATUS" = "$TREE" ]; then

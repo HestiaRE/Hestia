@@ -51,6 +51,21 @@ else
 fi
 log "run starts, $count entry(s), plan $PLAN"
 
+# Printed before and after the run: between the entries nobody reads it.
+blocked=$(jq -r '.blocked[]? | "      \(.identity): \(.why)"' "$PLAN")
+blocked_say() {
+	[ -n "$blocked" ] || return 0
+	echo
+	echo "[ ! ] NOT applied, a file on this box is in the way:"
+	printf '%s\n' "$blocked"
+	echo "      Restore the lines the patch looks for and run 'hestia update' again. The smoke test stays red until then."
+	echo
+}
+blocked_say
+while IFS= read -r t; do
+	[ -n "$t" ] && log "blocked ${t#"${t%%[! ]*}"}"
+done <<< "$blocked"
+
 failed=""
 while read -r entry; do
 	[ -n "$entry" ] || continue
@@ -146,5 +161,6 @@ if [ -z "$result" ]; then
 else
 	echo "Smoke: $result, $(grep -c '^\[ skip \]' "$SMOKE") skipped. Output: $SMOKE"
 fi
+blocked_say
 
 exit 0

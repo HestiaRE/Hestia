@@ -1728,20 +1728,25 @@ check_update_version() {
 		skip "update: pending entries not checked while the run above is unfinished"
 		return
 	fi
-	local total plan count
+	local total plan count blocked t
 	total=$( (source "$HESTIA/include/update.sh" && upd_manifest_check) 2> /dev/null)
 	plan=$("$BIN/h-list-sys-updates" json "$tree" 2> /dev/null)
 	count=$(jq -r '.count // empty' <<< "$plan" 2> /dev/null)
+	blocked=$(jq -r '.blocked[]? | "\(.identity): \(.why)"' <<< "$plan" 2> /dev/null)
 	if ! [[ "$total" =~ ^[0-9]+$ ]] || [ "$total" -eq 0 ]; then
 		no "update: the manifests in this tree yield no entry" "the pending check would look at nothing"
 	elif ! [[ "$count" =~ ^[0-9]+$ ]]; then
 		no "update: no plan could be derived against $tree" "h-list-sys-updates shell $tree says why"
 	elif [ "$count" -eq 0 ]; then
-		ok "update: nothing pending against $tree ($total manifest entries read)"
+		[ -n "$blocked" ] || ok "update: nothing pending against $tree ($total manifest entries read)"
 	else
 		no "update: $count entry(s) pending against $tree: $(jq -r '.entries | map(.identity) | join(", ")' <<< "$plan")" \
 			"hestia update works them off; one still listed after a run cannot negate itself here, its update.log says why"
 	fi
+	while IFS= read -r t; do
+		[ -n "$t" ] || continue
+		no "update: not applied on this box, $t" "restore the lines the patch looks for, then: hestia update"
+	done <<< "$blocked"
 }
 
 # The crontab calls its jobs through sudo; sudo is asked whether the grant reaches each command path. Not

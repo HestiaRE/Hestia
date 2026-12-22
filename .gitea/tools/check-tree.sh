@@ -830,7 +830,7 @@ check_login_alias_passdb() {
 }
 
 # A patch entry decides by context. A later change to a line it uses as context leaves it neither applied nor
-# reversible: rc 2 on every box that has the newer file, and upd_plan refuses each later update there. So every patch
+# reversible: its entry is blocked and the smoke red on every box that has the newer file. So every patch
 # the engine reads reverses onto the tree file named in its +++ line. git apply, not patch(1): the runner is not known
 # to have patch, and on the shipped patches both agree. Not covered: a name shipped twice (dovecot 2.3 and 2.4) passes
 # when the patch reverses onto either copy, and an operator's edit on a box is the smoke's question, not this one.
@@ -877,7 +877,7 @@ check_update_patches_reverse() {
 	rm -rf "${t:?}"
 	if [ -n "$bad" ]; then
 		no "update patches that no longer reverse onto their tree file:$bad" \
-			"their context changed or no single tree file is named; the entry reads rc 2 and stops every later update"
+			"their context changed or no single tree file is named; the entry is blocked on every box with the newer file"
 	elif [ "$n" -eq 0 ] && [ "$with" -gt 0 ]; then
 		no "update patches: $with manifest(s) above the bound name one, but none was read" "nothing was checked"
 	elif [ "$n" -eq 0 ]; then

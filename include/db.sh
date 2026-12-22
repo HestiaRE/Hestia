@@ -1030,7 +1030,7 @@ delete_pgsql_user() {
 
 # Debian's "local all all peer" compares the role with the OS user behind the socket, so a customer's container could
 # not log in over it: a password instead, as over TCP. Only the default line is replaced, not one changed by hand. Runs
-# at install and from the update, so it always returns 0.
+# at install, so it always returns 0.
 pgsql_hba_local_password() {
 	local f keep ver cl rules line='local   all             all                                     peer'
 	for f in /etc/postgresql/*/*/pg_hba.conf; do

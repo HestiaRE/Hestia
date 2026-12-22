@@ -641,10 +641,10 @@ dnsp_namesilo_records() {
 		| .[] | rows' <<< "$DNSP_BODY"
 }
 
-# dnsp_namesilo_change ZONE REF FILE: the lines of FILE as in dnsp_autodns_change, one request each, as the API has no
-# batch. A rem finds its record id in a fresh read, or stops the run before the first write. Order: rems that make room
-# (the API refuses a CNAME beside another record), adds, other rems, so a name keeps answering. The first failure stops
-# the run, DNSP_ERROR says how many changes went out.
+# dnsp_namesilo_change ZONE REF FILE: the "add|rem REL TYPE PRIORITY TTL VALUE" lines of FILE, one request each, as the
+# API has no batch. A rem names the RAW value and finds its record id in a fresh read, or stops the run before the first
+# write. Order: rems that make room (the API refuses a CNAME beside another record), adds, other rems, so a name keeps
+# answering. The first failure stops the run, DNSP_ERROR says how many changes went out.
 dnsp_namesilo_change() {
 	local ops line op query n=0 total rc
 	dnsp_namesilo_req dnsListRecords "domain=$(jq -rn --arg z "$1" '$z | @uri')" || return
@@ -837,9 +837,9 @@ dnsp_ovh_records() {
 	jq -r --arg z "$1" "$DNSP_OVH_JQ$DNSP_ROWS_JQ"'.[] | rec | rows' <<< "$DNSP_ZONE"
 }
 
-# dnsp_ovh_change ZONE REF FILE: the lines of FILE in the order and with the rem rule of dnsp_namesilo_change, then the
-# refresh that publishes them, after a failure as well, so the zone serves what the API holds. The API takes the same
-# record twice, so an add whose record is there already is left out.
+# dnsp_ovh_change ZONE REF FILE: lines, RAW value of a rem, order and stop at a failure as in dnsp_namesilo_change, then
+# the refresh that publishes them, after a failure as well, so the zone serves what the API holds. The API takes the
+# same record twice, so an add whose record is there already is left out.
 dnsp_ovh_change() {
 	local ops line op arg n=0 total rc=0 err
 	dnsp_ovh_read "$1" || return
@@ -999,8 +999,8 @@ dnsp_porkbun_records() {
 		| .[] | rows' <<< "$DNSP_BODY"
 }
 
-# dnsp_porkbun_change ZONE REF FILE: as dnsp_namesilo_change. An ALIAS needs room like a CNAME, and an SPF where another
-# SPF comes: the API refuses a second one.
+# dnsp_porkbun_change ZONE REF FILE: lines, RAW value of a rem, order and stop at a failure as in dnsp_namesilo_change.
+# An ALIAS needs room like a CNAME, and an SPF where another SPF comes: the API refuses a second one.
 dnsp_porkbun_change() {
 	local ops line op id body n=0 total rc
 	dnsp_porkbun_req "/dns/retrieve/$1" || return
